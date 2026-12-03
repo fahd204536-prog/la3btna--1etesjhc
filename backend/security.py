@@ -1,4 +1,4 @@
-"""Phase 6b — security: strong passwords, login lockout, email OTP (Emergent-managed Resend), trusted devices, password reset."""
+"""Phase 6b — security: strong passwords, login lockout, email OTP (Resend), trusted devices, password reset."""
 import hashlib
 import ipaddress
 import logging
@@ -22,9 +22,12 @@ from server import JWT_SECRET, CurrentUser, User, check_status, create_token, db
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger(__name__)
-EMAIL_BASE_URL = "https://integrations.emergentagent.com"  # constant by design
-EMAIL_KEY = os.environ["EMERGENT_EMAIL_KEY"]
-EMAIL_FROM_NAME = os.environ["EMAIL_FROM_NAME"]
+RESEND_URL = "https://api.resend.com/emails"
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+EMAIL_FROM = os.environ.get("EMAIL_FROM", "")  # an address on a domain verified in Resend, e.g. no-reply@yourdomain.com
+EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Leabatna")
+if not (RESEND_API_KEY and EMAIL_FROM):
+    log.warning("RESEND_API_KEY / EMAIL_FROM not set: OTP emails will fail")
 MAX_FAILS, LOCK_MIN = 5, 15
 OTP_TTL_MIN, OTP_TRIES, RESEND_SEC, DEVICE_DAYS = 10, 5, 60, 30
 Purpose = Literal["signup", "login", "reset"]
@@ -89,18 +92,22 @@ def _assert_safe_email(subject: str, html: str) -> None:
 
 async def send_email(*, to: str, subject: str, html: str) -> None:
     _assert_safe_email(subject, html)
+    if not (RESEND_API_KEY and EMAIL_FROM):
+        log.error("email not configured (RESEND_API_KEY / EMAIL_FROM)")
+        raise HTTPException(503, "تعذر إرسال رمز التحقق إلى بريدك حالياً — حاول مرة أخرى بعد قليل")
     try:
         async with httpx.AsyncClient(timeout=30) as c:
-            r = await c.post(f"{EMAIL_BASE_URL}/api/v1/email/send", headers={"X-Email-Key": EMAIL_KEY},
-                             json={"to": [to], "subject": subject, "html": html, "from_name": EMAIL_FROM_NAME})
+            r = await c.post(RESEND_URL, headers={"Authorization": f"Bearer {RESEND_API_KEY}"},
+                             json={"from": f"{EMAIL_FROM_NAME} <{EMAIL_FROM}>", "to": [to], "subject": subject, "html": html})
         r.raise_for_status()
     except httpx.HTTPStatusError as e:
         try:
-            code = e.response.json().get("code", "")
-        except ValueError:
+            err = e.response.json()
+            code = str(err.get("name") or err.get("code") or "")
+        except (ValueError, AttributeError):
             code = ""
         log.warning("email send failed %s %s", e.response.status_code, code)
-        if e.response.status_code == 429 or code == "rate_limited":
+        if e.response.status_code == 429 or code in ("rate_limit_exceeded", "daily_quota_exceeded"):
             wait = e.response.headers.get("retry-after")
             raise HTTPException(429, f"خدمة البريد مزدحمة حالياً — انتظر {wait + ' ثانية' if wait and wait.isdigit() else 'دقيقة'} ثم أعد المحاولة")
         raise HTTPException(503, "تعذر إرسال رمز التحقق إلى بريدك حالياً — حاول مرة أخرى بعد قليل")

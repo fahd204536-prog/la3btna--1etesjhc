@@ -4,16 +4,18 @@ import json
 import logging
 import os
 import uuid
+from dataclasses import dataclass
 from html import escape
 from datetime import datetime, timezone
 from typing import Any, List, Literal, Optional
 from urllib.parse import quote
 
+import boto3
 import certifi
-import requests
 import stripe
+from botocore.config import Config as BotoConfig
+from botocore.exceptions import ClientError
 from bson import ObjectId
-from emergentintegrations.payments.stripe.checkout import CheckoutSessionRequest, StripeCheckout
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -21,7 +23,8 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from server import BaseDocument, CurrentUser, User, db, get_current_user, notify, now_iso, oid
 
 router = APIRouter(prefix="/api")
-stripe.ca_bundle_path = certifi.where()  # stripe's bundled CA list fails on the integrations proxy cert
+log = logging.getLogger(__name__)
+stripe.ca_bundle_path = certifi.where()  # use an up-to-date CA bundle (certifi is pinned in requirements.txt)
 
 DEFAULT_CATEGORIES = [("apparel", "أطقم وملابس", "tshirt-crew"), ("shoes", "جزم وأحذية", "shoe-cleat"),
                       ("equipment", "معدات وأدوات", "dumbbell"), ("trophies", "كؤوس وميداليات ودروع", "trophy"),
@@ -35,37 +38,52 @@ STATUS_AR = {"pending_payment": "بانتظار الدفع", "new": "جديد", 
              "verified": "تم التحقق", "shipped": "شُحن للمشتري", "delivered": "تم التسليم", "cancelled": "ملغي"}
 BRAND_NAME = "براند لعبتنا"
 
-# ---------- Object storage ----------
-STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
-STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
+# ---------- Object storage (any S3-compatible bucket: Cloudflare R2, AWS S3, Tigris...) ----------
+# Env: S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_ENDPOINT_URL (empty for AWS S3), S3_REGION (R2: "auto").
+# The bucket stays private: files are served only through GET /api/files/{path}.
 APP_NAME = "leabatna"
-_storage_key: Optional[str] = None
+_s3 = None
 
 
-def init_storage(force: bool = False) -> str:
-    global _storage_key
-    if _storage_key and not force:
-        return _storage_key
-    r = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": os.environ["EMERGENT_LLM_KEY"]}, timeout=30)
-    r.raise_for_status()
-    _storage_key = r.json()["storage_key"]
-    return _storage_key
+class ObjectNotFound(Exception):
+    pass
+
+
+def storage_bucket() -> str:
+    return os.environ["S3_BUCKET"]
+
+
+def init_storage(force: bool = False):
+    global _s3
+    if _s3 is not None and not force:
+        return _s3
+    storage_bucket()  # fail fast when unconfigured
+    _s3 = boto3.client(
+        "s3",
+        endpoint_url=(os.environ.get("S3_ENDPOINT_URL") or "").strip() or None,
+        aws_access_key_id=os.environ["S3_ACCESS_KEY_ID"],
+        aws_secret_access_key=os.environ["S3_SECRET_ACCESS_KEY"],
+        region_name=(os.environ.get("S3_REGION") or "").strip() or "auto",
+        config=BotoConfig(signature_version="s3v4", retries={"max_attempts": 3, "mode": "standard"},
+                          connect_timeout=10, read_timeout=60),
+    )
+    return _s3
 
 
 def put_object(path: str, data: bytes, content_type: str) -> dict:
-    r = requests.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": init_storage(), "Content-Type": content_type},
-                     data=data, timeout=120)
-    if r.status_code == 404:
-        r = requests.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": init_storage(True), "Content-Type": content_type},
-                         data=data, timeout=120)
-    r.raise_for_status()
-    return r.json()
+    init_storage().put_object(Bucket=storage_bucket(), Key=path, Body=data, ContentType=content_type)
+    return {"path": path, "size": len(data)}
 
 
 def get_object(path: str) -> tuple[bytes, str]:
-    r = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": init_storage()}, timeout=60)
-    r.raise_for_status()
-    return r.content, r.headers.get("Content-Type", "application/octet-stream")
+    try:
+        r = init_storage().get_object(Bucket=storage_bucket(), Key=path)
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404", "NotFound"):
+            raise ObjectNotFound(path) from e
+        raise
+    with r["Body"] as body:
+        return body.read(), r.get("ContentType") or "application/octet-stream"
 
 
 # ---------- Models ----------
@@ -399,7 +417,10 @@ async def get_file(path: str):
     rec = await db.files.find_one({"storage_path": path, "is_deleted": False})
     if not rec:
         raise HTTPException(404, "غير موجود")
-    data, ctype = await asyncio.to_thread(get_object, path)
+    try:
+        data, ctype = await asyncio.to_thread(get_object, path)
+    except ObjectNotFound:
+        raise HTTPException(404, "غير موجود")
     safe = rec.get("content_type") if rec.get("content_type") in ("image/jpeg", "image/png", "image/webp") else "application/octet-stream"
     return Response(content=data, media_type=safe,
                     headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff",
@@ -597,8 +618,38 @@ def public_base(request: Request) -> str:
     return f"{proto}://{host}"
 
 
-def stripe_client(request: Request) -> StripeCheckout:
-    return StripeCheckout(api_key=os.environ["STRIPE_API_KEY"], webhook_url=f"{public_base(request)}/api/webhook/stripe")
+@dataclass
+class CheckoutSession:
+    """What callers use from a created checkout: `session.session_id` and `session.url`."""
+    session_id: str
+    url: str
+
+
+def stripe_key() -> str:
+    return os.environ["STRIPE_API_KEY"]
+
+
+def sar_to_halalas(amount: float) -> int:
+    return int(round(float(amount) * 100))
+
+
+def _create_stripe_session(amount: float, success: str, cancel: str, metadata: dict) -> CheckoutSession:
+    s = stripe.checkout.Session.create(
+        api_key=stripe_key(),
+        mode="payment",
+        line_items=[{"quantity": 1, "price_data": {"currency": "sar", "unit_amount": sar_to_halalas(amount),
+                                                   "product_data": {"name": "لعبتنا — Leabatna"}}}],
+        success_url=success,
+        cancel_url=cancel,
+        client_reference_id=metadata["ref_id"],
+        metadata=metadata,
+        payment_intent_data={"metadata": metadata},
+    )
+    return CheckoutSession(session_id=s.id, url=s.url)
+
+
+def _retrieve_stripe_session(session_id: str):
+    return stripe.checkout.Session.retrieve(session_id, api_key=stripe_key())
 
 
 @router.post("/orders")
@@ -664,11 +715,10 @@ async def start_checkout(request: Request, amount: float, return_url: Optional[s
         success = f"{base}/api/payments/return?session_id={{CHECKOUT_SESSION_ID}}&kind={kind}&ref={ref}&to={quote(ret, safe='')}"
         cancel = f"{base}/api/payments/return?cancelled=1&kind={kind}&ref={ref}&to={quote(ret, safe='')}"
     try:
-        return await stripe_client(request).create_checkout_session(CheckoutSessionRequest(
-            amount=float(amount), currency="sar", success_url=success, cancel_url=cancel,
-            metadata={"kind": kind, "ref_id": ref, "user_id": user_id}))
+        return await asyncio.to_thread(_create_stripe_session, amount, success, cancel,
+                                       {"kind": kind, "ref_id": ref, "user_id": user_id})
     except Exception as exc:
-        logging.getLogger(__name__).error("stripe checkout failed: %s", exc)
+        log.error("stripe checkout failed: %s", exc)
         raise HTTPException(400, "تعذر بدء الدفع الإلكتروني، حاول مرة أخرى أو اختر طريقة دفع أخرى")
 
 
@@ -741,22 +791,36 @@ async def mark_paid(session_id: str):
         await notify_owners("admin_order", "طلب يحتاج استرداد", f"الطلب {short} مدفوع لكن الكمية نفدت — يلزم استرداد المبلغ", None)
 
 
+async def mark_expired(session_id: str):
+    """Runs the expiry handler once per session (never after it was paid)."""
+    tx = await db.payment_transactions.find_one_and_update(
+        {"session_id": session_id, "payment_status": {"$nin": ["paid", "expired"]}},
+        {"$set": {"status": "expired", "payment_status": "expired", "updated_at": now_iso()}})
+    if not tx:  # already paid or already expired
+        return
+    kind = tx.get("kind", "order")
+    if kind == "order":
+        await db.orders.update_one({"_id": ObjectId(tx["order_id"]), "status": "pending_payment"},
+                                   {"$set": {"status": "cancelled", "items.$[].status": "cancelled"}})
+    else:
+        await EXPIRE_HANDLERS[kind](tx)
+
+
 @router.get("/payments/status/{session_id}")
 async def payment_status(session_id: str, request: Request, user: CurrentUser):
     tx = await db.payment_transactions.find_one({"session_id": session_id})
     if not tx or (tx["user_id"] != user.id and user.role != "owner"):
         raise HTTPException(404, "العملية غير موجودة")
-    if tx["payment_status"] != "paid":
-        st = await stripe_client(request).get_checkout_status(session_id)
+    if tx["payment_status"] not in ("paid", "expired"):
+        try:
+            st = await asyncio.to_thread(_retrieve_stripe_session, session_id)
+        except Exception as exc:
+            log.error("stripe session lookup failed: %s", exc)
+            raise HTTPException(503, "تعذر التحقق من حالة الدفع حالياً، حاول بعد قليل")
         if st.payment_status == "paid":
             await mark_paid(session_id)
         elif st.status == "expired":
-            await db.payment_transactions.update_one({"session_id": session_id}, {"$set": {"status": "expired", "payment_status": "expired"}})
-            if tx.get("kind", "order") == "order":
-                await db.orders.update_one({"_id": ObjectId(tx["order_id"]), "status": "pending_payment"},
-                                           {"$set": {"status": "cancelled", "items.$[].status": "cancelled"}})
-            else:
-                await EXPIRE_HANDLERS[tx["kind"]](tx)
+            await mark_expired(session_id)
         tx = await db.payment_transactions.find_one({"session_id": session_id})
     kind = tx.get("kind", "order")
     ref = tx.get("ref_id") or tx.get("order_id")
@@ -785,13 +849,23 @@ async def payment_return(to: str = "", session_id: str = "", order_id: str = "",
 
 @router.post("/webhook/stripe")
 async def stripe_webhook(request: Request):
+    """Stripe → us. Subscribe the endpoint to checkout.session.completed / async_payment_succeeded / expired.
+    The signature is checked with STRIPE_WEBHOOK_SECRET (whsec_...) from the Stripe dashboard."""
     body = await request.body()
+    secret = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+    if not secret:
+        log.error("STRIPE_WEBHOOK_SECRET is not set: rejecting webhook")
+        raise HTTPException(400, "Invalid webhook")
     try:
-        ev = await stripe_client(request).handle_webhook(body, request.headers.get("Stripe-Signature"))
+        ev = stripe.Webhook.construct_event(body, request.headers.get("Stripe-Signature", ""), secret)
     except Exception:
         raise HTTPException(400, "Invalid webhook")
-    if ev.payment_status == "paid" and ev.session_id:
-        await mark_paid(ev.session_id)
+    obj = ev.data.object
+    if ev.type in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
+        if obj.payment_status == "paid":
+            await mark_paid(obj.id)
+    elif ev.type == "checkout.session.expired":
+        await mark_expired(obj.id)
     return {"status": "ok"}
 
 
