@@ -1,0 +1,21 @@
+{
+  "summary": "Phase 6b re-verify of the iteration-16 fixes. All 4 fixes pass. Backend: new tests/test_iter17_fixes.py passes 8/8 in-process (INPROC=1, send_email stubbed, no real sends). The 429 path was tested against the real send_email using an httpx.MockTransport. Regression: tests/test_phase6b.py passes 19/19 in-process. UI (organizer, 375x667): editing an off-grid activity (17:13 KSA) and saving a title-only change sends a PUT with no starts_at; the time stays the same with no 'اختر الوقت' error. Tapping a time chip sends starts_at (16:00 KSA = 13:00Z). All test data was removed. Owner is owner@leabatna.com with otp_exempt=true, all 7 seed accounts are otp_exempt, and allow_unlimited is set only for hiking/running.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [], "react_native_issues": []},
+  "test_report_links": ["/app/backend/tests/test_iter17_fixes.py", "/app/backend/tests/test_phase6b.py", "/app/test_reports/pytest/pytest_iter17.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "send_email: a provider 429 or code=rate_limited now returns HTTP 429 «خدمة البريد مزدحمة حالياً — انتظر N ثانية/دقيقة ثم أعد المحاولة». Other HTTP errors still return 503. Verified.",
+    "change_password: calls trusted_devices.delete_many(user_id). After the change, logging in with the old device_token asks for an OTP again. Verified.",
+    "email_change: the OTP doc key is chg:<uid> and stores new_email and user_id, so two users don't overwrite each other. One user's code doesn't work for the other. The second verify gets 400 «مستخدم». Verified.",
+    "create.tsx: the timeTouched flag means starts_at is only sent when the day or time is touched. Edge case: if the user taps only a day chip on an off-grid activity, f.time is still -1, so they get 'اختر الوقت'. That is acceptable UX.",
+    "Not a bug: the activity detail shows the time in the device's local timezone (the test browser is UTC, so 17:13 KSA showed as 2:13 PM). This matches the existing behavior."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter17_fixes.py (new)"],
+  "success_rate": {"backend": "100% (8/8 new + 19/19 regression, in-process)", "frontend": "100% (edit keep-time + touched-time)"},
+  "seed_data_creation": "Temporary TEST_17 users (created directly in the DB) and 2 TEST_17 activities. All deleted by id.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run `set -a; . backend/.env; . mobile/.env; set +a; INPROC=1 pytest tests/test_iter17_fixes.py tests/test_phase6b.py -n 0`. -n 0 is required. test_iter17_fixes always runs in-process and stubs email.",
+  "rca_of_issue": ""
+}

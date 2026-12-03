@@ -68,6 +68,14 @@ export default function Chat() {
             ListEmptyComponent={<EmptyState testID="chat-empty" icon="chat-outline" title="ابدأ المحادثة" subtitle="اتفقوا على التفاصيل والتكلفة هنا" />}
             renderItem={({ item: m }) => {
               const mine = m.user_id === me;
+              if (m.system)
+                return (
+                  <View style={{ alignItems: "center", paddingVertical: 4 }} testID={`chat-system-${m.id}`}>
+                    <View style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.surfaceTertiary, borderWidth: 1, borderColor: colors.borderStrong, maxWidth: "90%" }}>
+                      <Txt size={12} color={colors.brand} style={{ textAlign: "center" }}>{m.text}</Txt>
+                    </View>
+                  </View>
+                );
               return (
                 <View style={[s.row, mine && s.rowMine]} testID={`chat-message-${m.id}`}>
                   {!mine && <Avatar name={m.user_name} photo={m.photo} size={32} />}

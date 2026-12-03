@@ -23,6 +23,8 @@ type UserDetail = UserRow & {
   open_complaints: number;
   dues: number;
   credit: number;
+  otp_exempt: boolean;
+  locked_until: string | null;
   recent_complaints: { reason: string; note: string; by: string; status: string; created_at: string }[];
 };
 
@@ -64,7 +66,7 @@ function ImageField({ value, onChange, testID, aspect = [16, 9] }: { value: stri
 function GameForm({ g, onDone }: { g?: AdminGame; onDone: () => void }) {
   const { colors } = useTheme();
   const run = useRun([["admin-games"], ["games"]]);
-  const [f, setF] = useState({ name: g?.name ?? "", icon: g?.icon ?? "trophy-outline", image: g?.image ?? "", gender_policy: g?.gender_policy ?? "separate", hidden: g?.hidden ?? false });
+  const [f, setF] = useState({ name: g?.name ?? "", icon: g?.icon ?? "trophy-outline", image: g?.image ?? "", gender_policy: g?.gender_policy ?? "separate", hidden: g?.hidden ?? false, allow_unlimited: g?.allow_unlimited ?? false });
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
@@ -81,6 +83,10 @@ function GameForm({ g, onDone }: { g?: AdminGame; onDone: () => void }) {
       <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
         <Txt style={{ flex: 1 }} color={f.gender_policy === "separate" ? colors.brand : colors.success}>{f.gender_policy === "separate" ? "فصل حسب الجنس" : "مفتوح للجميع"}</Txt>
         <Switch testID={`game-policy-${tid}`} value={f.gender_policy === "separate"} onValueChange={(v) => setF({ ...f, gender_policy: v ? "separate" : "open" })} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
+      </View>
+      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+        <Txt style={{ flex: 1 }}>يسمح بعدد مفتوح بلا حد</Txt>
+        <Switch testID={`game-unlimited-${tid}`} value={f.allow_unlimited} onValueChange={(v) => setF({ ...f, allow_unlimited: v })} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
       </View>
       <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
         <Txt style={{ flex: 1 }}>مخفية عن المستخدمين</Txt>
@@ -239,6 +245,16 @@ function UserCard({ id }: { id: string }) {
       {u.recent_complaints.map((c, i) => (
         <Txt key={i} size={12} color={colors.onSurfaceSecondary}>• {REASON[c.reason] ?? c.reason} — {c.by}{c.note ? `: ${c.note}` : ""}</Txt>
       ))}
+      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+        <Txt style={{ flex: 1 }} size={13}>إعفاء من رمز البريد (OTP)</Txt>
+        <Switch testID={`user-otp-exempt-${id}`} value={u.otp_exempt} onValueChange={(on) => run(`/admin/users/${id}/otp-exempt`, "PUT", { on }, on ? "تم الإعفاء من الرمز" : "أصبح الرمز مطلوباً")} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
+      </View>
+      {u.locked_until && (
+        <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }} testID={`user-locked-${id}`}>
+          <Txt style={{ flex: 1 }} size={13} color={colors.error}>الدخول مقفل حتى {dayjs(u.locked_until).format("h:mm A")}</Txt>
+          <Button testID={`user-unlock-${id}`} title="فك القفل" small icon="lock-open-variant-outline" onPress={() => run(`/admin/users/${id}/unlock`, "POST", undefined, "تم فك القفل")} />
+        </View>
+      )}
       {u.role !== "owner" && (
         <>
           <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>

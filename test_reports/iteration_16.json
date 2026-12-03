@@ -1,0 +1,39 @@
+{
+  "summary": "Phase 6b single pass. Backend: 19/19 pytest pass in-process (tests/test_phase6b.py with INPROC=1, send_email stubbed but email guardrail check still runs). Against the live URL, signup/OTP worked at first. After about 6 real sends, Emergent email returned 429 rate_limited, and the backend turned that into 503s, so OTP/forgot/email-change calls failed until the limit cleared. Unlimited, organizer edit/cancel and venue-fee refund pass live. UI pass: live signup password checklist, login OTP step and verify, remember-device skip (no OTP on 2nd login), forgot/reset flow, security screen errors, admin user card (locked row, unlock, otp-exempt switch), organizer edit (save, system chat pill), cancel (banner, edit hidden), Explore smoke. All test data cleaned; owner restored owner@leabatna.com/Owner123 otp_exempt=true; games allow_unlimited only hiking/running.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/register, /auth/login (non-exempt), /auth/forgot, /auth/email/change", "issue": "Emergent email provider rate limit (429 rate_limited, hit after about 6 sends within a few minutes) becomes 503. By spec there is no bypass, so under load every non-exempt login and every signup is blocked while the limit lasts. Consider showing a clear 'try again in X s' message (pass through retry-after) and keep the volume of sends in mind.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/auth/email/change", "issue": "OTP doc is upserted by {email:new, purpose:'email'}. If two users request the same new email, the second overwrites the first one's user_id, and the first user's verify returns 'لا يوجد طلب تغيير بريد نشط'. Edge case."},
+      {"endpoint": "POST /api/auth/change-password", "issue": "Does not revoke trusted_devices or other sessions (reset does). Consider revoking for consistency."},
+      {"endpoint": "POST /api/auth/login", "issue": "Lockout counters are also created for emails that don't exist. Harmless, but the login_attempts collection grows without a TTL index."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "app/(tabs)/create.tsx edit mode", "issue": "If the activity's starts_at isn't on the 30-min TIMES grid (e.g. seed/API-created or confirm-with-custom-time activities), f.time=-1, so saving fails with 'اختر الوقت' even when the time wasn't changed. The same happens if the day is outside the DAYS window. Preserve the original starts_at when time/day weren't touched.", "testID": "create-submit-button", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase6b.py", "/app/backend/tests/p6b_ui_seed.py", "/app/test_reports/pytest/pytest_phase6b.xml"],
+  "action_items": [
+    "Edit form: keep the original starts_at when day/time chips can't map to it (don't require re-selecting the time)",
+    "Handle Emergent email 429 rate_limited distinctly (Arabic 'too many emails, wait N s') and consider throttling",
+    "Optional: revoke trusted devices on change-password; key email-change OTP by user_id"
+  ],
+  "critical_code_review_comments": [
+    "security.py: guardrail scan, OTP hashing with JWT_SECRET, compare_digest, tries/expiry, and no account enumeration on forgot all look correct",
+    "Passwords use bcrypt ($2b$); auth is a Bearer JWT, not cookies (so the httpOnly-cookie check is N/A)",
+    "organizer.py: audience rule uses len(participants)>1 (organizer included), which is correct; cancel rejects pending requests and refunds via fees.refund_fees([aid])"
+  ],
+  "updated_files": ["/app/backend/tests/test_phase6b.py (new)", "/app/backend/tests/p6b_ui_seed.py (new)"],
+  "success_rate": {"backend": "100% logic (19/19 in-process); live email-dependent tests fail when provider rate-limits", "frontend": "95% (1 edit-time bug)"},
+  "seed_data_creation": "Temporary TEST user delivered+t6bui@resend.dev with pre-seeded otps docs (sent_at=now, so start_otp skips sending) and 2 TEST activities. All deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `INPROC=1 pytest tests/test_phase6b.py -n 0` (needs mobile/.env and backend/.env exported) to avoid email rate limits. -n 0 is required: xdist breaks the ordered flow. Trick for UI OTP without email: pre-insert an otps doc {email,purpose,code_hash=sha256('123456:'+JWT_SECRET),tries:0,sent_at:now,expires_at:+10m}. Then login/forgot return otp_required without sending (60 s resend window).",
+  "rca_of_issue": "Live 503 on OTP sends: backend log 'email send failed 429 rate_limited' from integrations.emergentagent.com. This is the provider's limit, not a code bug. Edit 'اختر الوقت': create.tsx line ~116 sets time via TIMES.findIndex(exact h/m), which gives -1 for off-grid times, and validate() rejects f.time<0."
+}

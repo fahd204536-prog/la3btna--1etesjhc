@@ -24,7 +24,8 @@ Arabic (RTL) Expo mobile app + FastAPI + MongoDB for finding and organizing spor
 | 4 | Activity chat + play confirmation + cost-split info + profile photo privacy + ratings/comments + complaints & owner bans + pledge + booking confirmation fee (رسوم الجدية) | ✅ Done (2026-12-03) |
 | 5 | Academies + featured (paid) venue placement (featured venue pays the owner 0.5 SAR per player per booking, regardless of duration) + revenue & stats dashboard (monthly revenue per source, charts, users, participants/activities, partners) + featured women's events | Next |
 | 6a | Accurate free map (satellite, GPS, address search, paste coords/links, directions, distance/nearest/radius) + share image (story/square) + paid weekly academy announcement featuring | ✅ Done (2026-12-03) |
-| 6b | Organizer edit/cancel activity + unlimited participants + security (lockout, strong password, email OTP via Emergent-managed Resend) + player level per game & age range + G ads + fee credit bundles | Next |
+| 6b | Security (strong password, lockout, email OTP via Emergent-managed email, trusted devices, forgot/change password, change email) + unlimited participants + organizer edit/cancel | ✅ Done (2026-12-03) |
+| 6c | Player level per game & age range + G ads + fee credit bundles + «شارك واربح» referral credit | Next |
 | 7 | English + web version | Planned |
 
 ## Phase 4 implementation (2026-12-03)
@@ -44,7 +45,7 @@ Arabic (RTL) Expo mobile app + FastAPI + MongoDB for finding and organizing spor
 - **E Featured women's events**: owner flags women-only activities and venues; female users see the «فعاليات نسائية مميزة» carousel on Explore; male users never get it (server-enforced).
 
 ## Testing
-Iteration 12 covered Phase 5 part 2 (`tests/test_phase5_part2.py`). Iteration 11 covered Phase 5 part 1: `tests/test_phase5_featured.py`, `test_phase5_reminder.py`, `test_phase5_smoke.py`; cleanup `tests/p5_cleanup.py`. Iterations 1–9 in `/app/test_reports/`. Phase 4 suites: `tests/test_phase4_social_api.py`, `tests/test_fees_setup.py`, `tests/test_fees_verify.py` (run with `-n 0`). Reset data: `python3 /app/backend/tests/cleanup_keep_seed.py`. Credentials: `/app/memory/test_credentials.md`.
+Iteration 16 covered Phase 6b (`tests/test_phase6b.py`, run with `INPROC=1` to stub email under rate limits). Iteration 12 covered Phase 5 part 2 (`tests/test_phase5_part2.py`). Iteration 11 covered Phase 5 part 1: `tests/test_phase5_featured.py`, `test_phase5_reminder.py`, `test_phase5_smoke.py`; cleanup `tests/p5_cleanup.py`. Iterations 1–9 in `/app/test_reports/`. Phase 4 suites: `tests/test_phase4_social_api.py`, `tests/test_fees_setup.py`, `tests/test_fees_verify.py` (run with `-n 0`). Reset data: `python3 /app/backend/tests/cleanup_keep_seed.py`. Credentials: `/app/memory/test_credentials.md`.
 
 ## Backlog
 - Venue subscriptions & negotiation (built, disabled) — later.
@@ -92,9 +93,26 @@ Iteration 12 covered Phase 5 part 2 (`tests/test_phase5_part2.py`). Iteration 11
   - Featured announcements show on Explore with a gold «مميز» tag, for the matching gender and the user's selected city/region, or within 100 km of their GPS location.
   - Purchases count as revenue source «تمييز إعلانات الأكاديميات».
 
+## Phase 6b implementation (2026-12-03)
+- **Security** (`security.py`):
+  - Strong password (≥8, letters + digits) with a live Arabic checklist on signup, reset and change; existing accounts keep working.
+  - Lockout: 5 wrong passwords per email → 15-minute lock with an Arabic message showing the minutes left; the owner can unlock.
+  - Email OTP through Emergent-managed email (sender name «لعبتنا», premium RTL template with a text logo). Codes are 6 digits, valid 10 minutes, 5 tries, resend after 60 s.
+  - The code is required to verify the email at signup and at every login, unless the device is remembered (30-day device token) or the account is `otp_exempt`. Seed accounts are exempt; the owner toggles this per user.
+  - «نسيت كلمة المرور» by email code; «تغيير كلمة المرور» (signs out remembered devices).
+  - «تغيير البريد»: code sent to the new address and a notice to the old one; the owner automatically loses otp_exempt.
+  - Email failures and rate limits return a clear Arabic error, never a silent bypass.
+- **Unlimited participants**:
+  - `games.allow_unlimited` (hiking/running by default, owner toggle); the «عدد مفتوح بلا حد» switch when creating or editing.
+  - Cards show «مفتوح العدد»; the activity is never full and the organizer can confirm at any time.
+- **Organizer edit/cancel** (`organizer.py`, create screen in edit mode). Allowed before the start time only:
+  - Edit: count can't go below the accepted participants, audience only while nobody is accepted.
+  - Change notifications go to accepted and pending users, and a system message is added to the chat. Reminders re-arm automatically.
+  - Cancel needs a reason: everyone is notified, and venue-linked participants get their confirmation fees back; the venue booking stays and the organizer sees a note.
+
 ## Next tasks (immediate)
 **G) Ads (إعلانات)**
 - Owner creates ads: image, title, link; placement (home banner / between activity cards / store); targeting by city, gender, game; start/end dates; price info.
 - Track impressions and clicks per ad; advertiser report; ad revenue feeds dashboard F.
 
-**Remaining P6 (6b)**: organizer edit/cancel activity, unlimited participants, security (lockout, strong password, email OTP), player level per game & age range, ads (G above), fee credit bundles. Then **P7**: English + web version → backlog.
+**Remaining P6 (6c)**: player level per game & age range, ads (G above), fee credit bundles, «شارك واربح» (referral credit when someone joins via your share link). Then **P7**: English + web version → backlog.

@@ -34,6 +34,7 @@ class Message(BaseDocument):
     user_id: str
     user_name: str
     text: str
+    system: bool = False
     created_at: str = Field(default_factory=now_iso)
 
 
@@ -153,7 +154,7 @@ async def activity_extras(aid: str, user: CurrentUser):
                 "payers": [{"user_id": p["user_id"], "name": p["user_name"], "amount": p["amount"]} for p in pays]}
     rated = [r["ratee_id"] async for r in db.ratings.find({"activity_id": a.id, "rater_id": user.id}, {"ratee_id": 1})]
     return {"people": ppl, "is_member": member, "unread": unread, "cost": cost, "ended": ended(a), "rated_ids": rated,
-            "is_full": len(a.participants) >= a.max_participants}
+            "is_full": not a.unlimited and len(a.participants) >= a.max_participants}
 
 
 # ---------- Chat ----------
@@ -206,7 +207,7 @@ async def confirm_activity(aid: str, body: ConfirmIn, user: CurrentUser):
     a = await load_activity(aid)
     if a.organizer_id != user.id:
         raise HTTPException(403, "التأكيد للمنظم فقط")
-    if len(a.participants) < a.max_participants:
+    if not a.unlimited and len(a.participants) < a.max_participants:
         raise HTTPException(400, "لم يكتمل العدد بعد")
     starts = a.starts_at
     if body.starts_at:

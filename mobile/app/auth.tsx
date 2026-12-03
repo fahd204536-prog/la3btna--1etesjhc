@@ -5,7 +5,9 @@ import { Pressable, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useAuth } from "@/src/auth";
+import { api } from "@/src/api";
+import { OtpChallenge, useAuth } from "@/src/auth";
+import { CodeInput, OtpHeader, PasswordChecklist, RememberDevice, ResendCode, strongPassword } from "@/src/components/auth/AuthBits";
 import { PledgeCheckbox } from "@/src/components/Pledge";
 import { ageFromIso, DobField, dobToIso, GenderField } from "@/src/components/ProfileFields";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -23,7 +25,7 @@ function Field({ icon, testID, ...p }: { icon: IconName; testID: string } & Reac
 }
 
 export default function AuthScreen() {
-  const { user, login, register } = useAuth();
+  const { user, login, register, verifyOtp } = useAuth();
   const { colors } = useTheme();
   const s = useStyles();
   const insets = useSafeAreaInsets();
@@ -37,6 +39,13 @@ export default function AuthScreen() {
   const [pledge, setPledge] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // email-code steps
+  const [otp, setOtp] = useState<OtpChallenge | null>(null);
+  const [code, setCode] = useState("");
+  const [remember, setRemember] = useState(true);
+  const [forgot, setForgot] = useState<"" | "email" | "code">("");
+  const [newPw, setNewPw] = useState("");
+  const [info, setInfo] = useState("");
 
   if (user) return <Redirect href="/(tabs)" />;
 
@@ -44,7 +53,8 @@ export default function AuthScreen() {
     setError("");
     if (mode === "signup" && name.trim().length < 2) return setError("أدخل اسمك");
     if (!email.includes("@")) return setError("أدخل بريداً إلكترونياً صحيحاً");
-    if (password.length < 6) return setError("كلمة المرور 6 أحرف على الأقل");
+    if (mode === "signup" && !strongPassword(password)) return setError("كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حروف وأرقام");
+    if (!password) return setError("أدخل كلمة المرور");
     const dobIso = dobToIso(dob);
     if (mode === "signup") {
       const age = ageFromIso(dobIso);
@@ -55,14 +65,88 @@ export default function AuthScreen() {
     }
     setLoading(true);
     try {
-      if (mode === "login") await login(email, password);
-      else await register(name.trim(), email, password, dobIso!, gender as "male" | "female", pledge);
+      const ch = mode === "login" ? await login(email, password) : await register(name.trim(), email, password, dobIso!, gender as "male" | "female", pledge);
+      if (ch) {
+        setOtp(ch);
+        setCode("");
+      }
     } catch (e: any) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
   };
+
+  const run = async (fn: () => Promise<void>) => {
+    setError("");
+    setLoading(true);
+    try {
+      await fn();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+  const verify = () => run(() => verifyOtp(otp!.email, otp!.purpose, code, otp!.purpose === "login" && remember));
+  const sendReset = () =>
+    run(async () => {
+      if (!email.includes("@")) throw new Error("أدخل بريداً إلكترونياً صحيحاً");
+      await api("/auth/forgot", { method: "POST", body: { email: email.trim() } });
+      setForgot("code");
+      setCode("");
+    });
+  const doReset = () =>
+    run(async () => {
+      await api("/auth/reset", { method: "POST", body: { email: email.trim(), code, new_password: newPw } });
+      setForgot("");
+      setPassword("");
+      setInfo("تم تغيير كلمة المرور — سجّل الدخول بكلمة المرور الجديدة");
+    });
+  const back = () => {
+    setOtp(null);
+    setForgot("");
+    setError("");
+  };
+  const errorEl = error ? (
+    <Txt testID="auth-error" size={13} color={colors.error}>
+      {error}
+    </Txt>
+  ) : null;
+
+  const step = otp ? (
+    <View style={{ gap: 16, marginTop: 24 }} testID="otp-step">
+      <OtpHeader email={otp.email} title={otp.purpose === "signup" ? "تأكيد البريد الإلكتروني" : "رمز الدخول"} />
+      <CodeInput testID="otp-code-input" value={code} onChange={setCode} />
+      {otp.purpose === "login" && <RememberDevice value={remember} onChange={setRemember} />}
+      {errorEl}
+      <Button testID="otp-verify-button" title="تأكيد" loading={loading} disabled={code.length !== 6} onPress={verify} />
+      <ResendCode email={otp.email} purpose={otp.purpose} initial={otp.resend_in} />
+      <Button testID="otp-back-button" title="رجوع" variant="ghost" small onPress={back} />
+    </View>
+  ) : forgot ? (
+    <View style={{ gap: 14, marginTop: 24 }} testID="forgot-step">
+      <Txt weight="bold" size={20} style={{ textAlign: "center" }}>نسيت كلمة المرور</Txt>
+      {forgot === "email" ? (
+        <>
+          <Field icon="email-outline" testID="forgot-email-input" placeholder="البريد الإلكتروني" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+          {errorEl}
+          <Button testID="forgot-send-button" title="أرسل رمز التحقق" loading={loading} onPress={sendReset} />
+        </>
+      ) : (
+        <>
+          <OtpHeader email={email.trim()} title="أدخل الرمز وكلمة المرور الجديدة" />
+          <CodeInput testID="reset-code-input" value={code} onChange={setCode} />
+          <Field icon="lock-outline" testID="reset-password-input" placeholder="كلمة المرور الجديدة" value={newPw} onChangeText={setNewPw} secureTextEntry />
+          <PasswordChecklist value={newPw} testID="reset-pw-checklist" />
+          {errorEl}
+          <Button testID="reset-submit-button" title="تغيير كلمة المرور" loading={loading} disabled={code.length !== 6 || !strongPassword(newPw)} onPress={doReset} />
+          <ResendCode email={email.trim()} purpose="reset" testID="reset-resend" />
+        </>
+      )}
+      <Button testID="forgot-back-button" title="رجوع لتسجيل الدخول" variant="ghost" small onPress={back} />
+    </View>
+  ) : null;
 
   return (
     <View style={s.root}>
@@ -83,6 +167,8 @@ export default function AuthScreen() {
           <View style={s.line} />
         </View>
 
+        {step ?? (
+        <>
         <Segmented
           testID="auth-mode"
           value={mode}
@@ -122,6 +208,13 @@ export default function AuthScreen() {
               <Icon name={showPw ? "eye-off-outline" : "eye-outline"} size={20} color={colors.muted} />
             </Pressable>
           </View>
+          {mode === "signup" && <PasswordChecklist value={password} testID="signup-pw-checklist" />}
+          {mode === "login" && (
+            <Pressable testID="auth-forgot-link" onPress={() => { setForgot("email"); setError(""); setInfo(""); }} hitSlop={8} style={{ alignSelf: "flex-start" }}>
+              <Txt size={13} weight="semi" color={colors.brand}>نسيت كلمة المرور؟</Txt>
+            </Pressable>
+          )}
+          {info ? <Txt testID="auth-info" size={13} color={colors.success}>{info}</Txt> : null}
           {mode === "signup" && (
             <>
               <DobField testID="auth-dob" value={dob} onChange={setDob} />
@@ -142,6 +235,8 @@ export default function AuthScreen() {
             style={{ marginTop: 8 }}
           />
         </View>
+        </>
+        )}
       </KeyboardAwareScrollView>
     </View>
   );

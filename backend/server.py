@@ -124,6 +124,8 @@ class User(BaseDocument):
     suspended_until: Optional[str] = None
     pledge_version: int = 0
     pledge_accepted_at: Optional[str] = None
+    email_verified: bool = True  # new signups start False until the email code is entered
+    otp_exempt: bool = False
     created_at: str = Field(default_factory=now_iso)
 
 
@@ -135,6 +137,7 @@ class Game(BaseDocument):
     order: int = 0
     gender_policy: Literal["separate", "open"] = "separate"
     hidden: bool = False
+    allow_unlimited: bool = False
 
 
 class Activity(BaseDocument):
@@ -150,6 +153,7 @@ class Activity(BaseDocument):
     platform: str = ""
     starts_at: str
     max_participants: int
+    unlimited: bool = False  # «عدد مفتوح بلا حد» (games with allow_unlimited)
     audience: Literal["men", "women", "open"] = "open"
     organizer_id: str
     organizer_name: str
@@ -200,13 +204,22 @@ class ProfileIn(BaseModel):
 
 class RegisterIn(ProfileIn):
     email: EmailStr
-    password: str = Field(min_length=6)
+    password: str
     pledge_accepted: bool = False
+
+    @field_validator("password")
+    @classmethod
+    def strong(cls, v: str) -> str:
+        import security  # noqa: PLC0415
+        return security.check_strength(v)
 
 
 class LoginIn(BaseModel):
     email: EmailStr
     password: str
+
+
+UNLIMITED_CAP = 10000  # internal capacity for «عدد مفتوح»
 
 
 class ActivityIn(BaseModel):
@@ -222,6 +235,7 @@ class ActivityIn(BaseModel):
     platform: str = ""
     starts_at: datetime
     max_participants: int = Field(ge=2, le=100)
+    unlimited: bool = False
     audience: Optional[Literal["men", "women"]] = None
     booking_id: Optional[str] = None
 
@@ -298,7 +312,7 @@ async def notify(user_id: str, type_: str, title: str, body: str, activity_id: s
 def activity_out(a: Activity) -> dict:
     d = a.model_dump(exclude={"seed"})
     d["participants_count"] = len(a.participants)
-    d["is_full"] = len(a.participants) >= a.max_participants
+    d["is_full"] = not a.unlimited and len(a.participants) >= a.max_participants
     return d
 
 
@@ -322,11 +336,15 @@ async def register(body: RegisterIn):
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "البريد الإلكتروني مستخدم مسبقاً")
     cfg = await app_settings()
-    user = User(name=body.name.strip(), email=email, password_hash=hash_password(body.password),
+    user = User(name=body.name.strip(), email=email, password_hash=hash_password(body.password), email_verified=False,
                 dob=body.dob.isoformat(), gender=body.gender, pledge_version=cfg["pledge_version"], pledge_accepted_at=now_iso())
     res = await db.users.insert_one(user.to_mongo())
-    user.id = str(res.inserted_id)
-    return {"token": create_token(user.id), "user": await me_out(user)}
+    import security  # noqa: PLC0415
+    try:  # email must be verified before the first token
+        return await security.start_otp({"_id": res.inserted_id, "email": email, "name": user.name}, "signup")
+    except HTTPException:
+        await db.users.delete_one({"_id": res.inserted_id})  # let the user retry signup
+        raise
 
 
 async def me_out(user: User) -> dict:
@@ -348,16 +366,6 @@ async def accept_pledge(user: CurrentUser):
     cfg = await app_settings()
     await db.users.update_one({"_id": ObjectId(user.id)}, {"$set": {"pledge_version": cfg["pledge_version"], "pledge_accepted_at": now_iso()}})
     return {"ok": True}
-
-
-@api.post("/auth/login")
-async def login(body: LoginIn):
-    doc = await db.users.find_one({"email": body.email.lower()})
-    if not doc or not verify_password(body.password, doc["password_hash"]):
-        raise HTTPException(401, "البريد الإلكتروني أو كلمة المرور غير صحيحة")
-    check_status(doc)
-    user = User.from_mongo(doc)
-    return {"token": create_token(user.id), "user": await me_out(user)}
 
 
 @api.get("/auth/me")
@@ -432,8 +440,12 @@ async def create_activity(body: ActivityIn, user: CurrentUser):
             raise HTTPException(400, "اختر المنطقة والمدينة")
         if body.lat is None or body.lng is None:
             raise HTTPException(400, "حدد موقع الملعب على الخريطة")
+    if body.unlimited and not gdoc.get("allow_unlimited"):
+        raise HTTPException(400, "العدد المفتوح غير متاح لهذه اللعبة")
     starts = body.starts_at if body.starts_at.tzinfo else body.starts_at.replace(tzinfo=timezone.utc)
     data = body.model_dump(exclude={"starts_at", "audience"})
+    if body.unlimited:
+        data["max_participants"] = UNLIMITED_CAP
     data["audience"] = audience
     if body.mode == "remote":
         data.update(lat=None, lng=None, district="")
@@ -443,7 +455,7 @@ async def create_activity(body: ActivityIn, user: CurrentUser):
             raise HTTPException(400, "الحجز غير صالح لتقسيم التكلفة")
         if await db.activities.find_one({"booking_id": body.booking_id}):
             raise HTTPException(400, "يوجد نشاط مرتبط بهذا الحجز")
-        data.update(cost_total=b["price"], share_amount=round(b["price"] / body.max_participants, 2))
+        data.update(cost_total=b["price"], share_amount=round(b["price"] / data["max_participants"], 2) if not body.unlimited else b["price"])
     act = Activity(**data, starts_at=starts.astimezone(timezone.utc).isoformat(),
                    organizer_id=user.id, organizer_name=user.name, participants=[user.id])
     res = await db.activities.insert_one(act.to_mongo())
@@ -479,7 +491,7 @@ async def request_join(activity_id: str, user: CurrentUser):
         raise HTTPException(400, "أُلغيت هذه الفعالية")
     if act.organizer_id == user.id or user.id in act.participants:
         raise HTTPException(400, "أنت مشارك في هذه الفعالية")
-    if len(act.participants) >= act.max_participants:
+    if not act.unlimited and len(act.participants) >= act.max_participants:
         raise HTTPException(400, "الفعالية مكتملة")
     if act.audience != "open":
         if not user.gender:
@@ -563,7 +575,7 @@ async def decide(request_id: str, user: User, accept: bool):
                 await featured.accrue(b["venue_id"], res["booking_id"], jr.user_id)
             if f["added_to_dues"]:
                 await notify(jr.user_id, "dues", "أكّد حجزك — رسوم جدية", f"أُضيفت {f['added_to_dues']:g} ريال لمستحقاتك (ادفع الآن أو لاحقاً)", jr.activity_id)
-        if len(res["participants"]) >= res["max_participants"] and res.get("status", "open") != "confirmed":
+        if not res.get("unlimited") and len(res["participants"]) >= res["max_participants"] and res.get("status", "open") != "confirmed":
             await notify(user.id, "activity_full", "اكتمل العدد — أكّد المباراة", f"اكتمل عدد «{jr.activity_title}»، أكّد موعد اللعب", jr.activity_id)
         return {"status": "accepted", "participants_count": len(res["participants"])}
     await db.join_requests.update_one({"_id": doc["_id"]}, {"$set": {"status": "rejected"}})
@@ -622,6 +634,8 @@ import admin_control  # noqa: E402
 import stats  # noqa: E402
 import academies  # noqa: E402
 import geo  # noqa: E402
+import security  # noqa: E402
+import organizer  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
@@ -633,6 +647,8 @@ app.include_router(admin_control.router)
 app.include_router(stats.router)
 app.include_router(academies.router)
 app.include_router(geo.router)
+app.include_router(security.router)
+app.include_router(organizer.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,
@@ -649,6 +665,7 @@ async def seed():
     for g in GAMES:  # games are owner-editable (name/icon/image/order/policy), so only set them on first insert
         await db.games.update_one({"key": g["key"]}, {"$setOnInsert": g}, upsert=True)
         await db.games.update_one({"key": g["key"], "gender_policy": {"$exists": False}}, {"$set": {"gender_policy": g["gender_policy"]}})
+    await db.games.update_many({"allow_unlimited": {"$exists": False}}, [{"$set": {"allow_unlimited": {"$in": ["$key", ["hiking", "running"]]}}}])
     ids = {}
     for u in SEED_USERS:
         doc = await db.users.find_one({"email": u["email"]})
@@ -682,6 +699,7 @@ async def startup():
     await venues.seed_demo_venue()
     await featured.seed_featured()
     await academies.seed_demo_academy()
+    await security.seed_exempt()
     app.state.reminder_task = asyncio.create_task(featured.reminder_loop())
     try:
         store.init_storage()

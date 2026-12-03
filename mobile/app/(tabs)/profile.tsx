@@ -88,6 +88,7 @@ export default function Profile() {
             { id: "profile-orders-link", icon: "package-variant" as IconName, label: "طلباتي", href: "/orders" as const },
             { id: "profile-bookings-link", icon: "calendar-check" as IconName, label: "حجوزاتي", href: "/bookings" as const },
             { id: "profile-dues-link", icon: "receipt-text-outline" as IconName, label: "مستحقاتي", href: "/dues" as const },
+            { id: "profile-security-link", icon: "shield-lock-outline" as IconName, label: "الأمان: كلمة المرور والبريد", href: "/security" as const },
             ...(SUBSCRIPTIONS_ENABLED ? [{ id: "profile-subscriptions-link", icon: "card-account-details-star-outline" as IconName, label: "اشتراكاتي ومفاوضاتي", href: "/subscriptions" as const }] : []),
             user.role === "owner"
               ? { id: "profile-admin-link", icon: "shield-crown-outline" as IconName, label: "إدارة المتجر", href: "/admin" as const }

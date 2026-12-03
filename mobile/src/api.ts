@@ -72,8 +72,8 @@ export type Extras = {
   rated_ids: string[];
   is_full: boolean;
 };
-export type ChatMessage = { id: string; user_id: string; user_name: string; text: string; created_at: string; photo: string; is_organizer: boolean };
-export type Game = { key: string; name: string; icon: string; image: string; gender_policy: "separate" | "open" };
+export type ChatMessage = { id: string; user_id: string; user_name: string; text: string; created_at: string; photo: string; is_organizer: boolean; system?: boolean };
+export type Game = { key: string; name: string; icon: string; image: string; gender_policy: "separate" | "open"; allow_unlimited?: boolean };
 export type City = { name: string; lat: number; lng: number; districts: string[] };
 export type Region = { name: string; cities: City[] };
 export type Activity = {
@@ -92,6 +92,7 @@ export type Activity = {
   max_participants: number;
   audience: "men" | "women" | "open";
   status: "open" | "confirmed" | "cancelled";
+  unlimited?: boolean;
   cancel_reason?: string;
   booking_id: string | null;
   organizer_id: string;

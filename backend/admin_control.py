@@ -7,6 +7,7 @@ from bson import ObjectId
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+import security
 import social
 import store
 from server import (AUDIENCE_FOR, Activity, BaseDocument, CurrentUser, Game, activity_out, age_of, db, notify, now_iso, oid)
@@ -21,6 +22,7 @@ class GameIn(BaseModel):
     image: str = ""
     gender_policy: Literal["separate", "open"] = "separate"
     hidden: bool = False
+    allow_unlimited: bool = False
 
 
 @router.get("/admin/games")
@@ -147,7 +149,8 @@ async def admin_user(uid: str, user: CurrentUser):
             "joined": await db.activities.count_documents({"participants": uid, "organizer_id": {"$ne": uid}}),
             "complaints": len(comps), "open_complaints": sum(c.get("status") == "open" for c in comps),
             "recent_complaints": [{"reason": c.get("reason", ""), "note": c.get("description", ""), "by": c.get("complainant_name", ""), "status": c.get("status"), "created_at": c["created_at"]} for c in comps[:5]],
-            "dues": round(u.get("dues", 0) or 0, 2), "credit": round(u.get("credit", 0) or 0, 2)}
+            "dues": round(u.get("dues", 0) or 0, 2), "credit": round(u.get("credit", 0) or 0, 2),
+            "otp_exempt": u.get("otp_exempt", False), "locked_until": await security.lock_info(u["email"])}
 
 
 # ---------- Activities ----------

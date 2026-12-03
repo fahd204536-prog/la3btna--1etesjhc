@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, Switch, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Activity, api, Venue } from "@/src/api";
@@ -32,6 +32,7 @@ const initial = {
   day: 0,
   time: -1,
   max: 4,
+  unlimited: false,
   audience: "" as "" | "men" | "women",
 };
 
@@ -60,7 +61,7 @@ export default function Create() {
   const { data: regions } = useRegions();
   const [f, setF] = useState(initial);
   // Prefill from a venue booking ("أنشئ نشاطاً لهذا الحجز")
-  const params = useLocalSearchParams<{ venue_id?: string; booking_id?: string; sport?: string; date?: string; start?: string; audience?: string; title?: string; max?: string }>();
+  const params = useLocalSearchParams<{ edit?: string; venue_id?: string; booking_id?: string; sport?: string; date?: string; start?: string; audience?: string; title?: string; max?: string }>();
   useEffect(() => {
     if (!params.venue_id) return;
     api<Venue>(`/venues/${params.venue_id}`)
@@ -89,10 +90,46 @@ export default function Create() {
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.venue_id, params.date, params.start]);
+  // Organizer edit mode: /(tabs)/create?edit=<activity id>
+  const [editing, setEditing] = useState<Activity | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [timeTouched, setTimeTouched] = useState(false); // edit: keep the original starts_at unless day/time changed
+  useEffect(() => {
+    if (!params.edit) return setEditing(null);
+    api<Activity>(`/activities/${params.edit}`)
+      .then((a) => {
+        const w = new Date(new Date(a.starts_at).getTime() + 3 * 3600e3); // KSA wall time
+        const k = { hour: () => w.getUTCHours(), minute: () => w.getUTCMinutes() };
+        const day = Math.max(0, dayjs(w.toISOString().slice(0, 10)).diff(dayjs().startOf("day"), "day"));
+        setEditing(a);
+        setTimeTouched(false);
+        setF({
+          ...initial,
+          game: a.game_key,
+          title: a.title,
+          description: a.description ?? "",
+          mode: a.mode,
+          region: a.region ?? "",
+          city: a.city ?? "",
+          district: a.district ?? "",
+          platform: a.platform ?? "",
+          pin: a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng } : null,
+          day: Math.min(DAYS.length - 1, day),
+          time: TIMES.findIndex((t) => t.h === k.hour() && t.m === k.minute()),
+          max: a.unlimited ? Math.max(4, a.participants_count) : a.max_participants,
+          unlimited: !!a.unlimited,
+          audience: a.audience === "open" ? "" : a.audience,
+        });
+        setErrors({});
+      })
+      .catch((e) => toast(e.message, "error"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.edit]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof typeof initial>(k: K, v: (typeof initial)[K]) => {
     setF((p) => ({ ...p, [k]: v }));
+    if (k === "day" || k === "time") setTimeTouched(true);
     const ek = k === "day" ? "time" : k === "game" || k === "title" || k === "pin" || k === "platform" || k === "time" || k === "audience" ? k : null;
     if (ek && errors[ek]) setErrors(({ [ek]: _, ...rest }) => rest);
   };
@@ -114,7 +151,9 @@ export default function Create() {
       if (!f.city) e.city = "اختر المحافظة / المدينة";
       if (!f.pin) e.pin = "اضغط على الخريطة لتحديد موقع الملعب";
     } else if (!f.platform.trim()) e.platform = "اكتب المنصة أو طريقة التواصل";
-    if (f.time < 0) e.time = "اختر الوقت";
+    if (editing && !timeTouched) {
+      /* original time kept */
+    } else if (f.time < 0) e.time = "اختر الوقت";
     else {
       const t = TIMES[f.time];
       if (ksaTime(DAYS[f.day], t).isBefore(dayjs())) e.time = "الوقت المختار مضى";
@@ -127,6 +166,30 @@ export default function Create() {
     if (!validate()) return toast("أكمل الحقول المطلوبة", "error");
     const t = TIMES[f.time];
     setSaving(true);
+    if (editing) {
+      try {
+        const res = await api<Activity & { changes: string[] }>(`/activities/${editing.id}`, {
+          method: "PUT",
+          body: {
+            title: f.title.trim(),
+            description: f.description.trim(),
+            ...(timeTouched ? { starts_at: ksaTime(DAYS[f.day], t).toISOString() } : {}),
+            ...(f.mode === "in_person" ? { region: f.region, city: f.city, district: f.district.trim(), lat: f.pin?.lat, lng: f.pin?.lng } : { platform: f.platform.trim() }),
+            unlimited: f.unlimited,
+            ...(f.unlimited ? {} : { max_participants: f.max }),
+            ...(separate && editing.participants_count <= 1 ? { audience: f.audience } : {}),
+          },
+        });
+        toast(res.changes.length ? "تم حفظ التعديل وإشعار المشاركين" : "تم الحفظ");
+        qc.invalidateQueries();
+        exitEdit(editing.id);
+      } catch (e: any) {
+        toast(e.message, "error");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     try {
       const a = await api<Activity>("/activities", {
         method: "POST",
@@ -143,6 +206,7 @@ export default function Create() {
           platform: f.platform.trim(),
           starts_at: ksaTime(DAYS[f.day], t).toISOString(),
           max_participants: f.max,
+          unlimited: f.unlimited,
           audience: separate ? f.audience : null,
           booking_id: params.booking_id || null,
         },
@@ -161,6 +225,28 @@ export default function Create() {
     }
   };
 
+  const exitEdit = (id: string) => {
+    setF(initial);
+    setEditing(null);
+    setCancelReason("");
+    router.setParams({ edit: "" });
+    router.push(`/activity/${id}`);
+  };
+  const cancelActivity = async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      const r = await api<{ note: string | null }>(`/activities/${editing.id}/cancel`, { method: "POST", body: { reason: cancelReason.trim() } });
+      toast(r.note ?? "تم إلغاء النشاط وإشعار الجميع", r.note ? "info" : "success");
+      qc.invalidateQueries();
+      exitEdit(editing.id);
+    } catch (e: any) {
+      toast(e.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const Err = ({ k }: { k: string }) =>
     errors[k] ? (
       <Txt size={12} color={colors.error} testID={`create-error-${k}`}>
@@ -171,8 +257,13 @@ export default function Create() {
   return (
     <View style={s.root}>
       <ScreenBackground variant="silk" />
-      <ScreenHeader title="إنشاء فعالية" subtitle="اجمع فريقك وحدد الموعد" />
+      <ScreenHeader
+        title={editing ? "تعديل النشاط" : "إنشاء فعالية"}
+        subtitle={editing ? editing.title : "اجمع فريقك وحدد الموعد"}
+        onBack={editing ? () => exitEdit(editing.id) : undefined}
+      />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+        {!editing && (
         <Section title="اللعبة">
           <View style={s.gameGrid}>
             {(games ?? []).map((g) => (
@@ -181,6 +272,7 @@ export default function Create() {
           </View>
           <Err k="game" />
         </Section>
+        )}
 
         {selGame && (
           <Section title="الفئة">
@@ -189,7 +281,7 @@ export default function Create() {
                 <Segmented
                   testID="create-audience"
                   value={f.audience}
-                  onChange={(v) => set("audience", v)}
+                  onChange={(v) => (editing && editing.participants_count > 1 ? toast("لا يمكن تغيير الفئة بعد قبول مشاركين", "error") : set("audience", v))}
                   options={[
                     { key: "men", label: "رجال فقط" },
                     { key: "women", label: "نساء فقط" },
@@ -231,6 +323,7 @@ export default function Create() {
           />
         </Section>
 
+        {!editing && (
         <Section title="نوع الفعالية">
           <Segmented
             testID="create-mode"
@@ -242,6 +335,7 @@ export default function Create() {
             ]}
           />
         </Section>
+        )}
 
         {f.mode === "in_person" ? (
           <Section title="الموقع">
@@ -361,6 +455,13 @@ export default function Create() {
         </Section>
 
         <Section title="عدد اللاعبين (يشمل المنظم)">
+          {selGame?.allow_unlimited && (
+            <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+              <Txt weight="semi" style={{ flex: 1 }}>عدد مفتوح بلا حد</Txt>
+              <Switch testID="create-unlimited" value={f.unlimited} onValueChange={(v) => set("unlimited", v)} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
+            </View>
+          )}
+          {!(f.unlimited && selGame?.allow_unlimited) && (
           <View style={s.stepper}>
             <Pressable testID="create-max-decrease" onPress={() => set("max", Math.max(2, f.max - 1))} style={s.stepBtn}>
               <Icon name="minus" size={22} color={colors.onSurface} />
@@ -372,9 +473,40 @@ export default function Create() {
               <Icon name="plus" size={22} color={colors.onSurface} />
             </Pressable>
           </View>
+          )}
+          {editing && !f.unlimited && f.max < editing.participants_count && (
+            <Txt size={12} color={colors.error}>لا يمكن أن يقل العدد عن المقبولين حالياً ({editing.participants_count})</Txt>
+          )}
         </Section>
 
-        <Button testID="create-submit-button" title="نشر الفعالية" icon="rocket-launch-outline" loading={saving} onPress={submit} style={{ marginTop: 8 }} />
+        <Button
+          testID="create-submit-button"
+          title={editing ? "حفظ التعديل" : "نشر الفعالية"}
+          icon={editing ? "content-save-outline" : "rocket-launch-outline"}
+          loading={saving}
+          disabled={!!editing && !f.unlimited && f.max < editing.participants_count}
+          onPress={submit}
+          style={{ marginTop: 8 }}
+        />
+        {editing && (
+          <Section title="إلغاء النشاط">
+            <TextInput
+              testID="cancel-reason-input"
+              placeholder="سبب الإلغاء (يصل لكل المشاركين)"
+              placeholderTextColor={colors.muted}
+              value={cancelReason}
+              onChangeText={setCancelReason}
+              style={s.input}
+              maxLength={300}
+            />
+            {editing.booking_id ? (
+              <Txt size={12} color={colors.warning} testID="cancel-booking-note">
+                سيتم إرجاع رسوم الجدية للمشاركين، أما حجز الملعب فيبقى قائماً — ألغِه من «حجوزاتي» إذا لم تعد بحاجة إليه.
+              </Txt>
+            ) : null}
+            <Button testID="cancel-activity-button" title="إلغاء النشاط" variant="danger" icon="cancel" disabled={cancelReason.trim().length < 3} loading={saving} onPress={cancelActivity} />
+          </Section>
+        )}
       </KeyboardAwareScrollView>
     </View>
   );

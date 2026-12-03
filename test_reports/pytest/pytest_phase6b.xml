@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="11" skipped="0" tests="19" time="93.164" timestamp="2026-12-03T11:56:44.026025+00:00" hostname="agent-env-d6b1e15e-de86-45b1-9ec0-a5dee1bad1f1"><testcase classname="tests.test_phase6b.TestSignupLogin" name="test_weak_password_rejected" time="1.854" /><testcase classname="tests.test_phase6b.TestSignupLogin" name="test_signup_requires_otp" time="0.624"><failure message="AssertionError: {&quot;detail&quot;:&quot;تعذر إرسال رمز التحقق إلى بريدك حالياً — حاول مرة أخرى بعد قليل&quot;}&#10;assert 503 == 200&#10; +  where 503 = &lt;Response [503]&gt;.status_code">tests/test_phase6b.py:118: in test_signup_requires_otp
+    assert r.status_code == 200, r.text
+E   AssertionError: {"detail":"تعذر إرسال رمز التحقق إلى بريدك حالياً — حاول مرة أخرى بعد قليل"}
+E   assert 503 == 200
+E    +  where 503 = &lt;Response [503]&gt;.status_code</failure></testcase><testcase classname="tests.test_phase6b.TestSignupLogin" name="test_login_unverified_asks_signup_otp" time="0.124"><failure message="AssertionError: {&quot;detail&quot;:&quot;البريد الإلكتروني أو كلمة المرور غير صحيحة — تبقّى 4 محاولات&quot;}&#10;assert (401 == 200)&#10; +  where 401 = &lt;Response [401]&gt;.status_code">tests/test_phase6b.py:127: in test_login_unverified_asks_signup_otp
+    assert r.status_code == 200 and r.json().get("purpose") == "signup", r.text
+E   AssertionError: {"detail":"البريد الإلكتروني أو كلمة المرور غير صحيحة — تبقّى 4 محاولات"}
+E   assert (401 == 200)
+E    +  where 401 = &lt;Response [401]&gt;.status_code</failure></testcase><testcase classname="tests.test_phase6b.TestSignupLogin" name="test_verify_wrong_then_right" time="1.201"><failure message="AssertionError: no otp doc for {'email': 'delivered+t6b1796299004@resend.dev', 'purpose': 'signup'}&#10;assert 0 == 1&#10; +  where 0 = UpdateResult({'n': 0, 'nModified': 0, 'ok': 1.0, 'updatedExisting': False}, acknowledged=True).matched_count">tests/test_phase6b.py:130: in test_verify_wrong_then_right
+    set_code({"email": T["email"], "purpose": "signup"})
+tests/test_phase6b.py:30: in set_code
+    assert r.matched_count == 1, f"no otp doc for {flt}"
+E   AssertionError: no otp doc for {'email': 'delivered+t6b1796299004@resend.dev', 'purpose': 'signup'}
+E   assert 0 == 1
+E    +  where 0 = UpdateResult({'n': 0, 'nModified': 0, 'ok': 1.0, 'updatedExisting': False}, acknowledged=True).matched_count</failure></testcase><testcase classname="tests.test_phase6b.TestSignupLogin" name="test_login_otp_and_remember_device" time="25.215"><failure message="AssertionError: {&quot;detail&quot;:&quot;البريد الإلكتروني أو كلمة المرور غير صحيحة — تبقّى 3 محاولات&quot;}&#10;assert (401 == 200)&#10; +  where 401 = &lt;Response [401]&gt;.status_code">tests/test_phase6b.py:140: in test_login_otp_and_remember_device
+    assert r.status_code == 200 and r.json().get("purpose") == "login" and "token" not in r.json(), r.text
+E   AssertionError: {"detail":"البريد الإلكتروني أو كلمة المرور غير صحيحة — تبقّى 3 محاولات"}
+E   assert (401 == 200)
+E    +  where 401 = &lt;Response [401]&gt;.status_code</failure></testcase><testcase classname="tests.test_phase6b.TestSignupLogin" name="test_lockout_and_owner_unlock" time="0.692"><failure message="AssertionError: [401, 401, 429, 429, 429]&#10;assert [401, 401, 429, 429, 429] == [401, 401, 401, 401, 429]&#10;  &#10;  At index 2 diff: 429 != 401&#10;  &#10;  Full diff: (-: missing in left side, +: extra in left side)&#10;    [&#10;        401,&#10;        401,...&#10;  &#10;  ...Full output truncated, use '-vv' to show">tests/test_phase6b.py:155: in test_lockout_and_owner_unlock
+    assert codes == [401, 401, 401, 401, 429], codes
+E   AssertionError: [401, 401, 429, 429, 429]
+E   assert [401, 401, 429, 429, 429] == [401, 401, 401, 401, 429]
+E     
+E     At index 2 diff: 429 != 401
+E     
+E     Full diff: (-: missing in left side, +: extra in left side)
+E       [
+E           401,
+E           401,...
+E     
+E     ...Full output truncated, use '-vv' to show</failure></testcase><testcase classname="tests.test_phase6b.TestSignupLogin" name="test_success_resets_fail_count" time="0.122"><failure message="KeyError: 'dev'">tests/test_phase6b.py:168: in test_success_resets_fail_count
+    login(T["email"], T["pw"], device_token=T["dev"])
+                                            ^^^^^^^^
+E   KeyError: 'dev'</failure></testcase><testcase classname="tests.test_phase6b.TestSignupLogin" name="test_otp_exempt_toggle" time="0.000"><failure message="KeyError: 'uid'">tests/test_phase6b.py:172: in test_otp_exempt_toggle
+    r = requests.put(f"{API}/admin/users/{T['uid']}/otp-exempt", headers=H["owner"], json={"on": True})
+                                          ^^^^^^^^
+E   KeyError: 'uid'</failure></testcase><testcase classname="tests.test_phase6b.TestPasswordEmail" name="test_forgot_reset" time="26.644"><failure message="AssertionError: no otp doc for {'email': 'delivered+t6b1796299004@resend.dev', 'purpose': 'reset'}&#10;assert 0 == 1&#10; +  where 0 = UpdateResult({'n': 0, 'nModified': 0, 'ok': 1.0, 'updatedExisting': False}, acknowledged=True).matched_count">tests/test_phase6b.py:187: in test_forgot_reset
+    set_code({"email": T["email"], "purpose": "reset"})
+tests/test_phase6b.py:30: in set_code
+    assert r.matched_count == 1, f"no otp doc for {flt}"
+E   AssertionError: no otp doc for {'email': 'delivered+t6b1796299004@resend.dev', 'purpose': 'reset'}
+E   assert 0 == 1
+E    +  where 0 = UpdateResult({'n': 0, 'nModified': 0, 'ok': 1.0, 'updatedExisting': False}, acknowledged=True).matched_count</failure></testcase><testcase classname="tests.test_phase6b.TestPasswordEmail" name="test_change_password" time="0.000"><failure message="KeyError: 'uid'">tests/test_phase6b.py:198: in test_change_password
+    requests.put(f"{API}/admin/users/{T['uid']}/otp-exempt", headers=H["owner"], json={"on": True})
+                                      ^^^^^^^^
+E   KeyError: 'uid'</failure></testcase><testcase classname="tests.test_phase6b.TestPasswordEmail" name="test_change_email_user" time="0.000"><failure message="KeyError: 'h'">tests/test_phase6b.py:211: in test_change_email_user
+    assert requests.post(f"{API}/auth/email/change", headers=T["h"], json={"new_email": new, "password": "bad"}).status_code == 400
+                                                             ^^^^^^
+E   KeyError: 'h'</failure></testcase><testcase classname="tests.test_phase6b.TestPasswordEmail" name="test_change_email_owner_disables_exempt" time="30.678"><failure message="AssertionError: {&quot;detail&quot;:&quot;تعذر إرسال رمز التحقق إلى بريدك حالياً — حاول مرة أخرى بعد قليل&quot;}&#10;assert 503 == 200&#10; +  where 503 = &lt;Response [503]&gt;.status_code">tests/test_phase6b.py:227: in test_change_email_owner_disables_exempt
+    assert r.status_code == 200, r.text
+E   AssertionError: {"detail":"تعذر إرسال رمز التحقق إلى بريدك حالياً — حاول مرة أخرى بعد قليل"}
+E   assert 503 == 200
+E    +  where 503 = &lt;Response [503]&gt;.status_code</failure></testcase><testcase classname="tests.test_phase6b.TestUnlimited" name="test_unlimited_not_allowed_for_football" time="0.355" /><testcase classname="tests.test_phase6b.TestUnlimited" name="test_unlimited_hiking_join_confirm" time="0.932" /><testcase classname="tests.test_phase6b.TestUnlimited" name="test_admin_toggle_allow_unlimited" time="0.521" /><testcase classname="tests.test_phase6b.TestOrganizer" name="test_edit_rules_and_notify" time="1.325" /><testcase classname="tests.test_phase6b.TestOrganizer" name="test_count_below_accepted" time="0.274" /><testcase classname="tests.test_phase6b.TestOrganizer" name="test_cancel_hidden_and_pending_rejected" time="1.049" /><testcase classname="tests.test_phase6b.TestOrganizer" name="test_cancel_venue_linked_refund" time="1.276" /></testsuite></testsuites>

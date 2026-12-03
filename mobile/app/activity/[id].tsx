@@ -98,7 +98,9 @@ export default function ActivityScreen() {
   const a = q.data;
   const game = games?.find((g) => g.key === a.game_key);
   const remote = a.mode === "remote";
-  const pct = Math.min(1, a.participants_count / a.max_participants);
+  const pct = a.unlimited ? 1 : Math.min(1, a.participants_count / a.max_participants);
+  const cancelled = a.status === "cancelled";
+  const canEdit = a.is_organizer && !cancelled && new Date(a.starts_at) > new Date();
 
   let cta: { title: string; disabled: boolean; icon: IconName; variant?: "primary" | "secondary" } = {
     title: "طلب انضمام",
@@ -106,6 +108,7 @@ export default function ActivityScreen() {
     icon: "account-plus",
   };
   if (a.is_organizer) cta = { title: "أنت منظم هذه الفعالية", disabled: true, icon: "crown", variant: "secondary" };
+  if (cancelled) cta = { title: "النشاط ملغى", disabled: true, icon: "cancel", variant: "secondary" };
   else if (a.is_participant) cta = { title: "أنت مشارك ✓", disabled: true, icon: "check-circle", variant: "secondary" };
   else if (a.my_request_status === "pending") cta = { title: "طلبك قيد المراجعة", disabled: true, icon: "clock-outline", variant: "secondary" };
   else if (new Date(a.starts_at).getTime() < Date.now()) cta = { title: "انتهى موعد الفعالية", disabled: true, icon: "calendar-remove", variant: "secondary" };
@@ -154,6 +157,15 @@ export default function ActivityScreen() {
         </View>
 
         <View style={{ paddingHorizontal: 16, gap: 16 }}>
+          {cancelled && (
+            <View style={s.card} testID="activity-cancelled-banner">
+              <Txt weight="bold" color={colors.error}>أُلغي هذا النشاط</Txt>
+              {a.cancel_reason ? <Txt size={13} color={colors.onSurfaceSecondary}>السبب: {a.cancel_reason}</Txt> : null}
+            </View>
+          )}
+          {canEdit && (
+            <Button testID="activity-edit-button" title="تعديل / إلغاء النشاط" icon="pencil-outline" variant="secondary" small onPress={() => router.push(`/(tabs)/create?edit=${a.id}`)} />
+          )}
           {a.description ? (
             <Txt size={14} color={colors.onSurfaceSecondary} testID="activity-description">
               {a.description}
@@ -191,7 +203,7 @@ export default function ActivityScreen() {
                 { icon: "calendar-clock", text: formatWhen(a.starts_at) },
                 { icon: remote ? "monitor" : "map-marker-outline", text: remote ? a.platform || "أونلاين" : [a.district, a.city].filter(Boolean).join("، ") },
               ],
-              highlight: a.is_full ? "اكتمل العدد" : `باقي ${a.max_participants - a.participants_count} ${a.max_participants - a.participants_count <= 2 ? "لاعب" : "لاعبين"}`,
+              highlight: a.unlimited ? "العدد مفتوح — انضم الآن" : a.is_full ? "اكتمل العدد" : `باقي ${a.max_participants - a.participants_count} ${a.max_participants - a.participants_count <= 2 ? "لاعب" : "لاعبين"}`,
               text: `${a.title} — ${formatWhen(a.starts_at)} على لعبتنا. انضم الآن: ${Linking.createURL(`activity/${a.id}`)}`,
             }}
           />
@@ -204,7 +216,7 @@ export default function ActivityScreen() {
                 اللاعبون
               </Txt>
               <Txt weight="bold" size={18} color={a.is_full ? colors.warning : colors.brand} testID="activity-participants-count">
-                {a.participants_count}/{a.max_participants}
+                {a.unlimited ? `${a.participants_count} • مفتوح العدد` : `${a.participants_count}/${a.max_participants}`}
               </Txt>
             </View>
             <View style={s.track}>

@@ -65,7 +65,7 @@ export function ActivityCard({ a, testID, km }: { a: Activity; testID?: string; 
         <View style={s.meta}>
           <Icon name="account-group-outline" size={15} color={colors.brand} />
           <Txt weight="semi" size={12} color={a.is_full ? colors.warning : colors.onSurface} testID={`${id}-count`}>
-            {a.participants_count}/{a.max_participants} لاعبين{a.is_full ? " • مكتملة" : ""}
+            {a.unlimited ? `${a.participants_count} مشارك • مفتوح العدد` : `${a.participants_count}/${a.max_participants} لاعبين${a.is_full ? " • مكتملة" : ""}`}
           </Txt>
         </View>
       </View>
