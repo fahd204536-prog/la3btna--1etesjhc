@@ -10,7 +10,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_BACKEND_URL": "https://la3btna--1etesjhc.expo.preview.emergentagent.com",
+        "EXPO_PUBLIC_BACKEND_URL": "https://leabatna-api.onrender.com",
         "EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED": "false"
       }
     }
