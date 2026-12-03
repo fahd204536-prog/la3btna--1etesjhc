@@ -1,0 +1,38 @@
+{
+  "summary": "Phase 5 part 2, one short pass. Backend: 11 of 11 pytest pass (tests/test_phase5_part2.py). Covered: games CRUD/hide/reorder; banners CRUD plus active filter; user search/detail/warn/suspend/reactivate on a TEST_ user; admin activities filter/edit (max>=participants, gender policy)/cancel with reason (participant notified, hidden from /api/activities, join 400)/delete; stats month plus manual entries (+123.45 and -23.45 change the total by exactly 100, 0 gives 422, bad month gives 400); featured packages (defaults 50/150/350, owner edits prices, buy 7 days creates a Stripe checkout, invalid days gives 400; on_featured_paid extends featured_until by exactly 7 days); month-paid fix (after marking paid, a new fee gives paid=false and remaining=0.5); academies (list filters, male registers, female 403, age out of range 400, duplicate pending 400, accept/reject plus notifications, featured announcement shows to the male user and not the female). Frontend (375x667): owner admin stats render (month nav, revenue, users bar chart, gender donut, manual entry shown as «يدوي», total updated 0 to 12.50 ر.س), tabs auto-scroll to the selected chip, games/users/activities panels work, Explore banner carousel and «إعلانات الأكاديميات» (male only), academies tab with gender filter and empty state, academy detail register form, academy dashboard accept, female sees the boys-only note with no register buttons, venue «المستحق لـ لعبتنا» packages open Stripe checkout for SAR 50. Smoke: login, activities list and venues list OK.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/admin/banners/{bid}", "issue": "Returns 200 even when the banner does not exist. There is no 404, unlike the games and activities endpoints."},
+      {"endpoint": "POST /api/admin/games/reorder", "issue": "Unknown keys are silently ignored, and a partial key list leaves duplicate order values."},
+      {"endpoint": "seed_demo_academy (academies.py)", "issue": "The demo academy user is created without the pledge accepted, so the pledge gate appears on first login. The other demo accounts have it accepted. It was accepted during this test, so the account is now in the accepted state."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AdminTabs (src/components/AdminPanels.tsx)", "issue": "On tabs with long content (الإحصائيات, الفعاليات) the horizontal chip ScrollView shrinks to about 14px tall on web, so the chips are clipped behind the header. Short tabs render it correctly. Fix: add flexShrink: 0 (or minHeight: 56) to the ScrollView style.", "testID": "admin-tabs", "priority": "MEDIUM"},
+      {"component": "StatsPanel Donut (src/components/StatsPanel.tsx)", "issue": "<Circle rotation={-90} origin=\"55,55\"> produces a React console error 'Invalid DOM property transform-origin' on web. A red LogBox toast stays over the bottom of the admin screen and blocks taps there. Use transform=\"rotate(-90 55 55)\" or rotate the Svg via style.", "testID": "stats-gender-pie", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase5_part2.py", "/app/test_reports/pytest/pytest_iter12.xml"],
+  "action_items": [
+    "Add flexShrink: 0 to the AdminTabs ScrollView so the chip row is never clipped on long tabs (stats and activities in the owner panel; the same component is used in the academy and venue dashboards).",
+    "Replace rotation/origin on the Svg Circle in the StatsPanel Donut to remove the transform-origin console error and the LogBox toast.",
+    "Optional: 404 for DELETE on a missing banner; validate keys in games reorder; set the pledge as accepted in seed_demo_academy."
+  ],
+  "critical_code_review_comments": [
+    "stats.featured_fees counts accrued venue_fees for the month (owed), not collected amounts. That is fine if intended, but 'revenue' then mixes owed and collected sources.",
+    "outstanding_dues is global (current), not tied to the selected month. The label could clarify this.",
+    "pytest.ini forces xdist (-n). Module-scoped snapshot/cleanup fixtures race across workers, so run this file with -n 0."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase5_part2.py"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "~95% (all flows work; 2 cosmetic/dev-warning issues)"},
+  "seed_data_creation": "None persistent. All created records were deleted by id: games, banners, revenue_entries, academy_registrations, featured_purchases and their payment_transactions, test activity, TEST_ user, venue_fees, venue_fee_months, new notifications. Restored the demo venue featured dates and featured_women, announcement featured flags (tryouts=true, camp=false), and settings (no featured_packages). Verified afterwards: 2 programs, 2 announcements, 2 featured women activities. The academy demo account's pledge is now accepted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a && . ./.env && . /app/mobile/.env && set +a && python -m pytest tests/test_phase5_part2.py -n 0. The file imports server then featured to simulate a Stripe paid event via featured.on_featured_paid. In the UI the LogBox toast at the bottom can intercept forced clicks; scroll targets to the centre first (scrollIntoView block:'center').",
+  "rca_of_issue": "AdminTabs clipping: the horizontal ScrollView sits in a column next to a flex:1 KeyboardAwareScrollView. On RN-web the ScrollView has flexShrink 1 by default, so tall content in the sibling compresses the fixed 56px height. flexShrink: 0 fixes it."
+}

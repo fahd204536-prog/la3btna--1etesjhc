@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Image } from "expo-image";
-import { Pressable, Switch, View } from "react-native";
+import { Pressable, ScrollView, Switch, View } from "react-native";
 
 import {
+  Announcement,
   api,
   Booking,
   Category,
@@ -472,27 +473,42 @@ export function AdminTabs<T extends string>({
   onChange: (v: T) => void;
   options: { key: T; label: string; icon: IconName }[];
 }) {
+  // keep the selected chip visible: remember each chip's x and scroll it into view
+  const ref = useRef<any>(null);
+  const pos = useRef<Record<string, { x: number; w: number }>>({});
+  const [vw, setVw] = useState(0);
+  const reveal = useCallback(
+    (k: string, animated = true) => {
+      const p = pos.current[k];
+      if (p && vw) ref.current?.scrollTo({ x: Math.max(0, p.x - (vw - p.w) / 2), animated });
+    },
+    [vw],
+  );
+  useEffect(() => {
+    reveal(value);
+  }, [value, reveal]);
   return (
-    <HScroll
-      style={{ height: 56, flexGrow: 0 }}
-      contentContainerStyle={{
-        gap: 8,
-        paddingHorizontal: 16,
-        alignItems: "center",
-      }}
+    <ScrollView
+      ref={ref}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      onLayout={(e) => setVw(e.nativeEvent.layout.width)}
+      style={{ height: 56, minHeight: 56, flexGrow: 0, flexShrink: 0 }}
+      contentContainerStyle={{ flexDirection: ROW, flexGrow: 1, gap: 8, paddingHorizontal: 16, alignItems: "center" }}
       testID="admin-tabs"
     >
       {options.map((o) => (
-        <Chip
+        <View
           key={o.key}
-          testID={`admin-tabs-${o.key}`}
-          label={o.label}
-          icon={o.icon}
-          selected={value === o.key}
-          onPress={() => onChange(o.key)}
-        />
+          onLayout={(e) => {
+            pos.current[o.key] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width };
+            if (o.key === value) reveal(o.key, false);
+          }}
+        >
+          <Chip testID={`admin-tabs-${o.key}`} label={o.label} icon={o.icon} selected={value === o.key} onPress={() => onChange(o.key)} />
+        </View>
       ))}
-    </HScroll>
+    </ScrollView>
   );
 }
 
@@ -905,7 +921,8 @@ export function FeesPanel() {
 
 type FeaturedData = {
   featured_fee: number;
-  venues: { id: string; name: string; city: string; is_featured: boolean; featured_until: string | null; featured_women: boolean; months: { month: string; amount: number; players: number; paid: boolean }[] }[];
+  packages: Record<string, number>;
+  venues: { id: string; name: string; city: string; is_featured: boolean; featured_until: string | null; featured_women: boolean; months: { month: string; amount: number; players: number; paid: boolean; paid_amount: number; remaining: number }[] }[];
   women_activities: { id: string; title: string; city: string; starts_at: string; featured_women: boolean }[];
 };
 
@@ -915,6 +932,8 @@ export function FeaturedPanel() {
   const toast = useToast();
   const q = useQuery({ queryKey: ["admin-featured"], queryFn: () => api<FeaturedData>("/admin/featured") });
   const [fee, setFee] = useState("");
+  const [pk, setPk] = useState<Record<string, string> | null>(null);
+  const anns = useQuery({ queryKey: ["admin-announcements"], queryFn: () => api<Announcement[]>("/admin/announcements") });
   const run = async (path: string, method: "PUT" | "POST", body?: object, msg = "تم الحفظ") => {
     try {
       await api(path, { method, body });
@@ -936,6 +955,23 @@ export function FeaturedPanel() {
           <Input testID="featured-fee-input" label={`رسوم التمييز لكل لاعب لكل حجز (حالياً ${sar(d.featured_fee)})`} keyboardType="decimal-pad" value={fee} onChangeText={setFee} />
         </View>
         <Button testID="featured-fee-save" title="حفظ" small style={{ height: 50 }} disabled={!(Number(fee) >= 0) || fee === ""} onPress={() => run("/admin/featured-fee", "PUT", { featured_fee: Number(fee) })} />
+      </View>
+      <View style={s.card} testID="featured-packages">
+        <Txt weight="bold" size={14}>باقات التمييز (يشتريها الملعب من لوحته)</Txt>
+        <View style={{ flexDirection: ROW, gap: 8 }}>
+          {["7", "30", "90"].map((k) => (
+            <View key={k} style={{ flex: 1 }}>
+              <Input testID={`package-price-${k}`} label={`${k} يوم (ر.س)`} keyboardType="decimal-pad" value={pk ? pk[k] : String(d.packages[k] ?? "")} onChangeText={(v) => setPk({ ...(pk ?? Object.fromEntries(Object.entries(d.packages).map(([a, b]) => [a, String(b)]))), [k]: v })} />
+            </View>
+          ))}
+        </View>
+        <Button
+          testID="packages-save"
+          title="حفظ أسعار الباقات"
+          small
+          disabled={!pk || ["7", "30", "90"].some((k) => !(Number(pk[k]) > 0))}
+          onPress={() => pk && run("/admin/featured-packages", "PUT", { p7: Number(pk["7"]), p30: Number(pk["30"]), p90: Number(pk["90"]) }).then(() => setPk(null))}
+        />
       </View>
       {d.venues.map((v) => (
         <View key={v.id} style={s.card} testID={`featured-venue-${v.id}`}>
@@ -961,6 +997,7 @@ export function FeaturedPanel() {
             <View key={m.month} style={{ flexDirection: ROW, alignItems: "center", gap: 8 }} testID={`featured-month-${v.id}-${m.month}`}>
               <Txt size={13} style={{ flex: 1 }}>
                 {m.month} • {m.players} لاعب • {sar(m.amount)}
+                {m.paid_amount > 0 && !m.paid ? ` • مدفوع ${sar(m.paid_amount)} والمتبقي ${sar(m.remaining)}` : ""}
               </Txt>
               {m.paid ? (
                 <Txt size={12} color={colors.success}>
@@ -988,6 +1025,29 @@ export function FeaturedPanel() {
             </Txt>
           </View>
           <Switch testID={`featured-women-toggle-${a.id}`} value={a.featured_women} onValueChange={(on) => run(`/admin/activities/${a.id}/featured-women`, "PUT", { on })} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
+        </View>
+      ))}
+      <Txt weight="bold" size={16} color={colors.brand}>
+        إعلانات الأكاديميات المميزة
+      </Txt>
+      {anns.data?.length === 0 && <Txt color={colors.muted}>لا توجد إعلانات</Txt>}
+      {anns.data?.map((a) => (
+        <View key={a.id} style={[s.card, { flexDirection: ROW, alignItems: "center" }]} testID={`featured-ann-${a.id}`}>
+          <View style={{ flex: 1 }}>
+            <Txt weight="semi" size={14} numberOfLines={1}>
+              {a.title}
+            </Txt>
+            <Txt size={11} color={colors.muted}>
+              {a.kind_label} • {a.academy_name} • {a.gender_label}
+            </Txt>
+          </View>
+          <Switch
+            testID={`featured-ann-toggle-${a.id}`}
+            value={a.featured}
+            onValueChange={(on) => { run(`/admin/announcements/${a.id}/featured`, "PUT", { on }).then(() => anns.refetch()); }}
+            trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }}
+            thumbColor={colors.brand}
+          />
         </View>
       ))}
     </View>

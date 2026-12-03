@@ -145,6 +145,8 @@ export default function Notifications() {
                 else if (item.type === "negotiation" && item.activity_id) router.push(`/negotiation/${item.activity_id}`);
                 else if (item.type === "venue_booking" || item.type === "venue_subscription") router.push("/venue/manage");
                 else if (item.type === "partner_contract") router.push("/partner/dashboard");
+                else if (item.type === "academy") router.push("/academy/manage");
+                else if (item.type === "academy_registration" && item.activity_id) router.push(`/academy/${item.activity_id}`);
                 else if (item.type === "chat" && item.activity_id) router.push(`/chat/${item.activity_id}`);
                 else if (item.type === "complaint_alert") router.push("/admin?tab=complaints");
                 else if (item.type === "share_paid" && item.activity_id) router.push(`/activity/${item.activity_id}`);

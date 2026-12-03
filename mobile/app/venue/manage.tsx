@@ -15,6 +15,7 @@ import {
   SubscriptionCard,
 } from "@/src/components/SubscriptionCards";
 import { VenueProfileForm } from "@/src/components/venue/VenueProfileForm";
+import { FeaturedPackages } from "@/src/components/venue/FeaturedPackages";
 import {
   CourtsManager,
   PlansManager,
@@ -37,7 +38,7 @@ type Tab =
 type Owed = {
   is_featured: boolean;
   featured_until: string | null;
-  months: { month: string; amount: number; players: number; paid: boolean }[];
+  months: { month: string; amount: number; players: number; paid: boolean; paid_amount: number; remaining: number }[];
 };
 
 export default function ManageVenue() {
@@ -210,6 +211,7 @@ export default function ManageVenue() {
           {active === "courts" && v && <CourtsManager venue={v} />}
           {active === "owed" && owed.data && (
             <View style={{ gap: 10 }} testID="venue-owed">
+              <FeaturedPackages />
               <Txt size={13} color={colors.onSurfaceSecondary}>
                 {owed.data.is_featured
                   ? `ملعبك مميز حتى ${(owed.data.featured_until ?? "").slice(0, 10)} — رسوم التمييز تُحسب لكل لاعب لكل حجز وتُسدد شهرياً خارج التطبيق.`
@@ -236,7 +238,7 @@ export default function ManageVenue() {
                       size={15}
                       color={m.paid ? colors.success : colors.warning}
                     >
-                      {sar(m.amount)} {m.paid ? "✓ مدفوع" : ""}
+                      {m.paid ? `${sar(m.amount)} ✓ مدفوع` : m.paid_amount > 0 ? `متبقي ${sar(m.remaining)}` : sar(m.amount)}
                     </Txt>
                   </View>
                 ))

@@ -3,11 +3,11 @@ import * as Location from "expo-location";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
-import { FlatList, Linking, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { FlatList, Linking, Pressable, RefreshControl, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Activity, api, Venue } from "@/src/api";
+import { Academy, Activity, api, Venue } from "@/src/api";
+import { AcademyCard, FeaturedAnnouncements, HomeBanners } from "@/src/components/academy/AcademyBits";
 import { VenueCard } from "@/src/components/VenueCard";
 import { WomenFeatured } from "@/src/components/WomenFeatured";
 import { ActivityCard } from "@/src/components/ActivityCard";
@@ -17,9 +17,10 @@ import { useAuth } from "@/src/auth";
 import { GameCard } from "@/src/components/GameCard";
 import { RIYADH, useGames, useRegions, useUnread } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Button, EmptyState, HScroll, Icon, Loader, ROW, ScreenBackground, Segmented, Txt } from "@/src/ui";
+import { Button, Chip, EmptyState, HScroll, Icon, Loader, ROW, ScreenBackground, Segmented, Txt } from "@/src/ui";
 
-const HERO = "https://static.prod-images.emergentagent.com/jobs/7bd86eab-e6cb-4c81-80fb-5fe6b2359c26/images/d750cb44179428679ac7f8b665aa97a6cc599068558307b498573a7e0b996b3a.jpeg";
+const AGES = [6, 8, 10, 12, 14, 16, 18];
+type Mode = "activities" | "venues" | "academies";
 
 type LocState = "unknown" | "granted" | "denied" | "blocked";
 
@@ -29,10 +30,12 @@ export default function Explore() {
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<"list" | "map">("list");
   const params = useLocalSearchParams<{ mode?: string }>();
-  const [mode, setMode] = useState<"activities" | "venues">(params.mode === "venues" ? "venues" : "activities");
+  const [mode, setMode] = useState<Mode>(params.mode === "venues" || params.mode === "academies" ? params.mode : "activities");
   useEffect(() => {
-    if (params.mode === "venues") setMode("venues");
+    if (params.mode === "venues" || params.mode === "academies") setMode(params.mode);
   }, [params.mode]);
+  const [acGender, setAcGender] = useState("");
+  const [age, setAge] = useState<number | null>(null);
   const [game, setGame] = useState("");
   const [region, setRegion] = useState("");
   const [city, setCity] = useState("");
@@ -56,6 +59,12 @@ export default function Explore() {
     queryKey: ["venues", game, region, city],
     queryFn: () => api<Venue[]>(`/venues?${new URLSearchParams({ ...(game && { sport: game }), ...(region && { region }), ...(city && { city }) })}`),
     enabled: mode === "venues",
+  });
+  const academies = useQuery({
+    queryKey: ["academies", game, region, city, acGender, age],
+    queryFn: () =>
+      api<Academy[]>(`/academies?${new URLSearchParams({ ...(game && { sport: game }), ...(region && { region }), ...(city && { city }), ...(acGender && { gender: acGender }), ...(age != null && { age: String(age) }) })}`),
+    enabled: mode === "academies",
   });
   const selRegion = regions?.find((r) => r.name === region);
   const regionOptions = useMemo(() => [{ value: "", label: "كل المناطق" }, ...(regions ?? []).map((r) => ({ value: r.name, label: r.name, hint: `${r.cities.length} محافظة` }))], [regions]);
@@ -134,6 +143,7 @@ export default function Explore() {
             options={[
               { key: "activities", label: "الأنشطة" },
               { key: "venues", label: "الملاعب" },
+              { key: "academies", label: "الأكاديميات" },
             ]}
           />
         </View>
@@ -171,9 +181,43 @@ export default function Explore() {
             />
           </View>
         </View>
+        {mode === "academies" && (
+          <HScroll style={s.subChips} contentContainerStyle={s.chipContent} testID="academy-filters">
+            {[
+              { k: "", l: "بنين وبنات" },
+              { k: "boys", l: "بنين" },
+              { k: "girls", l: "بنات" },
+            ].map((o) => (
+              <Chip key={o.k || "all"} testID={`academy-gender-filter-${o.k || "all"}`} label={o.l} selected={acGender === o.k} onPress={() => setAcGender(o.k)} />
+            ))}
+            <Chip testID="academy-age-all" label="كل الأعمار" selected={age == null} onPress={() => setAge(null)} />
+            {AGES.map((a) => (
+              <Chip key={a} testID={`academy-age-${a}`} label={`عمر ${a}`} selected={age === a} onPress={() => setAge(a)} />
+            ))}
+          </HScroll>
+        )}
       </View>
 
-      {mode === "venues" ? (
+      {mode === "academies" ? (
+        academies.isLoading ? (
+          <Loader />
+        ) : (
+          <FlatList
+            testID="academies-list"
+            data={academies.data}
+            keyExtractor={(a) => a.id}
+            contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
+            refreshControl={<RefreshControl refreshing={academies.isRefetching} onRefresh={() => { academies.refetch(); }} tintColor={colors.brand} colors={[colors.brand]} />}
+            ListHeaderComponent={
+              <Txt weight="bold" size={18} color={colors.brand}>
+                أكاديميات التدريب
+              </Txt>
+            }
+            renderItem={({ item }) => <AcademyCard a={item} />}
+            ListEmptyComponent={<EmptyState testID="academies-empty" icon="school-outline" title="لا توجد أكاديميات بهذه التصفية" subtitle="جرّب رياضة أو مدينة أو عمراً آخر" />}
+          />
+        )
+      ) : mode === "venues" ? (
         venues.isLoading ? (
           <Loader />
         ) : (
@@ -212,18 +256,8 @@ export default function Explore() {
             ListHeaderComponent={
               <View style={{ gap: 16 }}>
                 <WomenFeatured />
-                <View style={s.hero} testID="explore-hero">
-                  <Image source={{ uri: HERO }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
-                  <LinearGradient colors={["transparent", "rgba(14,12,13,0.55)", "rgba(14,12,13,0.95)"]} locations={[0.2, 0.6, 1]} style={StyleSheet.absoluteFill} />
-                  <View style={s.heroText}>
-                    <Txt weight="bold" size={24} color={colors.onSurface} style={{ lineHeight: 36 }}>
-                      مرحباً بك في لعبتنا!
-                    </Txt>
-                    <Txt size={13} color={colors.onSurfaceSecondary}>
-                      اكتشف وتحدّى وكن جزءاً من مجتمع الرياضة والألعاب
-                    </Txt>
-                  </View>
-                </View>
+                <HomeBanners />
+                <FeaturedAnnouncements />
                 <Txt weight="bold" size={18} color={colors.brand}>
                   الأنشطة المقترحة
                 </Txt>
@@ -299,9 +333,8 @@ const useStyles = makeStyles((c) => ({
   dot: { position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: c.brandPrimary, borderWidth: 1, borderColor: c.brand },
   chipRow: { height: 112, flexGrow: 0 },
   chipContent: { gap: 8, paddingHorizontal: 16, alignItems: "center" },
+  subChips: { height: 56, flexGrow: 0 },
   filterRow: { flexDirection: ROW, gap: 8, paddingHorizontal: 16 },
-  hero: { height: 190, borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: c.borderStrong, justifyContent: "flex-end" },
-  heroText: { padding: 16, gap: 2 },
   mapOverlayTop: { position: "absolute", top: 12, left: 12, right: 12, gap: 8 },
   locCard: {
     flexDirection: ROW,

@@ -91,7 +91,8 @@ export type Activity = {
   starts_at: string;
   max_participants: number;
   audience: "men" | "women" | "open";
-  status: "open" | "confirmed";
+  status: "open" | "confirmed" | "cancelled";
+  cancel_reason?: string;
   booking_id: string | null;
   organizer_id: string;
   organizer_name: string;
@@ -313,5 +314,57 @@ export type Subscription = {
   negotiation_id: string | null;
   commission_percent: number;
   commission: number;
+  created_at: string;
+};
+
+export type Academy = {
+  id: string;
+  name: string;
+  logo: string;
+  cover: string;
+  description: string;
+  sports: string[];
+  age_min: number;
+  age_max: number;
+  gender: "boys" | "girls";
+  gender_label: string;
+  region: string;
+  city: string;
+  district: string;
+  lat: number | null;
+  lng: number | null;
+  phone: string;
+  is_demo: boolean;
+  programs_count: number;
+};
+export type Program = { id: string; academy_id: string; title: string; description: string; sport: string; age_min: number; age_max: number; schedule: string; price_info: string };
+export type Announcement = {
+  id: string;
+  academy_id: string;
+  academy_name: string;
+  academy_gender: string;
+  gender_label: string;
+  city: string;
+  kind: "tryouts" | "camp" | "program" | "offer";
+  kind_label: string;
+  title: string;
+  body: string;
+  image: string;
+  featured: boolean;
+  created_at: string;
+};
+export type AcademyRegistration = {
+  id: string;
+  academy_id: string;
+  academy_name: string;
+  program_id: string | null;
+  program_title: string;
+  user_name: string;
+  player_name: string;
+  player_age: number;
+  phone: string;
+  note: string;
+  status: "pending" | "accepted" | "rejected";
+  decision_note: string;
   created_at: string;
 };

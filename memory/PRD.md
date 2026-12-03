@@ -43,38 +43,40 @@ Arabic (RTL) Expo mobile app + FastAPI + MongoDB for finding and organizing spor
 - **E Featured women's events**: owner flags women-only activities and venues; female users see the «فعاليات نسائية مميزة» carousel on Explore; male users never get it (server-enforced).
 
 ## Testing
-Iteration 11 covered Phase 5 part 1: `tests/test_phase5_featured.py`, `test_phase5_reminder.py`, `test_phase5_smoke.py`; cleanup `tests/p5_cleanup.py`. Iterations 1–9 in `/app/test_reports/`. Phase 4 suites: `tests/test_phase4_social_api.py`, `tests/test_fees_setup.py`, `tests/test_fees_verify.py` (run with `-n 0`). Reset data: `python3 /app/backend/tests/cleanup_keep_seed.py`. Credentials: `/app/memory/test_credentials.md`.
+Iteration 12 covered Phase 5 part 2 (`tests/test_phase5_part2.py`). Iteration 11 covered Phase 5 part 1: `tests/test_phase5_featured.py`, `test_phase5_reminder.py`, `test_phase5_smoke.py`; cleanup `tests/p5_cleanup.py`. Iterations 1–9 in `/app/test_reports/`. Phase 4 suites: `tests/test_phase4_social_api.py`, `tests/test_fees_setup.py`, `tests/test_fees_verify.py` (run with `-n 0`). Reset data: `python3 /app/backend/tests/cleanup_keep_seed.py`. Credentials: `/app/memory/test_credentials.md`.
 
 ## Backlog
 - Venue subscriptions & negotiation (built, disabled) — later.
 - Option: booking confirmed only when participants pay in-app — future.
 - SMS OTP when user adds Twilio.
 - Login lockout / strong password (P6).
-- Minor items: a month marked paid hides fees added later that month; reminder wording when under 1 h; admin tab row should auto-scroll to the selected tab.
 - Refactor large modules (`store.py`, `venues.py`).
 
-## Next tasks — Phase 5 part 2 (immediate)
-**B) Owner control panel**
-- Games: add / edit / hide / reorder; name, icon, cover upload (Object Storage), gender_policy toggle.
-- Home hero banners: image, title, subtitle, optional link, order, active toggle → carousel on Explore.
-- Users: search by name/email/phone; profile view (age, gender, rating, activities, complaints, dues); warn / suspend N days / ban / reactivate.
-- Activities: search & filter; edit any field; cancel with a reason (participants notified); delete.
+## Phase 5 part 2 implementation (2026-12-03)
+- **B Owner control panel** (`admin_control.py`, `AdminControl.tsx`). Admin tabs: الإحصائيات / المستخدمون / الفعاليات / البنرات / الألعاب and the existing tabs; the tab row auto-scrolls to the selected tab.
+  - Games: add, edit, hide, reorder, cover upload, gender_policy. Seeding no longer overwrites owner edits.
+  - Home banners carousel on Explore (falls back to the default welcome hero).
+  - Users: search by name, email or partner phone; detail view (age, gender, rating, organized/joined, complaints, dues); warn / suspend N days / ban / reactivate.
+  - Activities: search and filter, edit (checks the gender policy and that capacity ≥ participants), cancel with a reason (status `cancelled`, participants notified, hidden from Explore, joining blocked), delete.
+- **F Revenue & stats** (`stats.py`, `StatsPanel.tsx`), real data only, with a month selector.
+  - Revenue by source: store commission, confirmation fees net of refunds, featured per-player fees, featured packages, contract monthly fees (informational) and other.
+  - Collected and outstanding dues.
+  - Charts: users per month, gender donut, top cities, activities created/confirmed/completed/cancelled, participants, acceptance rate, partners/venues/academies counts, top games.
+  - Manual entries and corrections (negative amounts) with a reason, shown as «يدوي».
+- **Featured packages (باقات التمييز)**: the venue buys 7 / 30 / 90 days (default 50 / 150 / 350 SAR, owner-editable) via Stripe from the «المستحق لـ لعبتنا» tab. On payment the featured period starts now or extends the current end date, and the purchase counts as owner revenue. The 0.5 SAR per-player fee still applies.
+- **C Academies** (`academies.py`, `app/academy/*`):
+  - Partner type «أكاديمية» with «لوحة الأكاديمية»: profile, programs, announcements, registrations accept/reject with notifications.
+  - Explore has a third tab «الأكاديميات» with sport, region/city, بنين/بنات and age filters.
+  - «طلب تسجيل» has no payment; the gender rule and the age range are enforced.
+  - Owner-featured announcements show on Explore for the matching gender.
+  - Demo academy: academy@leabatna.com.
+- **Fixes**:
+  - Marking a month paid stores the paid amount, so fees added later stay owed.
+  - The reminder reads «مباراتك قريباً» when the match is less than 55 minutes away.
 
-**C) Academies**
-- Partner type «أكاديمية» with «لوحة الأكاديمية»: logo, cover, sports, age range, بنين/بنات, location and pin, phone.
-- Programs and announcements (اختبارات قبول / معسكر / برنامج جديد / عرض تسجيل).
-- Explore switch الأنشطة / الملاعب / الأكاديميات; filters: sport, city/governorate, age, gender.
-- «طلب تسجيل» → academy accepts/rejects (notifications); no in-app payment; gender rule enforced.
-- Owner can feature announcements on Explore. Contract: commission 0 + monthly fee (info only).
-- Demo: academy@leabatna.com «أكاديمية النجوم - تجريبي», Jeddah, football + padel, 2 announcements.
-
-**F) Revenue & stats dashboard (real data only)**
-- Month selector. Revenue by source: store commission, confirmation fees, featured fees, contract monthly fees, ads. Outstanding dues.
-- Charts: users by month / gender / top cities; activities created / confirmed / completed; participants; acceptance rate; partner, venue and academy counts; top games. Premium styling.
-- Manual revenue entries and corrections with a reason, labelled «يدوي».
-
+## Next tasks (immediate)
 **G) Ads (إعلانات)**
 - Owner creates ads: image, title, link; placement (home banner / between activity cards / store); targeting by city, gender, game; start/end dates; price info.
 - Track impressions and clicks per ad; advertiser report; ad revenue feeds dashboard F.
 
-**After part 2**: P6 (see table) → P7 English + web → backlog.
+**After ads**: P6 (see table) → P7 English + web → backlog.

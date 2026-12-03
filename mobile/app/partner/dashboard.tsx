@@ -89,6 +89,20 @@ export default function PartnerDashboard() {
             <Icon name="chevron-left" size={22} color={colors.brand} />
           </Pressable>
         )}
+        {mine.data?.business_type === "أكاديمية" && (
+          <Pressable testID="partner-academy-manage" onPress={() => router.push("/academy/manage")} style={s.venueCard}>
+            <Icon name="school-outline" size={28} color={colors.brand} />
+            <View style={{ flex: 1 }}>
+              <Txt weight="bold" size={16}>
+                لوحة الأكاديمية
+              </Txt>
+              <Txt size={12} color={colors.onSurfaceSecondary}>
+                الملف، البرامج، الإعلانات وطلبات التسجيل
+              </Txt>
+            </View>
+            <Icon name="chevron-left" size={22} color={colors.brand} />
+          </Pressable>
+        )}
         {c && (
           <View style={s.contract} testID="partner-contract">
             <Txt weight="bold" size={14} color={colors.brand}>

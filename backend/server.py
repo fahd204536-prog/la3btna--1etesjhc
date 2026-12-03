@@ -134,6 +134,7 @@ class Game(BaseDocument):
     image: str = ""
     order: int = 0
     gender_policy: Literal["separate", "open"] = "separate"
+    hidden: bool = False
 
 
 class Activity(BaseDocument):
@@ -153,7 +154,8 @@ class Activity(BaseDocument):
     organizer_id: str
     organizer_name: str
     participants: List[str] = []
-    status: Literal["open", "confirmed"] = "open"
+    status: Literal["open", "confirmed", "cancelled"] = "open"
+    cancel_reason: str = ""
     confirmed_at: Optional[str] = None
     booking_id: Optional[str] = None
     cost_total: Optional[float] = None
@@ -387,7 +389,7 @@ async def set_game_policy(key: str, body: GamePolicyIn, user: CurrentUser):
 
 @api.get("/games")
 async def list_games():
-    docs = await db.games.find().sort("order", 1).to_list(100)
+    docs = await db.games.find({"hidden": {"$ne": True}}).sort("order", 1).to_list(100)
     return [Game.from_mongo(d).model_dump() for d in docs]
 
 
@@ -399,7 +401,7 @@ async def list_regions():
 @api.get("/activities")
 async def list_activities(game: Optional[str] = None, region: Optional[str] = None, city: Optional[str] = None, mode: Optional[str] = None,
                           for_gender: Optional[str] = None):
-    q: dict[str, Any] = {"starts_at": {"$gte": (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()}}
+    q: dict[str, Any] = {"starts_at": {"$gte": (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()}, "status": {"$ne": "cancelled"}}
     if game:
         q["game_key"] = game
     if region:
@@ -473,6 +475,8 @@ async def request_join(activity_id: str, user: CurrentUser):
     if not doc:
         raise HTTPException(404, "الفعالية غير موجودة")
     act = Activity.from_mongo(doc)
+    if act.status == "cancelled":
+        raise HTTPException(400, "أُلغيت هذه الفعالية")
     if act.organizer_id == user.id or user.id in act.participants:
         raise HTTPException(400, "أنت مشارك في هذه الفعالية")
     if len(act.participants) >= act.max_participants:
@@ -614,6 +618,9 @@ import venues  # noqa: E402
 import social  # noqa: E402
 import fees  # noqa: E402
 import featured  # noqa: E402
+import admin_control  # noqa: E402
+import stats  # noqa: E402
+import academies  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
@@ -621,6 +628,9 @@ app.include_router(venues.router)
 app.include_router(social.router)
 app.include_router(fees.router)
 app.include_router(featured.router)
+app.include_router(admin_control.router)
+app.include_router(stats.router)
+app.include_router(academies.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,
@@ -634,9 +644,8 @@ logger = logging.getLogger(__name__)
 
 
 async def seed():
-    for g in GAMES:  # gender_policy is owner-editable, so only set it on first insert
-        base = {k: v for k, v in g.items() if k != "gender_policy"}
-        await db.games.update_one({"key": g["key"]}, {"$set": base, "$setOnInsert": {"gender_policy": g["gender_policy"]}}, upsert=True)
+    for g in GAMES:  # games are owner-editable (name/icon/image/order/policy), so only set them on first insert
+        await db.games.update_one({"key": g["key"]}, {"$setOnInsert": g}, upsert=True)
         await db.games.update_one({"key": g["key"], "gender_policy": {"$exists": False}}, {"$set": {"gender_policy": g["gender_policy"]}})
     ids = {}
     for u in SEED_USERS:
@@ -670,6 +679,7 @@ async def startup():
     await store.seed_categories()
     await venues.seed_demo_venue()
     await featured.seed_featured()
+    await academies.seed_demo_academy()
     app.state.reminder_task = asyncio.create_task(featured.reminder_loop())
     try:
         store.init_storage()

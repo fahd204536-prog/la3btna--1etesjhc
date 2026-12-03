@@ -63,7 +63,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
 export const useCart = () => useContext(CartContext);
 
-export const BUSINESS_TYPES = ["متجر رياضي", "نادي", "ملعب", "مصنع", "مستثمر"];
+export const BUSINESS_TYPES = ["متجر رياضي", "نادي", "ملعب", "أكاديمية", "مصنع", "مستثمر"];
 
 export const VENUE_TYPES = ["ملعب", "نادي"];
 

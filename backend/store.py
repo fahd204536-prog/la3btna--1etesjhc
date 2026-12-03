@@ -26,7 +26,7 @@ DEFAULT_CATEGORIES = [("apparel", "أطقم وملابس", "tshirt-crew"), ("sho
                       ("designs", "تصاميم وطباعة", "palette-outline"), ("bags", "حقائب وإكسسوارات", "bag-personal-outline"),
                       ("nutrition", "مكملات وتغذية رياضية", "food-apple-outline"), ("esports", "إكسسوارات ألعاب إلكترونية", "controller-classic-outline")]
 LEGACY_CATEGORY = {"kits": "apparel", "medals": "trophies", "accessories": "bags"}
-BUSINESS_TYPES = ["متجر رياضي", "نادي", "ملعب", "مصنع", "مستثمر"]
+BUSINESS_TYPES = ["متجر رياضي", "نادي", "ملعب", "أكاديمية", "مصنع", "مستثمر"]
 VENUE_TYPES = ("ملعب", "نادي")
 ORDER_STATUSES = ["pending_payment", "new", "sent", "shortage", "verified", "shipped", "delivered", "cancelled"]
 STATUS_AR = {"pending_payment": "بانتظار الدفع", "new": "جديد", "sent": "أرسله الشريك إلى لعبتنا", "shortage": "نقص في الكمية",
@@ -469,7 +469,7 @@ async def store_partners():
     docs = await db.partners.find({"status": "approved"}).sort("decided_at", 1).to_list(200)
     counts = {d["_id"]: d["n"] async for d in db.products.aggregate([{"$match": {"active": True}}, {"$group": {"_id": "$partner_id", "n": {"$sum": 1}}}])}
     out = [storefront_out(Partner.from_mongo(d), counts.get(str(d["_id"]), 0)) for d in docs]
-    return [p for p in out if p["products_count"] or p["business_type"] not in VENUE_TYPES]  # venues without products live under الملاعب
+    return [p for p in out if p["products_count"] or p["business_type"] not in VENUE_TYPES + ("أكاديمية",)]  # venues/academies without products live in Explore
 
 
 @router.get("/store/partners/{pid}")
@@ -744,7 +744,7 @@ async def payment_status(session_id: str, request: Request, user: CurrentUser):
         tx = await db.payment_transactions.find_one({"session_id": session_id})
     kind = tx.get("kind", "order")
     ref = tx.get("ref_id") or tx.get("order_id")
-    coll = {"order": db.orders, "booking": db.bookings, "subscription": db.subscriptions, "share": db.share_payments, "dues": db.dues_payments}[kind]
+    coll = {"order": db.orders, "booking": db.bookings, "subscription": db.subscriptions, "share": db.share_payments, "dues": db.dues_payments, "featured": db.featured_purchases}[kind]
     ref_doc = await coll.find_one({"_id": ObjectId(ref)})
     return {"activity_id": (ref_doc or {}).get("activity_id"), "session_id": session_id, "status": tx["status"], "payment_status": tx["payment_status"], "kind": kind, "ref_id": ref,
             "order_id": tx.get("order_id"), "order_status": ref_doc["status"] if ref_doc else None}

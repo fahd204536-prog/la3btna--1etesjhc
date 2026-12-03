@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
-import { Switch, View } from "react-native";
+import { View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -10,8 +10,10 @@ import { api, Partner } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { AdminTabs, CategoriesManager, ComplaintsPanel, ContractEditor, FeaturedPanel, FeesPanel, SettingsPanel, VenuesActivity } from "@/src/components/AdminPanels";
 import { OrdersManager, ProductsManager } from "@/src/components/StoreManagers";
+import { ActivitiesPanel, BannersManager, GamesManager, UsersPanel } from "@/src/components/AdminControl";
+import { StatsPanel } from "@/src/components/StatsPanel";
 import { VENUE_TYPES } from "@/src/cart";
-import { formatAgo, useGames } from "@/src/hooks";
+import { formatAgo } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
 import { Badge, Button, EmptyState, Input, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
@@ -22,7 +24,7 @@ function ApplicationCard({ p }: { p: Partner }) {
   const toast = useToast();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [c, setC] = useState({ commission: VENUE_TYPES.includes(p.business_type) ? "0" : "10", discount: String(p.proposed_discount || 0), start: dayjs().format("YYYY-MM-DD"), notes: "" });
+  const [c, setC] = useState({ commission: VENUE_TYPES.includes(p.business_type) || p.business_type === "أكاديمية" ? "0" : "10", discount: String(p.proposed_discount || 0), start: dayjs().format("YYYY-MM-DD"), notes: "" });
   const m = useMutation({
     mutationFn: (approve: boolean) =>
       api(`/admin/partners/${p.id}/decide`, {
@@ -116,67 +118,27 @@ function PartnersList({ status }: { status: "pending" | "approved" }) {
   );
 }
 
-function GamesSettings() {
-  const { colors } = useTheme();
-  const s = useStyles();
-  const toast = useToast();
-  const qc = useQueryClient();
-  const { data: games, isLoading } = useGames();
-  const m = useMutation({
-    mutationFn: (v: { key: string; policy: "separate" | "open" }) => api(`/admin/games/${v.key}`, { method: "PATCH", body: { gender_policy: v.policy } }),
-    onSuccess: () => toast("تم حفظ إعداد اللعبة (يطبق على الفعاليات الجديدة)"),
-    onError: (e: Error) => toast(e.message, "error"),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["games"] }),
-  });
-  if (isLoading) return <Loader />;
-  return (
-    <View style={{ gap: 10 }}>
-      <Txt size={12} color={colors.muted}>
-        فصل حسب الجنس: المنظم يختار رجال فقط أو نساء فقط. مفتوح: الفعالية للجميع. التغيير يطبق على الفعاليات الجديدة فقط.
-      </Txt>
-      {(games ?? []).map((g) => {
-        const sep = g.gender_policy === "separate";
-        return (
-          <View key={g.key} style={[s.card, { flexDirection: ROW, alignItems: "center", gap: 12 }]} testID={`game-setting-${g.key}`}>
-            <View style={{ flex: 1 }}>
-              <Txt weight="bold" size={15}>
-                {g.name}
-              </Txt>
-              <Txt size={12} color={sep ? colors.brand : colors.success} testID={`game-policy-label-${g.key}`}>
-                {sep ? "فصل حسب الجنس" : "مفتوح للجميع"}
-              </Txt>
-            </View>
-            <Switch
-              testID={`game-policy-toggle-${g.key}`}
-              value={sep}
-              disabled={m.isPending}
-              onValueChange={(v) => m.mutate({ key: g.key, policy: v ? "separate" : "open" })}
-              trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }}
-              thumbColor={colors.brand}
-            />
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
 export default function Admin() {
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { tab: initialTab } = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<"applications" | "partners" | "products" | "orders" | "categories" | "games" | "venues" | "complaints" | "settings" | "fees" | "featured">(initialTab === "complaints" ? "complaints" : "applications");
+  type T = "stats" | "applications" | "partners" | "products" | "orders" | "categories" | "games" | "banners" | "users" | "activities" | "venues" | "complaints" | "settings" | "fees" | "featured";
+  const [tab, setTab] = useState<T>(initialTab === "complaints" ? "complaints" : "stats");
   if (!user) return <Redirect href="/auth" />;
   if (user.role !== "owner") return <Redirect href="/(tabs)/store" />;
   return (
     <View style={s.root}>
       <ScreenBackground variant="silk" />
-      <ScreenHeader title="لوحة المالك" subtitle="الشراكات، الطلبات، الملاعب، الشكاوى والإعدادات" onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/store"))} />
+      <ScreenHeader title="لوحة المالك" subtitle="الإحصائيات، المستخدمون، الفعاليات، الشراكات والإعدادات" onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/store"))} />
       <AdminTabs
         value={tab}
         onChange={setTab}
         options={[
+          { key: "stats", label: "الإحصائيات", icon: "chart-box-outline" },
+          { key: "users", label: "المستخدمون", icon: "account-group-outline" },
+          { key: "activities", label: "الفعاليات", icon: "calendar-star" },
+          { key: "banners", label: "البنرات", icon: "image-multiple-outline" },
           { key: "applications", label: "الشراكات", icon: "inbox-outline" },
           { key: "partners", label: "الشركاء", icon: "handshake-outline" },
           { key: "orders", label: "الطلبات والتحقق", icon: "package-variant" },
@@ -197,7 +159,11 @@ export default function Admin() {
         {tab === "orders" && <OrdersManager role="owner" />}
         {tab === "categories" && <CategoriesManager />}
         {tab === "venues" && <VenuesActivity />}
-        {tab === "games" && <GamesSettings />}
+        {tab === "games" && <GamesManager />}
+        {tab === "stats" && <StatsPanel />}
+        {tab === "users" && <UsersPanel />}
+        {tab === "activities" && <ActivitiesPanel />}
+        {tab === "banners" && <BannersManager />}
         {tab === "complaints" && <ComplaintsPanel />}
         {tab === "fees" && <FeesPanel />}
         {tab === "featured" && <FeaturedPanel />}

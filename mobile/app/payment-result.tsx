@@ -34,6 +34,8 @@ export default function PaymentResult() {
           qc.invalidateQueries({ queryKey: ["my-orders"] });
           qc.invalidateQueries({ queryKey: ["my-bookings"] });
           qc.invalidateQueries({ queryKey: ["my-dues"] });
+          qc.invalidateQueries({ queryKey: ["venue-packages"] });
+          qc.invalidateQueries({ queryKey: ["venue-owed"] });
           qc.invalidateQueries({ queryKey: ["my-subscriptions"] });
           qc.invalidateQueries({ queryKey: ["my-negotiations"] });
           return setState(r.order_status === "cancelled" ? "refund" : "paid");
@@ -52,7 +54,7 @@ export default function PaymentResult() {
 
   const cfg = {
     checking: { icon: "timer-sand" as const, title: "جارٍ التحقق من الدفع...", color: colors.brand },
-    paid: { icon: "check-decagram" as const, title: kind === "booking" ? "تم الدفع وتأكيد حجزك" : kind === "subscription" ? "تم الدفع وتفعيل اشتراكك" : kind === "share" ? "تم دفع نصيبك للملعب" : kind === "dues" ? "تم سداد مستحقاتك" : "تم الدفع بنجاح", color: colors.success },
+    paid: { icon: "check-decagram" as const, title: kind === "booking" ? "تم الدفع وتأكيد حجزك" : kind === "subscription" ? "تم الدفع وتفعيل اشتراكك" : kind === "share" ? "تم دفع نصيبك للملعب" : kind === "dues" ? "تم سداد مستحقاتك" : kind === "featured" ? "تم تفعيل باقة التمييز لملعبك" : "تم الدفع بنجاح", color: colors.success },
     failed: { icon: "close-octagon" as const, title: "فشل الدفع أو انتهت الجلسة", color: colors.error },
     cancelled: { icon: "cancel" as const, title: "تم إلغاء الدفع", color: colors.warning },
     refund: { icon: "package-variant-remove" as const, title: kind === "booking" ? "تم الدفع لكن الموعد حُجز — سيتم استرداد المبلغ" : "تم الدفع لكن نفدت الكمية — سيتم استرداد المبلغ", color: colors.warning },
@@ -71,6 +73,8 @@ export default function PaymentResult() {
           <View style={{ alignSelf: "stretch", gap: 10, marginTop: 8 }}>
             {kind === "booking" ? (
               <Button testID="payment-result-bookings-button" title="حجوزاتي" icon="calendar-check" onPress={() => router.replace("/bookings")} />
+            ) : kind === "featured" ? (
+              <Button testID="payment-result-venue-button" title="لوحة الملعب" icon="stadium-variant" onPress={() => router.replace("/venue/manage")} />
             ) : kind === "dues" ? (
               <Button testID="payment-result-dues-button" title="مستحقاتي" icon="receipt-text-outline" onPress={() => router.replace("/dues")} />
             ) : kind === "share" ? (
