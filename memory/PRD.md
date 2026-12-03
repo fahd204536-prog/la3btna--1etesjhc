@@ -154,6 +154,35 @@ Iteration 18 covered Phase 6c. Iteration 16 covered Phase 6b (`tests/test_phase6
 - **Known gaps:** a few composed strings may still show Arabic; rerun the build script after adding strings. Demo seed content and user text stay as written.
 
 ## NOT built (specs kept for the next developer)
+- **Talent discovery «اكتشاف المواهب» (NOT built; a partial attempt was reverted).** Clubs request talent; ONLY the owner sees players and secures them; requesters and players never contact each other directly.
+  - *Requester:*
+    - «اطلب موهبة» entry from profile, the partner/academy/venue dashboards and a «أعلن معنا»-style link. Logged-in users only.
+    - Form fields:
+      - organization name and type (نادي/أكاديمية/ملعب/فريق/وكيل/أخرى, prefilled for partners)
+      - contact person and phone
+      - sport (game) and position/role (text)
+      - gender per the game's gender_policy (بنين/بنات, or open for open games)
+      - age range from–to and region/governorate
+      - minimum level and number of players needed
+      - details and an optional deadline
+    - «طلباتي للمواهب» shows only the status and the owner's update notes, never player identities or contacts.
+  - *Owner (admin tab «اكتشاف المواهب»):*
+    - Request list filtered by status: جديد / قيد البحث / تم الترشيح / مكتمل / مغلق. The owner is notified of each new request.
+    - Request detail has «المرشحون», auto-matched players:
+      - level for that game ≥ the minimum
+      - gender match and age in range
+      - region/governorate from the profile city, or else the cities of activities they joined/organized
+      - talent visibility on
+    - Candidates are ranked by level, average rating, activities played for that game, then recency. Show age, gender, city, level, rating, played count and recent comments.
+    - Owner actions:
+      - shortlist/remove, and private notes per candidate
+      - in-app invitation «لديك فرصة في … — هل أنت مهتم؟», which the candidate answers «مهتم» / «غير مهتم»; the owner sees the response and the candidate's email
+      - update the status with a note visible to the requester (requester notified)
+    - Deal record per request: free-text terms plus an optional SAR amount, counted in revenue as source «اكتشاف المواهب» (manual entry style).
+  - *Player:*
+    - Profile gets an optional «مدينتي» (region → governorate) and a toggle «أظهرني في اكتشاف المواهب» (default ON, with explanation). Hidden players never match.
+    - Invitations appear in notifications with the two response buttons.
+  - *Seed:* none.
 - **Ad slots «احجز إعلانك»:**
   - Owner capacity per placement (defaults home 3, feed 5, store 3, academies 3), per region or KSA-wide.
   - «أقرب موعد متاح» shown per package, with a calendar of available days.
