@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
-import { tr } from "@/src/i18n";
+import { tr, trAuto } from "@/src/i18n";
 import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { api } from "@/src/api";
@@ -66,7 +66,7 @@ export function SmartMap({ search = true, children, ...p }: LeafletMapProps & { 
               onChangeText={setTerm}
               onSubmitEditing={doSearch}
               returnKeyType="search"
-              placeholder="ابحث عن حي أو شارع أو مكان"
+              placeholder={trAuto("ابحث عن حي أو شارع أو مكان")}
               placeholderTextColor={colors.muted}
               style={s.searchInput}
             />
@@ -136,7 +136,7 @@ export function PinPaste({ onPin, testID }: { onPin: (p: LatLng) => void; testID
         value={text}
         onChangeText={setText}
         autoCapitalize="none"
-        placeholder="الصق إحداثيات (24.71, 46.67) أو رابط Google Maps"
+        placeholder={trAuto("الصق إحداثيات (24.71, 46.67) أو رابط Google Maps")}
         placeholderTextColor={colors.muted}
         style={[s.pasteInput, { flex: 1 }]}
       />

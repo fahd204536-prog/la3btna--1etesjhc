@@ -85,7 +85,7 @@ export default function Profile() {
             <Txt weight="semi" size={14} style={{ flex: 1 }} numberOfLines={1}>
               قيّم لاعبي المباراة: {a.title}
             </Txt>
-            <Icon name="chevron-left" size={20} color={colors.muted} />
+            <Icon name={isEn() ? "chevron-right" : "chevron-left"} size={20} color={colors.muted} />
           </Pressable>
         ))}
         {stats.data && <UserComments comments={stats.data.comments} />}

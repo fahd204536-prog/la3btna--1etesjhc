@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { trAuto } from "@/src/i18n";
 import { useState } from "react";
 import { View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -51,7 +52,7 @@ export default function Report() {
             <Chip key={r.key} tall testID={`report-reason-${r.key}`} label={r.label} selected={reason === r.key} onPress={() => setReason(r.key)} />
           ))}
         </View>
-        <Input testID="report-description" label="الوصف" multiline value={desc} onChangeText={setDesc} maxLength={1000} placeholder="اشرح ما حدث" />
+        <Input testID="report-description" label="الوصف" multiline value={desc} onChangeText={setDesc} maxLength={1000} placeholder={trAuto("اشرح ما حدث")} />
         {activity_id ? (
           <Txt size={12} color={colors.muted}>
             ستُربط الشكوى بالفعالية الحالية.

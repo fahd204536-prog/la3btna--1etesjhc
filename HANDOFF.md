@@ -1,0 +1,121 @@
+# لعبتنا (Leabatna) — Developer Handoff
+
+A Saudi sports & games community app. Players discover, create and join activities (football, padel, volleyball, chess, baloot, gaming, hiking, running…), book venues (cash at the venue), shop a partner store, follow academies, chat, and rate each other. The owner runs everything from an in-app admin panel.
+- **Languages:** Arabic (default, RTL) and English (LTR).
+- **Docs:** product history and specs are in `/app/memory/PRD.md`; demo accounts are in `/app/memory/test_credentials.md`.
+
+## Stack / versions
+- **Mobile:**
+  - Expo SDK 58 (`expo` 58.0.17), `expo-router` 58.0.25 (file-based routes), React 19.3, React Native 0.88, TypeScript.
+  - Main libraries: @tanstack/react-query, dayjs, react-native-keyboard-controller, expo-image, expo-location, expo-notifications (local reminders only), react-native-view-shot + expo-sharing (share cards), and a Leaflet map in a webview (OSM + Esri satellite).
+  - Package manager: yarn. Install packages with `yarn expo install <pkg>`.
+- **Backend:** Python 3.11, FastAPI 0.110, Motor 3.7 (MongoDB), Pydantic v2, JWT auth. All routes are under `/api`, and the server listens on `0.0.0.0:8001`.
+- **Database:** MongoDB. Indexes are declared per module in `INDEXES` and created at startup.
+
+## Folder map
+### Backend (`/app/backend`)
+| File | Purpose |
+|---|---|
+| `server.py` | App, models (`BaseDocument`/`PyObjectId`), auth, games/activities/join requests, notifications (`notify()`), settings, regions, seeding, localized error handler, router wiring |
+| `security.py` | Password rules, lockout, email OTP (signup/login/reset/email change), trusted devices, email sending + templates (ar/en) |
+| `organizer.py` | Organizer edit/cancel activity (notifications, refunds, reminders) |
+| `store.py` | Store, partners, products, cart/orders, Stripe checkout + webhook (`PAID_HANDLERS`/`EXPIRE_HANDLERS`), file upload (Object Storage) |
+| `venues.py` | Venues, courts, cash bookings, venue dashboard, subscriptions/negotiation (behind the flag) |
+| `fees.py` | Confirmation fee (رسوم الجدية), dues/credit/debt limit, dues payment; plus an untested draft of credit bundles |
+| `featured.py` | Featured venues, per-player featured fee, match reminders loop |
+| `academies.py` | Academies, programs, announcements, registrations, featured announcements |
+| `social.py` | Chat, ratings, complaints/bans, pledge, admin settings |
+| `admin_control.py` | Owner control of games, banners, users and activities |
+| `stats.py` | Owner revenue/statistics dashboard (revenue `SOURCES`) |
+| `geo.py` | Nominatim proxy (KSA-restricted, cached, rate-limited) |
+| `p6c.py` | Player levels and age ranges, owner-managed ads (targeting, impressions/clicks, reports), referrals |
+| `p7.py` | User language, ad packages, «أعلن معنا» ad requests (rate limit in Mongo); plus an untested draft of ad slots |
+| `i18n.py` + `i18n_en.json` | Server-side Arabic→English (`en()`), used for errors and notifications |
+| `seed_data.py` | Games, 13 regions / 151 governorates / districts, demo users and activities |
+| `tests/` | Pytest suites per phase (`test_phase*.py`), seed/cleanup scripts |
+
+### Mobile (`/app/mobile`)
+- `app/`: routes.
+  - `(tabs)/`: explore `index`, `create`, `store`, `notifications`, `profile`.
+  - Feature screens: `activity/[id]`, `chat/[id]`, `venue/…`, `store/…`, `product/[id]`, `cart`, `checkout`, `orders`, `partner/…`, `academy/…`, `admin/`, `security`, `invite`, `levels`, `advertise`, `rate/[id]`, `report`, `auth`.
+  - `_layout.tsx`: fonts, icon prewarm (keep it), language gate, providers, pledge gate.
+- `src/ui.tsx`: design-system components (`Txt`, `Input`, `Button`, `Chip`, `ScreenHeader`…) and direction helpers `L.ROW`/`L.ALIGN`/`L.WDIR`.
+- `src/theme.ts`: color tokens and `makeStyles`. All colors come from here.
+- `src/i18n.ts` + `src/i18n_en.json`: language state, `tr(ar, en)`, `trAuto()`, `useLang()`.
+- `src/api.ts`: typed API client; it sends `Authorization` and `Accept-Language`.
+- `src/components/`: feature components (AdminPanels, AdsManager, StatsPanel, ShareCard, MapTools, LeafletMap…).
+- `src/utils/storage`: the only local key-value storage to use.
+
+## Environment variables (names only)
+- **Backend (`backend/.env`):** `MONGO_URL`, `DB_NAME`, `CORS_ORIGINS`, `JWT_SECRET`, `STRIPE_API_KEY`, `EMERGENT_EMAIL_KEY`, `EMAIL_FROM_NAME`, `EMERGENT_LLM_KEY`, `TIGRIS_ENDPOINT`, `TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`, `TIGRIS_BUCKET`, `SUBSCRIPTIONS_ENABLED`.
+- **Mobile (`mobile/.env`):** `EXPO_PUBLIC_BACKEND_URL`, `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED`. The `EXPO_PACKAGER_*`, `EXPO_TUNNEL_SUBDOMAIN`, `EXPO_USE_FAST_RESOLVER` and `METRO_CACHE_ROOT` variables are specific to the Emergent preview and can be dropped elsewhere.
+
+## Emergent-specific services to replace outside Emergent
+| Where | What | Replace with |
+|---|---|---|
+| `backend/store.py` (`emergentintegrations.payments.stripe.checkout`, `/api/webhook/stripe`) | Stripe Checkout wrapper used by orders, dues, featured packages, academy features, credit bundles | Official `stripe` Python SDK (Checkout Sessions + webhook signature check), or Moyasar/Tap for Mada/Apple Pay in KSA. Keep the `PAID_HANDLERS`/`EXPIRE_HANDLERS` contract |
+| `backend/security.py` (`EMERGENT_EMAIL_KEY`, `EMAIL_BASE_URL`) | Transactional email (OTP, email-change notice) via Emergent's Resend proxy | Your own Resend or SendGrid account; only `send_email()` changes |
+| `TIGRIS_*` (Object Storage, `/api/upload`) | Image uploads (profiles, venues, products, ads, academies) | Any S3-compatible bucket (AWS S3, Cloudflare R2, Tigris directly) |
+| `EMERGENT_LLM_KEY` | Used only by `/app/scripts/i18n_build.py` (dev-time translation), not by the app at runtime | Your own OpenAI key, or edit the JSON files by hand |
+| Builds | Emergent's Publish flow | EAS Build/Submit with your own Expo account. Keep `ios.bundleIdentifier` / `android.package` from `app.json` |
+
+## Features done
+- **Accounts:** auth with strong passwords, lockout, email OTP, trusted devices, password reset and email change; DOB/gender profile; pledge.
+- **Activities:** discovery with filters (region/governorate/district, game, distance, my age/level); create, edit and cancel; unlimited participants for hiking/running; join requests with level/age info; match reminders.
+- **Gender policy:** the no-mixing rule is enforced per game policy.
+- **Venues:** listing and pages, cash bookings (multi-hour), venue dashboard, featured venues and packages.
+- **Fees:** confirmation fee, dues, credit and debt limit, paid via Stripe.
+- **Store:** sections, partner applications and dashboard, owner-verified orders, Stripe or cash on delivery.
+- **Academies:** programs, announcements, registrations, featured announcements.
+- **Community:** chat with system messages, ratings, complaints and bans.
+- **Owner admin:** stats/revenue, users, activities, banners, games and policies, categories, featured items, fees, settings, ads and ad packages, ad requests, referrals.
+- **Ads and referrals:** ads with targeting and reports; «أعلن معنا» requests; referrals «شارك واربح» with credit rewards.
+- **Maps and sharing:** free map stack (GPS, satellite, search, directions); share cards.
+- **Languages:** full Arabic/English with RTL/LTR.
+
+## Not built
+- **Ad slots «احجز إعلانك» and credit bundles «باقات الرصيد»:** backend drafts only, untested and with no UI. Specs are in PRD.md.
+- **Other:** web version, talent discovery, «لعبتنا برو» organizer subscription, SMS OTP, remote push notifications (only local reminders exist).
+
+## Feature flags
+- `SUBSCRIPTIONS_ENABLED=false` (backend) and `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED=false` (mobile) hide venue subscriptions, plans and negotiation. The code is kept.
+
+## Known issues
+- **Translation:** English is generated by machine.
+  - Composed strings without a matching template, demo seed content and user-written text stay Arabic.
+  - Some wording may need human review in `scripts/i18n_en_cache.json`.
+- **Rate limit:** the ad-request limit trusts the last `X-Forwarded-For` hop, so it depends on your proxy setup.
+- **Web preview:** the app is mobile-first. The web preview uses fallbacks (download instead of share, no native tabs).
+- **Untested drafts:** the ad-slot and credit-bundle drafts are not wired to the UI and not covered by tests.
+
+## Test accounts
+See `/app/memory/test_credentials.md`: owner, organizer, player, player2 (female), partner, venue and academy demo accounts. All demo accounts are `otp_exempt`. Stripe test card: 4242 4242 4242 4242.
+
+## How to run
+- **Backend:** `cd backend && pip install -r requirements.txt && uvicorn server:app --host 0.0.0.0 --port 8001`. Seeds are idempotent and run on startup.
+- **Mobile:** `cd mobile && yarn && npx expo start`. Set `EXPO_PUBLIC_BACKEND_URL` to the backend's public URL; the app calls `${EXPO_PUBLIC_BACKEND_URL}/api/...`.
+- **Tests:** `cd backend && pytest tests/test_phase7a.py` (or any `test_phase*.py`). Tests use the live backend URL and the demo accounts.
+- **Cleanup:** `python3 backend/tests/cleanup_keep_seed.py` keeps the seed accounts, activities and demo venue and removes test data.
+
+## i18n workflow
+1. In code, write Arabic UI strings as usual inside `Txt` / `Input` / `Button` etc. `trAuto()` translates them at render time when the language is English. Use `tr("عربي", "English")` for strings that never pass through `Txt` (tab titles, share text, computed values).
+2. After adding or changing strings, run `python3 scripts/i18n_build.py extract && python3 scripts/i18n_build.py translate && python3 scripts/i18n_build.py emit`. Translation is incremental and cached.
+3. Templates use `{0}`, `{1}` for interpolations. Interpolated values (names, places) are swapped only on an exact dictionary hit, so people's names are never machine-translated.
+4. **Backend:** `i18n.en(text)` is applied automatically in `notify()` (recipient's `lang`) and to HTTPException details (`Accept-Language: en`). Emails have explicit Arabic/English templates in `security.py`.
+5. **Direction:**
+   - Read direction via `L.ROW` / `L.ALIGN` and the language via `getLang()` / `isEn()`, not via imported `let` bindings.
+   - `I18nManager.isRTL` is undefined on web, so use `!!I18nManager.isRTL`.
+   - The language is saved on the device (`leabatna_lang`) and on the user (`PUT /api/me/lang`).
+
+## Owner business decisions (keep unless the owner changes them)
+- **Venue rental:** paid in cash directly at the venue. The app never collects the rental money; card venue bookings are rejected.
+- **Confirmation fee (رسوم الجدية):** 0.5 SAR per confirmed booking or acceptance into a booking-linked activity.
+  - It goes to the player's dues, or is taken from credit first.
+  - Debt limit is 5 SAR: at or above it, new bookings and joins are blocked until the dues are paid.
+  - The minimum Stripe charge is 2 SAR, and any excess becomes credit.
+  - Venue cancellation refunds the fee; user cancellation keeps it.
+- **Featured venues:** a per-player featured fee (default 0.5 SAR) accrues to the owner monthly, and the owner marks months paid. Venues can also buy featured packages (7/30/90 days).
+- **Commissions:** venue partners default to 0% commission. The owner sets the commission %, discount % and monthly fee per partner contract. Store partners have their own commission (e.g. demo 10%).
+- **No-mixing rule:** activities are men-only, women-only, or open where the game policy allows. Gender restrictions are hard blocks; level and age mismatches only warn, and the organizer decides.
+- **Ads:** payment happens outside the app, and the owner marks ads paid. Paid amounts count as revenue under «الإعلانات».
+- **Store:** no seeded products; only approved partners or the owner brand can sell.

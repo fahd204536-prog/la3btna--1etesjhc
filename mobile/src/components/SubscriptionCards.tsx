@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { isEn } from "@/src/i18n";
 import { Pressable, View } from "react-native";
 
 import { Negotiation, Subscription } from "@/src/api";
@@ -68,7 +69,7 @@ export function NegotiationRow({ n, side }: { n: Negotiation; side: "user" | "ve
             {side === "user" ? n.venue_name : side === "venue" ? n.user_name : `${n.user_name} ↔ ${n.venue_name}`} • {formatAgo(n.updated_at)}
           </Txt>
         </View>
-        <Icon name="chevron-left" size={20} color={colors.muted} />
+        <Icon name={isEn() ? "chevron-right" : "chevron-left"} size={20} color={colors.muted} />
       </View>
       <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <Badge label={NEG_STATUS[n.status]} color={n.status === "paid" || n.status === "agreed" ? colors.success : n.status === "open" ? colors.brand : colors.error} />

@@ -1,5 +1,5 @@
 import { Redirect, router, Tabs } from "expo-router";
-import { isEn, tr } from "@/src/i18n";
+import { isEn, tr, useLang } from "@/src/i18n";
 import { useEffect } from "react";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { I18nManager, Platform } from "react-native";
@@ -24,6 +24,7 @@ const tabs = (): { name: string; title: string; icon: IconName; sf: string }[] =
 ];
 
 export default function TabsLayout() {
+  useLang();
   const { user } = useAuth();
   const { data } = useUnread();
   const badge = data?.count ?? 0;

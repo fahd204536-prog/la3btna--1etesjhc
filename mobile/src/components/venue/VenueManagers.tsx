@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { trAuto } from "@/src/i18n";
 import { useState } from "react";
 import { Pressable, Switch, View } from "react-native";
 
@@ -46,7 +47,7 @@ function CourtForm({ venue, c, onDone }: { venue: Venue; c?: Court; onDone: () =
   const genders: Court["gender"][] = policy === "open" ? ["open", "men", "women"] : ["men", "women"];
   return (
     <View style={{ gap: 10 }}>
-      <Input testID={`court-form-name-${id}`} label="اسم الملعب" placeholder="مثال: ملعب خماسي 1" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} />
+      <Input testID={`court-form-name-${id}`} label="اسم الملعب" placeholder={trAuto("مثال: ملعب خماسي 1")} value={f.name} onChangeText={(v) => setF({ ...f, name: v })} />
       <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
         الرياضة
       </Txt>
@@ -74,7 +75,7 @@ function CourtForm({ venue, c, onDone }: { venue: Venue; c?: Court; onDone: () =
       </View>
       <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 1 }}>
-          <Input testID={`court-form-size-${id}`} label="الحجم (أو اكتب)" placeholder="مثال: خماسي" value={f.size} onChangeText={(v) => setF({ ...f, size: v })} />
+          <Input testID={`court-form-size-${id}`} label="الحجم (أو اكتب)" placeholder={trAuto("مثال: خماسي")} value={f.size} onChangeText={(v) => setF({ ...f, size: v })} />
         </View>
         <View style={{ flex: 1 }}>
           <Input testID={`court-form-capacity-${id}`} label="عدد اللاعبين المقترح" keyboardType="number-pad" value={f.capacity} onChangeText={(v) => setF({ ...f, capacity: v })} />

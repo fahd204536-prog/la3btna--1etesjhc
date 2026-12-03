@@ -352,7 +352,10 @@ async def email_verify(body: EmailVerifyIn, user: CurrentUser):
     await db.partners.update_many({"user_id": user.id}, {"$set": {"email": new}})
     await db.login_attempts.delete_one({"email": doc["email"]})
     try:  # courtesy notice to the old address
-        await send_email(to=doc["email"], subject="تم تغيير بريد حسابك — لعبتنا", html=notice_html(doc["name"], new))
+        if doc.get("lang") == "en":
+            await send_email(to=doc["email"], subject="Your account email was changed — Leabatna", html=notice_html_en(doc["name"], new))
+        else:
+            await send_email(to=doc["email"], subject="تم تغيير بريد حسابك — لعبتنا", html=notice_html(doc["name"], new))
     except HTTPException:
         pass
     return await me_out(User.from_mongo(await db.users.find_one({"_id": doc["_id"]})))
@@ -366,6 +369,16 @@ def notice_html(name: str, new: str) -> str:
 <tr><td style="padding:24px;color:#F5EFE6;font-size:15px;line-height:1.8"><p style="margin:0 0 8px">مرحباً {escape(name)}،</p>
 <p style="margin:0">تم تغيير البريد الإلكتروني لحسابك في لعبتنا إلى {escape(masked)}. إذا لم تقم بهذا التغيير فتواصل مع دعم لعبتنا فوراً من داخل التطبيق.</p></td></tr>
 <tr><td style="padding:14px 24px;border-top:1px solid #3a2e31;font-size:11px;color:#A0958A">أُرسلت من {escape(EMAIL_FROM_NAME)}.</td></tr></table></td></tr></table>"""
+
+
+def notice_html_en(name: str, new: str) -> str:
+    masked = new[:2] + "***" + new[new.index("@"):]
+    return f"""<table role="presentation" width="100%" style="background:#0E0C0D;padding:24px 0" dir="ltr"><tr><td align="center">
+<table role="presentation" width="480" style="max-width:480px;background:#1A1517;border:1px solid #D9B46C;border-radius:16px;font-family:Tahoma,Arial,sans-serif;text-align:left">
+<tr><td style="background:#7D1A35;border-radius:16px 16px 0 0;padding:22px;text-align:center"><div style="font-size:30px;font-weight:bold;color:#D9B46C">&#9917; Leabatna</div></td></tr>
+<tr><td style="padding:24px;color:#F5EFE6;font-size:15px;line-height:1.8"><p style="margin:0 0 8px">Hi {escape(name)},</p>
+<p style="margin:0">Your Leabatna account email was changed to {escape(masked)}. If you didn't make this change, contact Leabatna support from inside the app right away.</p></td></tr>
+<tr><td style="padding:14px 24px;border-top:1px solid #3a2e31;font-size:11px;color:#A0958A">Sent by {escape(EMAIL_FROM_NAME)}.</td></tr></table></td></tr></table>"""
 
 
 # ---------- Owner ----------

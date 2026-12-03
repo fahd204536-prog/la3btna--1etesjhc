@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { trAuto } from "@/src/i18n";
 import dayjs from "dayjs";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -102,7 +103,7 @@ export default function Chat() {
               testID="chat-input"
               value={text}
               onChangeText={setText}
-              placeholder="اكتب رسالة..."
+              placeholder={trAuto("اكتب رسالة...")}
               placeholderTextColor={colors.muted}
               multiline
               maxLength={1000}

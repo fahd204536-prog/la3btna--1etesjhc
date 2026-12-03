@@ -332,8 +332,10 @@ def oid(value: str) -> ObjectId:
 
 
 async def notify(user_id: str, type_: str, title: str, body: str, activity_id: str):
-    import p7  # noqa: PLC0415
-    title = await p7.localized_title(user_id, title)  # recipient's language
+    import i18n  # noqa: PLC0415
+    u = await db.users.find_one({"_id": ObjectId(user_id)}, {"lang": 1}) if ObjectId.is_valid(user_id) else None
+    if (u or {}).get("lang") == "en":  # texts in the recipient's language (title + body)
+        title, body = i18n.en(title), i18n.en(body)
     await db.notifications.insert_one(
         Notification(user_id=user_id, type=type_, title=title, body=body, activity_id=activity_id).to_mongo()
     )
@@ -439,6 +441,20 @@ async def list_games(request: Request):
     en = p7.lang_of(request) == "en"
     return [{**Game.from_mongo(d).model_dump(), **({"name": d.get("name_en") or p7.GAME_EN.get(d["key"], d["name"])} if en else {})} for d in docs]
 
+
+
+from fastapi.responses import JSONResponse as _JSONResponse  # noqa: E402
+from starlette.exceptions import HTTPException as _SHTTPException  # noqa: E402
+
+
+@app.exception_handler(_SHTTPException)
+async def _localized_http_error(request: Request, exc: _SHTTPException):
+    """Error messages in the caller's language (Accept-Language: en → English)."""
+    import i18n  # noqa: PLC0415
+    detail = exc.detail
+    if isinstance(detail, str) and request.headers.get("accept-language", "").lower().startswith("en"):
+        detail = i18n.en(detail)
+    return _JSONResponse({"detail": detail}, status_code=exc.status_code, headers=getattr(exc, "headers", None))
 
 @api.get("/regions")
 async def list_regions():

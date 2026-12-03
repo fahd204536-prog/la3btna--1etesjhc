@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { trAuto } from "@/src/i18n";
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
 import { Linking, Pressable, Switch, View } from "react-native";
@@ -112,7 +113,7 @@ export function VenueProfileForm({ venue, defaults, onSaved }: { venue: Venue | 
         ))}
       </View>
 
-      <SelectField testID="venue-form-region" label="المنطقة" placeholder="اختر المنطقة" value={f.region} options={(regions ?? []).map((r) => ({ value: r.name, label: r.name }))} onChange={(v) => setF((p) => ({ ...p, region: v, city: "" }))} />
+      <SelectField testID="venue-form-region" label="المنطقة" placeholder={trAuto("اختر المنطقة")} value={f.region} options={(regions ?? []).map((r) => ({ value: r.name, label: r.name }))} onChange={(v) => setF((p) => ({ ...p, region: v, city: "" }))} />
       <SelectField testID="venue-form-city" label="المحافظة / المدينة" placeholder={region ? "اختر المحافظة" : "اختر المنطقة أولاً"} disabled={!region} value={f.city} options={(region?.cities ?? []).map((c) => ({ value: c.name, label: c.name }))} onChange={(v) => set("city", v)} />
       <Input testID="venue-form-district" label="الحي" value={f.district} onChangeText={(v) => set("district", v)} />
       <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
@@ -147,10 +148,10 @@ export function VenueProfileForm({ venue, defaults, onSaved }: { venue: Venue | 
             ) : (
               <>
                 <View style={{ flex: 1 }}>
-                  <SelectField compact testID={`venue-form-open-${d}`} label={`فتح ${DAY_NAMES[d]}`} placeholder="من" value={String(h.open)} options={HOURS.slice(0, 24)} onChange={(v) => setDay(d, { open: Number(v) })} />
+                  <SelectField compact testID={`venue-form-open-${d}`} label={`فتح ${DAY_NAMES[d]}`} placeholder={trAuto("من")} value={String(h.open)} options={HOURS.slice(0, 24)} onChange={(v) => setDay(d, { open: Number(v) })} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <SelectField compact testID={`venue-form-close-${d}`} label={`إغلاق ${DAY_NAMES[d]}`} placeholder="إلى" value={String(h.close)} options={HOURS.slice(1)} onChange={(v) => setDay(d, { close: Number(v) })} />
+                  <SelectField compact testID={`venue-form-close-${d}`} label={`إغلاق ${DAY_NAMES[d]}`} placeholder={trAuto("إلى")} value={String(h.close)} options={HOURS.slice(1)} onChange={(v) => setDay(d, { close: Number(v) })} />
                 </View>
               </>
             )}

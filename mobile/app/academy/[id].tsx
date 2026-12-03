@@ -174,7 +174,7 @@ export default function AcademyDetail() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   cover: { height: 300, justifyContent: "flex-end" },
-  back: { position: "absolute", right: 16, width: 44, height: 44, borderRadius: 12, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" },
+  back: { position: "absolute", ...(isEn() ? { left: 16 } : { right: 16 }), width: 44, height: 44, borderRadius: 12, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" },
   logo: { width: 52, height: 52, borderRadius: 14, borderWidth: 1, borderColor: c.brand },
   card: { gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
   note: { flexDirection: L.ROW, alignItems: "center", gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.warning, backgroundColor: c.surfaceSecondary },

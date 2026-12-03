@@ -1,0 +1,42 @@
+{
+  "summary": "Phase 7b short pass. Backend: 9/9 pytest pass. Errors come back in English with Accept-Language: en (the wrong-login message is in English and Arabic stays the default). Notifications for lang=en users have English title and body; lang=ar users still get Arabic. PUT /me/lang works and rejects invalid values with 422. The ad-request rate limit allows 5 requests then returns 429 (with an English message), stays in Mongo ad_request_hits and still applies after a backend restart. Frontend English spot-checks: auth, explore, create (region/city pickers in English), bookings, cart, orders, dues, invite, security, levels, rate, report, chat, partner/venue/academy dashboards and owner admin (16 tabs) are almost all English and left-to-right. Switching language on Profile keeps the user on /profile, and the row flips direction right away both ways. Arabic smoke on auth, explore, activity and profile passed: right-to-left, no English leaking, back button on the right. A few areas still show Arabic text, listed below.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "notify() / i18n.en", "issue": "User names are machine-translated in notification bodies: 'سعد اللاعب يريد الانضمام…' became 'Player Was Happy Wants to Join \"TEST_7b match\"'. User content (names, business names) should not go through en(). Pass names as values that are not translated (e.g. translate the template with placeholders, then insert the raw name). The same over-translation happens in the UI: business names like 'ملعب النخبة - تجريبي' become 'ملعب النخبة - Trial', and contract notes come out half-translated ('رسوم شهرية للعلم Only')."},
+      {"endpoint": "POST /api/requests/{id}/accept (404)", "issue": "'الطلب غير موجود' becomes 'Order Not Found'. For join requests it should read 'Request not found' (wrong context for the dictionary entry)."},
+      {"endpoint": "GET /api/venues/{id} amenities, GET store categories", "issue": "Backend constants (venues.AMENITIES: مواقف, غرف تبديل, دورات مياه, إنارة ليلية, مصلى, عشب صناعي…; store.DEFAULT_CATEGORIES: أطقم وملابس, جزم وأحذية, معدات وأدوات…) are missing from i18n_en.json, so they show in Arabic on the venue page, store home and admin › Categories."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "src/i18n.ts trAuto (and backend i18n.py)", "issue": "A template placeholder cannot match an empty string because the pattern uses +?. So ActivityCard '{0}/{1} لاعبين{2}' fails whenever the activity is not full ({2}=''), and every explore card shows '1/10 لاعبين'. Fix: allow empty matches for trailing placeholders (*?), or split the template.", "testID": "activity card", "priority": "MEDIUM"},
+      {"component": "app/activity/[id].tsx activity-location", "issue": "Region, city and district are joined with ' → ' into one string. '→' is not one of the split separators, so the whole string stays Arabic ('منطقة الرياض → الرياض → الملقا') even though each part is in the dictionary. Fix: trAuto each part before joining. The venue page has the same problem: its '• الملقا' and court types '• خماسي' / '• زوجي' are separate strings that start with '• ', which doesn't match ' • '.", "testID": "activity-location", "priority": "MEDIUM"},
+      {"component": "Activity detail level", "issue": "The minimum level shows as 'هاوٍ+' in English mode; the level name plus '+' is not translated.", "testID": "activity detail", "priority": "LOW"},
+      {"component": "Owner admin › Statistics / Games", "issue": "Game names are Arabic (كرة القدم, البادل, البلوت…) because admin uses the raw names, not name_en / GAME_EN. Revenue-source labels in Statistics are also Arabic (عمولة المتجر, رسوم التمييز (لكل لاعب), باقات الرصيد, رسوم العقود الشهرية, تمييز إعلانات الأكاديميات).", "testID": "admin tabs", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase7b_i18n.py", "/app/backend/tests/test_phase7b_ratelimit_persist.py", "/app/test_reports/pytest/p7b_i18n.xml", "/app/test_reports/pytest/p7b_rl.xml"],
+  "action_items": [
+    "Fix trAuto/i18n.en so placeholders can match empty strings (fixes '1/10 لاعبين' on every explore card)",
+    "Translate activity location parts individually (activity-location), and handle the leading '• ' strings on the venue page",
+    "Add the venue AMENITIES and store DEFAULT_CATEGORIES to the dictionary (or add name_en fields)",
+    "Owner admin: show English game names and English revenue-source labels in Statistics/Games",
+    "Do not machine-translate user names or business names in notification bodies and UI ('سعد' → 'Was Happy', 'تجريبي' → 'Trial')",
+    "Level label 'هاوٍ+' on activity detail"
+  ],
+  "critical_code_review_comments": [
+    "i18n.py and i18n.ts implement the same matcher twice. Keep them in sync when fixing the empty-placeholder bug.",
+    "_rate_limit runs count_documents and then insert_one, which is not atomic. Concurrent requests can slightly exceed 5. Acceptable for this use."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase7b_i18n.py (new)", "/app/backend/tests/test_phase7b_ratelimit_persist.py (new)"],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "~85% (core flows and direction OK; 4 partial-translation areas)"},
+  "seed_data_creation": "Created and then deleted: TEST_7b activities with their join requests, notifications and chat_reads; 5 TEST_7b_rl_ ad requests and their owner notifications; all ad_request_hits documents; login_attempts for TEST emails. All users' lang reset to 'ar'.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Store has no products (GET /api/products → []), so the product/cart/checkout pages were only checked in their empty states. Chat system messages were not seen: no system message was created in a fresh activity's chat after join and accept. Wrong logins count toward lockout, so use random TEST_ emails. The rate-limit test exhausts the IP quota; delete ad_request_hits afterwards.",
+  "rca_of_issue": "Most remaining Arabic comes from (1) the regex placeholder (?:…)+? requiring at least 1 character, (2) strings joined with separators that aren't in SEPS ('→', or a leading '• ' with no space before it), and (3) backend constant lists that the dictionary builder never picked up."
+}

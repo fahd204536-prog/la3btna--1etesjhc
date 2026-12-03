@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { trAuto } from "@/src/i18n";
 import { Image } from "expo-image";
 import { Redirect, router } from "expo-router";
 import { useMemo, useState } from "react";
@@ -114,8 +115,8 @@ function ProfileForm({ data }: { data: Data }) {
           <Input testID="academy-age-max" label="العمر إلى" keyboardType="number-pad" value={f.age_max} onChangeText={(v) => set("age_max", v)} />
         </View>
       </View>
-      <SelectField testID="academy-region" label="المنطقة" placeholder="اختر المنطقة" value={f.region} options={(regions ?? []).map((r) => ({ value: r.name, label: r.name }))} onChange={(v) => setF((p) => ({ ...p, region: v, city: "" }))} />
-      <SelectField testID="academy-city" label="المدينة" placeholder="اختر المدينة" disabled={!f.region} value={f.city} options={(selRegion?.cities ?? []).map((c) => ({ value: c.name, label: c.name }))} onChange={(v) => set("city", v)} />
+      <SelectField testID="academy-region" label="المنطقة" placeholder={trAuto("اختر المنطقة")} value={f.region} options={(regions ?? []).map((r) => ({ value: r.name, label: r.name }))} onChange={(v) => setF((p) => ({ ...p, region: v, city: "" }))} />
+      <SelectField testID="academy-city" label="المدينة" placeholder={trAuto("اختر المدينة")} disabled={!f.region} value={f.city} options={(selRegion?.cities ?? []).map((c) => ({ value: c.name, label: c.name }))} onChange={(v) => set("city", v)} />
       <Input testID="academy-district-input" label="الحي" value={f.district} onChangeText={(v) => set("district", v)} />
       <Input testID="academy-phone-input" label="الجوال" keyboardType="phone-pad" value={f.phone} onChangeText={(v) => set("phone", v)} />
       <Txt size={12} color={colors.muted}>{f.pin ? "تم تحديد الموقع — اضغط لتغييره" : "اضغط على الخريطة لتحديد موقع الأكاديمية"}</Txt>

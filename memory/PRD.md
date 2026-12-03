@@ -145,6 +145,24 @@ Iteration 18 covered Phase 6c. Iteration 16 covered Phase 6b (`tests/test_phase6
   - A request is marked converted only after its ad is saved.
   - Ad requests are rate-limited (5 per IP per hour, counting only valid submissions), take a storage-path image of at most 300 characters, can be deleted, and unknown IDs return 404.
 
+## Phase 7b (2026-12-03): complete English translation (reduced scope; iteration 21)
+- **Generated dictionary:** `/app/scripts/i18n_build.py` runs extract → translate → emit and writes `mobile/src/i18n_en.json` and `backend/i18n_en.json`. They hold about 1.6k exact strings plus templates with {0} placeholders, including 13 regions, 151 governorates, districts and games.
+- **Mobile:** `trAuto()` runs inside `Txt` and on `Input` placeholders/raw TextInput placeholders. Interpolated values (names) are swapped only on an exact dictionary hit. `useLang()` re-renders the tree, and `makeStyles` depends on the language. Switching keeps the current screen.
+- **Left-to-right:** fixed forward chevrons, absolute back buttons and the month arrows in Stats.
+- **Backend:** `i18n.en()` translates notifications (title and body, per the recipient's lang) and HTTPException details (`Accept-Language: en`). The email-change notice has an English template.
+- **Ad-request rate limit:** now stored in Mongo (`ad_request_hits`, TTL 1h), so it survives restarts.
+- **Known gaps:** a few composed strings may still show Arabic; rerun the build script after adding strings. Demo seed content and user text stay as written.
+
+## NOT built (specs kept for the next developer)
+- **Ad slots «احجز إعلانك»:**
+  - Owner capacity per placement (defaults home 3, feed 5, store 3, academies 3), per region or KSA-wide.
+  - «أقرب موعد متاح» shown per package, with a calendar of available days.
+  - A request holds its slot for 48h; approval keeps it, and rejection or expiry releases it. «إنشاء إعلان من الطلب» uses the held dates.
+  - Untested backend draft only, in `p7.py`: `/api/admin/ad-capacity`, `/api/ad-packages/{id}/availability`, `start_date` on ad requests, status `approved`. No UI.
+- **Credit bundles «باقات الرصيد»:**
+  - Owner CRUD for bundles (10 = 4 SAR, 25 = 9 SAR, 50 = 16 SAR) and «اشترِ رصيداً» in «مستحقاتي» via Stripe.
+  - Credit = confirmations × current fee; it settles dues first, and the revenue source is «باقات الرصيد».
+  - Untested backend draft only, in `fees.py` (`/api/credit-bundles`, `/api/admin/credit-bundles`, `/api/me/credit/buy`, handler `credit_bundle`), plus the source in `stats.py`. No UI.
+
 ## Next tasks
-- **P7b:** web version mirroring the mobile app (separate specialist).
-- **Backlog:** fee credit bundles, «لعبتنا برو», venue subscriptions (flag off), SMS OTP, and the P7a English follow-ups above.
+- P7c web version (specialist). Backlog: ad slots + credit bundles (finish from the drafts), لعبتنا برو, venue subscriptions (flag off), SMS OTP, talent discovery, remote push.

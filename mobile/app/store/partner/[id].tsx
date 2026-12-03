@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { isEn } from "@/src/i18n";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
@@ -35,7 +36,7 @@ export default function PartnerStorefront() {
               {sf.cover ? <Image source={{ uri: fileUrl(sf.cover) }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
               <LinearGradient colors={["rgba(14,12,13,0.3)", "rgba(14,12,13,0.95)"]} style={StyleSheet.absoluteFill} />
               <Pressable testID="header-back-button" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/store"))} style={[s.back, { top: insets.top + 8 }]}>
-                <Icon name="arrow-right" size={24} color={colors.onSurface} />
+                <Icon name={isEn() ? "arrow-left" : "arrow-right"} size={24} color={colors.onSurface} />
               </Pressable>
               <View style={s.coverRow}>
                 <View style={s.logo}>
@@ -76,7 +77,7 @@ export default function PartnerStorefront() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   cover: { height: 240, justifyContent: "flex-end", backgroundColor: c.brandTertiary },
-  back: { position: "absolute", right: 16, width: 44, height: 44, borderRadius: 12, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" },
+  back: { position: "absolute", ...(isEn() ? { left: 16 } : { right: 16 }), width: 44, height: 44, borderRadius: 12, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" },
   coverRow: { flexDirection: L.ROW, alignItems: "center", gap: 12, padding: 16 },
   logo: { width: 64, height: 64, borderRadius: 32, overflow: "hidden", borderWidth: 2, borderColor: c.brand, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
 }));

@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { trAuto } from "@/src/i18n";
 import dayjs from "dayjs";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -318,7 +319,7 @@ export default function Create() {
         <Section title="التفاصيل">
           <TextInput
             testID="create-title-input"
-            placeholder="عنوان الفعالية (مثال: خماسي مسائي)"
+            placeholder={trAuto("عنوان الفعالية (مثال: خماسي مسائي)")}
             placeholderTextColor={colors.muted}
             value={f.title}
             onChangeText={(v) => set("title", v)}
@@ -328,7 +329,7 @@ export default function Create() {
           <Err k="title" />
           <TextInput
             testID="create-description-input"
-            placeholder="وصف (اختياري): المستوى، التكلفة، ملاحظات..."
+            placeholder={trAuto("وصف (اختياري): المستوى، التكلفة، ملاحظات...")}
             placeholderTextColor={colors.muted}
             value={f.description}
             onChangeText={(v) => set("description", v)}
@@ -357,7 +358,7 @@ export default function Create() {
             <SelectField
               testID="create-region-select"
               label="المنطقة"
-              placeholder="اختر المنطقة"
+              placeholder={trAuto("اختر المنطقة")}
               value={f.region}
               options={(regions ?? []).map((r) => ({ value: r.name, label: r.name }))}
               onChange={(v) => {
@@ -383,7 +384,7 @@ export default function Create() {
               <SelectField
                 testID="create-district-select"
                 label="الحي"
-                placeholder="اختر الحي"
+                placeholder={trAuto("اختر الحي")}
                 value={f.district}
                 options={city.districts.map((d) => ({ value: d, label: d }))}
                 onChange={(v) => set("district", v)}
@@ -395,7 +396,7 @@ export default function Create() {
                 </Txt>
                 <TextInput
                   testID="create-district-input"
-                  placeholder="اسم الحي (اختياري)"
+                  placeholder={trAuto("اسم الحي (اختياري)")}
                   placeholderTextColor={colors.muted}
                   value={f.district}
                   onChangeText={(v) => set("district", v)}
@@ -432,7 +433,7 @@ export default function Create() {
           <Section title="المنصة">
             <TextInput
               testID="create-platform-input"
-              placeholder="مثال: PlayStation Network، Discord، رابط الغرفة..."
+              placeholder={trAuto("مثال: PlayStation Network، Discord، رابط الغرفة...")}
               placeholderTextColor={colors.muted}
               value={f.platform}
               onChangeText={(v) => set("platform", v)}
@@ -480,9 +481,9 @@ export default function Create() {
 
         <Section title="الفئة العمرية (اختياري)">
           <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "center" }}>
-            <TextInput testID="create-age-min" placeholder="من عمر" placeholderTextColor={colors.muted} keyboardType="number-pad" value={f.age_min} onChangeText={(v) => set("age_min", v.replace(/\D/g, "").slice(0, 2))} style={[s.input, { flex: 1 }]} />
+            <TextInput testID="create-age-min" placeholder={trAuto("من عمر")} placeholderTextColor={colors.muted} keyboardType="number-pad" value={f.age_min} onChangeText={(v) => set("age_min", v.replace(/\D/g, "").slice(0, 2))} style={[s.input, { flex: 1 }]} />
             <Txt color={colors.muted}>—</Txt>
-            <TextInput testID="create-age-max" placeholder="إلى عمر" placeholderTextColor={colors.muted} keyboardType="number-pad" value={f.age_max} onChangeText={(v) => set("age_max", v.replace(/\D/g, "").slice(0, 2))} style={[s.input, { flex: 1 }]} />
+            <TextInput testID="create-age-max" placeholder={trAuto("إلى عمر")} placeholderTextColor={colors.muted} keyboardType="number-pad" value={f.age_max} onChangeText={(v) => set("age_max", v.replace(/\D/g, "").slice(0, 2))} style={[s.input, { flex: 1 }]} />
           </View>
           <Txt size={12} color={colors.muted}>اتركها فارغة لتكون مفتوحة. مثال: 18–30، أو «إلى 15» لتحت 16. لا يُمنع أحد تلقائياً — يظهر لك تنبيه مع الطلب.</Txt>
           <Err k="age" />
@@ -526,7 +527,7 @@ export default function Create() {
           <Section title="إلغاء النشاط">
             <TextInput
               testID="cancel-reason-input"
-              placeholder="سبب الإلغاء (يصل لكل المشاركين)"
+              placeholder={trAuto("سبب الإلغاء (يصل لكل المشاركين)")}
               placeholderTextColor={colors.muted}
               value={cancelReason}
               onChangeText={setCancelReason}

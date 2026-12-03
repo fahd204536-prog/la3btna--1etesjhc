@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isEn } from "@/src/i18n";
 import { Image } from "expo-image";
 import { Redirect, router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -86,7 +87,7 @@ export default function PartnerDashboard() {
                 الملاعب، الأسعار، الحجوزات، الباقات والتفاوض
               </Txt>
             </View>
-            <Icon name="chevron-left" size={22} color={colors.brand} />
+            <Icon name={isEn() ? "chevron-right" : "chevron-left"} size={22} color={colors.brand} />
           </Pressable>
         )}
         {mine.data?.business_type === "أكاديمية" && (
@@ -100,7 +101,7 @@ export default function PartnerDashboard() {
                 الملف، البرامج، الإعلانات وطلبات التسجيل
               </Txt>
             </View>
-            <Icon name="chevron-left" size={22} color={colors.brand} />
+            <Icon name={isEn() ? "chevron-right" : "chevron-left"} size={22} color={colors.brand} />
           </Pressable>
         )}
         {c && (

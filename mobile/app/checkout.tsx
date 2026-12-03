@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { trAuto } from "@/src/i18n";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -92,7 +93,7 @@ export default function Checkout() {
         </Txt>
         <Input testID="checkout-name-input" label="الاسم" value={f.name} onChangeText={(v) => set("name", v)} error={errors.name} />
         <Input testID="checkout-phone-input" label="رقم الجوال" placeholder="05xxxxxxxx" keyboardType="phone-pad" value={f.phone} onChangeText={(v) => set("phone", v)} error={errors.phone} />
-        <SelectField testID="checkout-region-select" label="المنطقة" placeholder="اختر المنطقة" value={f.region} options={(regions ?? []).map((r) => ({ value: r.name, label: r.name }))} onChange={(v) => set("region", v)} />
+        <SelectField testID="checkout-region-select" label="المنطقة" placeholder={trAuto("اختر المنطقة")} value={f.region} options={(regions ?? []).map((r) => ({ value: r.name, label: r.name }))} onChange={(v) => set("region", v)} />
         {errors.region ? <Txt size={12} color={colors.error}>{errors.region}</Txt> : null}
         <SelectField
           testID="checkout-city-select"
@@ -104,7 +105,7 @@ export default function Checkout() {
           onChange={(v) => set("city", v)}
         />
         {errors.city ? <Txt size={12} color={colors.error}>{errors.city}</Txt> : null}
-        <Input testID="checkout-address-input" label="العنوان" placeholder="الحي، الشارع، رقم المبنى" multiline value={f.address} onChangeText={(v) => set("address", v)} error={errors.address} />
+        <Input testID="checkout-address-input" label="العنوان" placeholder={trAuto("الحي، الشارع، رقم المبنى")} multiline value={f.address} onChangeText={(v) => set("address", v)} error={errors.address} />
 
         <Txt weight="bold" size={16} color={colors.brand} style={{ marginTop: 8 }}>
           طريقة الدفع

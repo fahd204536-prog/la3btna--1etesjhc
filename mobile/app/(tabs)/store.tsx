@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { isEn } from "@/src/i18n";
 import { AdSlot } from "@/src/components/Ads";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
@@ -28,7 +29,7 @@ function SectionTitle({ title, onAll, testID }: { title: string; onAll?: () => v
           <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
             عرض الكل
           </Txt>
-          <Icon name="chevron-left" size={18} color={colors.onSurfaceSecondary} />
+          <Icon name={isEn() ? "chevron-right" : "chevron-left"} size={18} color={colors.onSurfaceSecondary} />
         </Pressable>
       )}
     </View>
@@ -103,7 +104,7 @@ export default function Store() {
           <Txt weight="semi" size={13} style={{ flex: 1 }}>
             {roleAction.label}
           </Txt>
-          <Icon name="chevron-left" size={20} color={colors.muted} />
+          <Icon name={isEn() ? "chevron-right" : "chevron-left"} size={20} color={colors.muted} />
         </Pressable>
         <SportChips sport={sport} onChange={setSport} />
       </View>

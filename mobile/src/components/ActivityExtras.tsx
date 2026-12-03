@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isEn } from "@/src/i18n";
 import dayjs from "dayjs";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -134,7 +135,7 @@ function CostSplit({ a, ex, refetch }: { a: A; ex: Extras; refetch: () => void }
           <Txt size={12} color={colors.onSurfaceSecondary} style={{ flex: 1 }}>
             مشاركتك مؤكدة ✓ — رسوم الجدية تُضاف إلى «مستحقاتي»
           </Txt>
-          <Icon name="chevron-left" size={18} color={colors.muted} />
+          <Icon name={isEn() ? "chevron-right" : "chevron-left"} size={18} color={colors.muted} />
         </Pressable>
       )}
     </View>
@@ -173,7 +174,7 @@ export function ActivityTop({ a }: { a: A }) {
             دردشة الفعالية
           </Txt>
           {d.unread > 0 && <Badge label={`${d.unread} جديدة`} color={colors.warning} testID="activity-chat-unread" />}
-          <Icon name="chevron-left" size={20} color={colors.muted} />
+          <Icon name={isEn() ? "chevron-right" : "chevron-left"} size={20} color={colors.muted} />
         </Pressable>
       ) : (
         <View style={[s.card, { flexDirection: L.ROW, alignItems: "center" }]} testID="activity-chat-locked">

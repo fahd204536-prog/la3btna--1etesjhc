@@ -31,7 +31,7 @@ export default function RootLayout() {
   const [lang, setLang] = useState<Lang | null | undefined>(undefined); // undefined = loading, null = not chosen yet
   useEffect(() => {
     loadLang().then(setLang);
-    onLang((l) => { queryClient.removeQueries(); setLang(l); });
+    onLang((l) => { setLang(l); queryClient.invalidateQueries(); }); // stay on the current screen; refetch localized data
   }, []);
 
   if ((!loaded && !error) || lang === undefined) return null;
@@ -47,7 +47,7 @@ export default function RootLayout() {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <KeyboardProvider>
-            <AuthProvider key={lang}>
+            <AuthProvider>
               <CartProvider>
                 <ToastProvider>
                   <StatusBar style="light" />

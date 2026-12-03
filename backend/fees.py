@@ -134,3 +134,118 @@ async def admin_fees(user: CurrentUser):
             "outstanding": round(sum(u["dues"] for u in owing), 2), "credit_total": round(credit[0]["s"], 2) if credit else 0,
             "users": [{"id": str(u["_id"]), "name": u["name"], "email": u["email"], "dues": round(u["dues"], 2), "credit": round(u.get("credit", 0) or 0, 2),
                        "blocked": u["dues"] >= limit} for u in owing]}
+
+
+# ---------- باقات الرصيد (fee credit bundles) ----------
+from pydantic import Field  # noqa: E402
+
+DEFAULT_BUNDLES = [("10 تأكيدات", "10 confirmations", 10, 4), ("25 تأكيداً", "25 confirmations", 25, 9), ("50 تأكيداً", "50 confirmations", 50, 16)]
+INDEXES.update({"credit_purchases": [IndexModel([("user_id", ASCENDING)], name="user")]})
+
+
+class BundleIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    name_en: str = Field("", max_length=60)
+    confirmations: int = Field(ge=1, le=1000)
+    price: float = Field(ge=STRIPE_MIN, le=10000)
+    active: bool = True
+
+
+async def _seed_bundles():
+    cfg = await app_settings()
+    if cfg.get("bundles_seeded"):
+        return
+    for name, en, n, price in DEFAULT_BUNDLES:
+        await db.credit_bundles.insert_one({"name": name, "name_en": en, "confirmations": n, "price": price, "active": True, "created_at": now_iso()})
+    await db.settings.update_one({"key": "app"}, {"$set": {"bundles_seeded": True}})
+
+
+def bundle_out(b: dict, fee: float, lang: str = "ar") -> dict:
+    value = round(b["confirmations"] * fee, 2)
+    return {"id": str(b["_id"]), "name": b["name"], "name_en": b.get("name_en", ""),
+            "label": (b.get("name_en") or b["name"]) if lang == "en" else b["name"], "confirmations": b["confirmations"],
+            "price": b["price"], "active": b.get("active", True), "credit_value": value, "savings": round(max(value - b["price"], 0), 2)}
+
+
+@router.get("/credit-bundles")
+async def list_bundles(request: Request):
+    await _seed_bundles()
+    fee, _ = await fee_settings()
+    lang = "en" if request.headers.get("accept-language", "").lower().startswith("en") else "ar"
+    return [bundle_out(b, fee, lang) async for b in db.credit_bundles.find({"active": True}).sort("price", 1)]
+
+
+@router.get("/admin/credit-bundles")
+async def admin_bundles(user: CurrentUser):
+    store.require_owner(user)
+    await _seed_bundles()
+    fee, _ = await fee_settings()
+    sold = {d["_id"]: d for d in await db.credit_purchases.aggregate([{"$match": {"status": "paid"}}, {"$group": {"_id": "$bundle_id", "n": {"$sum": 1}, "s": {"$sum": "$amount"}}}]).to_list(100)}
+    return [{**bundle_out(b, fee), "sold": sold.get(str(b["_id"]), {}).get("n", 0), "revenue": round(sold.get(str(b["_id"]), {}).get("s", 0), 2)}
+            async for b in db.credit_bundles.find().sort("price", 1)]
+
+
+@router.post("/admin/credit-bundles")
+async def create_bundle(body: BundleIn, user: CurrentUser):
+    store.require_owner(user)
+    res = await db.credit_bundles.insert_one({**body.model_dump(), "created_at": now_iso()})
+    return {"id": str(res.inserted_id)}
+
+
+@router.put("/admin/credit-bundles/{bid}")
+async def update_bundle(bid: str, body: BundleIn, user: CurrentUser):
+    store.require_owner(user)
+    if not ObjectId.is_valid(bid) or not (await db.credit_bundles.update_one({"_id": ObjectId(bid)}, {"$set": body.model_dump()})).matched_count:
+        raise HTTPException(404, "الباقة غير موجودة")
+    return {"ok": True}
+
+
+@router.delete("/admin/credit-bundles/{bid}")
+async def delete_bundle(bid: str, user: CurrentUser):
+    store.require_owner(user)
+    if not ObjectId.is_valid(bid) or not (await db.credit_bundles.delete_one({"_id": ObjectId(bid)})).deleted_count:
+        raise HTTPException(404, "الباقة غير موجودة")
+    return {"ok": True}
+
+
+class BuyBundleIn(BaseModel):
+    bundle_id: str
+    return_url: Optional[str] = None
+
+
+@router.post("/me/credit/buy")
+async def buy_bundle(body: BuyBundleIn, request: Request, user: CurrentUser):
+    b = await db.credit_bundles.find_one({"_id": ObjectId(body.bundle_id), "active": True}) if ObjectId.is_valid(body.bundle_id) else None
+    if not b:
+        raise HTTPException(404, "الباقة غير موجودة")
+    fee, _ = await fee_settings()
+    res = await db.credit_purchases.insert_one({"user_id": user.id, "bundle_id": str(b["_id"]), "name": b["name"], "confirmations": b["confirmations"],
+                                                "amount": b["price"], "credit_value": round(b["confirmations"] * fee, 2), "status": "pending", "created_at": now_iso()})
+    pid = str(res.inserted_id)
+    session = await store.start_checkout(request, b["price"], body.return_url, "credit_bundle", pid, user.id)
+    await db.credit_purchases.update_one({"_id": res.inserted_id}, {"$set": {"session_id": session.session_id}})
+    await store.record_tx(session.session_id, "credit_bundle", pid, user.id, b["price"])
+    return {"payment": {"id": pid, "amount": b["price"]}, "checkout_url": session.url, "session_id": session.session_id}
+
+
+async def on_bundle_paid(tx: dict):
+    p = await db.credit_purchases.find_one_and_update({"_id": ObjectId(tx["ref_id"]), "status": "pending"}, {"$set": {"status": "paid", "paid_at": now_iso()}})
+    if not p:
+        return
+    u = await db.users.find_one({"_id": ObjectId(p["user_id"])}, {"dues": 1})
+    dues = round((u or {}).get("dues", 0) or 0, 2)
+    settle = round(min(dues, p["credit_value"]), 2)  # the credit first settles outstanding dues
+    extra = round(p["credit_value"] - settle, 2)
+    await db.users.update_one({"_id": ObjectId(p["user_id"])}, {"$inc": {"dues": -settle, "credit": extra}})
+    await db.fee_ledger.insert_one({"user_id": p["user_id"], "kind": "bundle", "amount": p["amount"], "reason": f"باقة رصيد: {p['name']}",
+                                    "settled": settle, "credit_added": extra, "ref_id": str(p["_id"]), "created_at": now_iso()})
+    await notify(p["user_id"], "dues", "تمت إضافة الرصيد", f"اشتريت {p['name']} بـ {p['amount']:g} ريال — رصيد {p['credit_value']:g} ريال"
+                 + (f" (سُدّد منه {settle:g} ريال مستحقات)" if settle else ""), None)
+
+
+async def on_bundle_expired(tx: dict):
+    await db.credit_purchases.update_one({"_id": ObjectId(tx["ref_id"]), "status": "pending"}, {"$set": {"status": "expired"}})
+
+
+store.PAID_HANDLERS["credit_bundle"] = on_bundle_paid
+store.EXPIRE_HANDLERS["credit_bundle"] = on_bundle_expired

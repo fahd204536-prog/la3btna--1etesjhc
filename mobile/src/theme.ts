@@ -1,4 +1,5 @@
 // Design tokens for this app (dark gaming theme). Keys match the "color" block of /app/design_guidelines.json.
+import { useLang } from "@/src/i18n";
 import { useMemo } from "react";
 import { Appearance, StyleSheet, TextStyle, ViewStyle } from "react-native";
 
@@ -63,6 +64,7 @@ export function useTheme(): { scheme: ColorScheme; colors: ThemeColors } {
 export function makeStyles<const T extends Record<string, ViewStyle & TextStyle>>(factory: (colors: ThemeColors) => T): () => T {
   return function useStyles(): T {
     const { colors } = useTheme();
-    return useMemo(() => StyleSheet.create(factory(colors)) as T, [colors]);
+    const lang = useLang(); // direction-dependent styles (L.ROW / L.ALIGN) rebuild on language switch
+    return useMemo(() => StyleSheet.create(factory(colors)) as T, [colors, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   };
 }

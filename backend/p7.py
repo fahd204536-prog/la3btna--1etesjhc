@@ -1,7 +1,6 @@
-import time
 """Phase 7a — language (ar/en) per user + English notification titles/game names, ad packages and «أعلن معنا» requests."""
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import List, Literal, Optional
 
 from bson import ObjectId
@@ -9,7 +8,9 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 
 import store
-from server import CurrentUser, db, get_current_user, notify, now_iso, oid
+from pymongo import ASCENDING, IndexModel
+
+from server import INDEXES, CurrentUser, db, get_current_user, notify, now_iso, oid
 
 router = APIRouter(prefix="/api")
 
@@ -129,6 +130,87 @@ async def delete_package(pid: str, user: CurrentUser):
     return {"ok": True}
 
 
+# ---------- Ad slots: capacity per placement, nearest available dates, 48-hour holds ----------
+DEFAULT_CAPACITY = {"home": 3, "feed": 5, "store": 3, "academies": 3}
+HOLD_HOURS = 48
+HORIZON = 120  # days ahead the calendar covers
+
+
+async def capacity() -> dict:
+    from server import app_settings  # noqa: PLC0415
+    cfg = await app_settings()
+    return {**DEFAULT_CAPACITY, **(cfg.get("ad_capacity") or {})}
+
+
+class CapacityIn(BaseModel):
+    home: int = Field(ge=0, le=50)
+    feed: int = Field(ge=0, le=50)
+    store: int = Field(ge=0, le=50)
+    academies: int = Field(ge=0, le=50)
+
+
+@router.get("/admin/ad-capacity")
+async def get_capacity(user: CurrentUser):
+    store.require_owner(user)
+    return await capacity()
+
+
+@router.put("/admin/ad-capacity")
+async def set_capacity(body: CapacityIn, user: CurrentUser):
+    store.require_owner(user)
+    await db.settings.update_one({"key": "app"}, {"$set": {"ad_capacity": body.model_dump()}}, upsert=True)
+    return await capacity()
+
+
+def _ksa_today() -> date:
+    return (datetime.now(timezone.utc) + timedelta(hours=3)).date()
+
+
+def _in_scope(item_regions: list, region: str) -> bool:
+    """KSA-wide items conflict with every region; a KSA-wide package conflicts with everything."""
+    return not region or not item_regions or region in item_regions
+
+
+async def _bookings(placements: list, region: str, exclude_request: Optional[str] = None) -> list:
+    """(placement, start, end) of live ads + held/approved requests that use these placements in this scope."""
+    out = []
+    t = _ksa_today().isoformat()
+    async for a in db.ads.find({"placement": {"$in": placements}, "ends_on": {"$gte": t}}):
+        if _in_scope(a.get("regions") or [], region):
+            out.append((a["placement"], a["starts_on"], a["ends_on"]))
+    now = now_iso()
+    async for q in db.ad_requests.find({"starts_on": {"$exists": True}, "$or": [{"status": "approved"}, {"status": "new", "hold_until": {"$gt": now}}]}):
+        if str(q["_id"]) == exclude_request:
+            continue
+        for p in q.get("placements", []):
+            if p in placements and _in_scope([q["region"]] if q.get("region") else [], region):
+                out.append((p, q["starts_on"], q["ends_on"]))
+    return out
+
+
+async def availability(pkg: dict, exclude_request: Optional[str] = None) -> dict:
+    cap = await capacity()
+    books = await _bookings(pkg["placements"], pkg.get("region", ""), exclude_request)
+    today = _ksa_today()
+    span = HORIZON + pkg["days"]
+    free = []
+    for i in range(span):
+        d = (today + timedelta(days=i)).isoformat()
+        free.append(all(sum(1 for (p, s, e) in books if p == pl and s <= d <= e) < cap.get(pl, 0) for pl in pkg["placements"]))
+    starts = [i for i in range(HORIZON) if all(free[i:i + pkg["days"]])]
+    fmt = lambda i: (today + timedelta(days=i)).isoformat()  # noqa: E731
+    return {"days": [{"date": fmt(i), "free": free[i]} for i in range(HORIZON)], "starts": [fmt(i) for i in starts],
+            "nearest": {"start": fmt(starts[0]), "end": fmt(starts[0] + pkg["days"] - 1)} if starts else None}
+
+
+@router.get("/ad-packages/{pid}/availability")
+async def package_availability(pid: str):
+    pkg = await db.ad_packages.find_one({"_id": oid(pid), "active": True})
+    if not pkg:
+        raise HTTPException(404, "الباقة غير موجودة")
+    return await availability(pkg)
+
+
 # ---------- «أعلن معنا» requests ----------
 class AdRequestIn(BaseModel):
     business: str = Field(min_length=2, max_length=80)
@@ -139,20 +221,21 @@ class AdRequestIn(BaseModel):
     package_id: Optional[str] = None
     notes: str = Field("", max_length=500)
     image: str = Field("", max_length=300)  # Object Storage path only, never inline data
+    start_date: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")  # chosen slot start (needs a package)
 
 
-REQ_LIMIT, REQ_WINDOW = 5, 3600  # anonymous form: max 5 requests per IP per hour
-_req_hits: dict = {}
+REQ_LIMIT, REQ_WINDOW = 5, 3600  # anonymous form: max 5 requests per IP per hour (stored in Mongo → survives restarts)
+INDEXES.update({"ad_request_hits": [IndexModel([("at", ASCENDING)], name="ttl", expireAfterSeconds=REQ_WINDOW),
+                                    IndexModel([("ip", ASCENDING)], name="ip")]})
 
 
-def _rate_limit(request: Request):
+async def _rate_limit(request: Request):
     # last X-Forwarded-For hop is appended by our ingress (the left-most entries are client-controlled)
     ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[-1].strip()
-    t = time.time()
-    hits = [x for x in _req_hits.get(ip, []) if t - x < REQ_WINDOW]
-    if len(hits) >= REQ_LIMIT:
+    since = datetime.now(timezone.utc) - timedelta(seconds=REQ_WINDOW)
+    if await db.ad_request_hits.count_documents({"ip": ip, "at": {"$gte": since}}) >= REQ_LIMIT:
         raise HTTPException(429, "طلبات كثيرة، حاول لاحقاً")
-    _req_hits[ip] = hits + [t]
+    await db.ad_request_hits.insert_one({"ip": ip, "at": datetime.now(timezone.utc)})
 
 
 @router.post("/ad-requests")
@@ -165,11 +248,20 @@ async def create_request(body: AdRequestIn, request: Request):
     pkg = await db.ad_packages.find_one({"_id": oid(body.package_id)}) if body.package_id else None
     if body.package_id and not pkg:
         raise HTTPException(400, "الباقة غير موجودة")
-    _rate_limit(request)  # only valid submissions count
-    await db.ad_requests.insert_one({**body.model_dump(), "package_name": pkg["name"] if pkg else "", "user_id": user.id if user else None,
-                                     "status": "new", "created_at": now_iso()})
+    slot: dict = {}
+    if body.start_date:
+        if not pkg:
+            raise HTTPException(400, "اختر باقة لحجز موعد")
+        if body.start_date not in (await availability(pkg))["starts"]:
+            raise HTTPException(409, "هذا الموعد لم يعد متاحاً، اختر موعداً آخر")
+        end = (date.fromisoformat(body.start_date) + timedelta(days=pkg["days"] - 1)).isoformat()
+        slot = {"starts_on": body.start_date, "ends_on": end, "placements": pkg["placements"], "region": pkg.get("region", ""),
+                "hold_until": (datetime.now(timezone.utc) + timedelta(hours=HOLD_HOURS)).isoformat()}
+    await _rate_limit(request)  # only valid submissions count
+    await db.ad_requests.insert_one({**body.model_dump(exclude={"start_date"}), **slot, "package_name": pkg["name"] if pkg else "",
+                                     "user_id": user.id if user else None, "status": "new", "created_at": now_iso()})
     async for o in db.users.find({"role": "owner"}, {"_id": 1}):
-        await notify(str(o["_id"]), "ad_request", "طلب إعلان جديد", f"{body.business} — {pkg['name'] if pkg else 'بدون باقة'} • {body.phone}", None)
+        await notify(str(o["_id"]), "ad_request", "طلب إعلان جديد", f"{body.business} — {pkg['name'] if pkg else 'بدون باقة'} • {body.phone}" + (f" • {slot['starts_on']} → {slot['ends_on']}" if slot else ""), None)
     return {"ok": True}
 
 
@@ -179,20 +271,26 @@ async def admin_requests(user: CurrentUser):
     out = []
     async for d in db.ad_requests.find().sort("created_at", -1).limit(200):
         pkg = await db.ad_packages.find_one({"_id": ObjectId(d["package_id"])}) if d.get("package_id") else None
-        out.append({**{k: v for k, v in d.items() if k != "_id"}, "id": str(d["_id"]), "package": await package_out(pkg) if pkg else None})
+        held = bool(d.get("starts_on")) and (d["status"] == "approved" or (d["status"] == "new" and d.get("hold_until", "") > now_iso()))
+        out.append({**{k: v for k, v in d.items() if k != "_id"}, "id": str(d["_id"]), "package": await package_out(pkg) if pkg else None, "held": held})
     return out
 
 
 class StatusIn(BaseModel):
-    status: Literal["new", "contacted", "converted", "rejected"]
+    status: Literal["new", "contacted", "approved", "converted", "rejected"]
 
 
 @router.put("/admin/ad-requests/{rid}")
 async def set_request_status(rid: str, body: StatusIn, user: CurrentUser):
     store.require_owner(user)
-    res = await db.ad_requests.update_one({"_id": oid(rid)}, {"$set": {"status": body.status}})
-    if not res.matched_count:
+    d = await db.ad_requests.find_one({"_id": oid(rid)})
+    if not d:
         raise HTTPException(404, "الطلب غير موجود")
+    if body.status == "approved" and d.get("starts_on"):  # approving keeps the slot; re-check it if the hold already lapsed
+        pkg = await db.ad_packages.find_one({"_id": ObjectId(d["package_id"])}) if d.get("package_id") else None
+        if pkg and d["starts_on"] not in (await availability(pkg, exclude_request=rid))["starts"] and d.get("hold_until", "") <= now_iso():
+            raise HTTPException(409, "انتهت مهلة الحجز وأصبح الموعد محجوزاً — اقترح موعداً آخر")
+    await db.ad_requests.update_one({"_id": d["_id"]}, {"$set": {"status": body.status}})
     return {"ok": True}
 
 

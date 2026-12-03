@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isEn } from "@/src/i18n";
 import dayjs from "dayjs";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -170,13 +171,13 @@ export function StatsPanel() {
     <View style={{ gap: 12 }} testID="stats-panel">
       <View style={s.monthBar}>
         <Pressable testID="stats-prev-month" onPress={() => shift(-1)} style={s.navBtn} hitSlop={6}>
-          <Icon name="chevron-right" size={22} color={colors.brand} />
+          <Icon name={isEn() ? "chevron-left" : "chevron-right"} size={22} color={colors.brand} />
         </Pressable>
         <Txt weight="bold" size={17} style={{ flex: 1, textAlign: "center" }} testID="stats-month">
           {dayjs(`${month}-01`).format("MMMM YYYY")}
         </Txt>
         <Pressable testID="stats-next-month" disabled={isCurrent} onPress={() => shift(1)} style={[s.navBtn, isCurrent && { opacity: 0.3 }]} hitSlop={6}>
-          <Icon name="chevron-left" size={22} color={colors.brand} />
+          <Icon name={isEn() ? "chevron-right" : "chevron-left"} size={22} color={colors.brand} />
         </Pressable>
       </View>
       {q.isLoading || !d ? (

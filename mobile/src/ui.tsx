@@ -18,7 +18,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { isEn, onLang } from "@/src/i18n";
+import { isEn, onLang, trAuto, useLang } from "@/src/i18n";
 import { makeStyles, useTheme } from "@/src/theme";
 
 // Layout direction follows the chosen language (Arabic = RTL, English = LTR) whether or not the native I18nManager is RTL.
@@ -45,11 +45,16 @@ export type IconName = ComponentProps<typeof MaterialDesignIcons>["name"];
 
 type TxtProps = TextProps & { weight?: keyof typeof FONT; size?: number; color?: string };
 
-export function Txt({ style, weight = "regular", size = 14, color, ...p }: TxtProps) {
+const trNode = (c: ReactNode): ReactNode => (typeof c === "string" ? trAuto(c) : c);
+
+export function Txt({ style, weight = "regular", size = 14, color, children, ...p }: TxtProps) {
   const { colors } = useTheme();
+  useLang(); // re-render (and re-translate) on language switch
+  const kids = Array.isArray(children) ? children.map(trNode) : trNode(children);
   return (
     <Text
       {...p}
+      children={kids}
       style={[
         { fontFamily: FONT[weight], fontSize: size, color: color ?? colors.onSurface, textAlign: ALIGN, writingDirection: WDIR },
         style,
@@ -258,6 +263,7 @@ export function Input({ label, error, testID, style, ...p }: TextInputProps & { 
           style,
         ]}
         {...p}
+        placeholder={p.placeholder ? trAuto(p.placeholder) : p.placeholder}
       />
       {error ? (
         <Txt size={12} color={colors.error} testID={`${testID}-error`}>

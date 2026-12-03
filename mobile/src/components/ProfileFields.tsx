@@ -1,4 +1,5 @@
 import dayjs from "dayjs";
+import { trAuto } from "@/src/i18n";
 import { useMemo } from "react";
 import { View } from "react-native";
 
@@ -39,13 +40,13 @@ export function DobField({ value, onChange, error, testID }: { value: { y: strin
       </Txt>
       <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 1 }}>
-          <SelectField compact testID={`${testID}-day`} label="اليوم" placeholder="يوم" value={value.d} options={days} onChange={(d) => onChange({ ...value, d })} />
+          <SelectField compact testID={`${testID}-day`} label="اليوم" placeholder={trAuto("يوم")} value={value.d} options={days} onChange={(d) => onChange({ ...value, d })} />
         </View>
         <View style={{ flex: 1.4 }}>
-          <SelectField compact testID={`${testID}-month`} label="الشهر" placeholder="الشهر" value={value.m} options={MONTHS.map((n, i) => ({ value: String(i + 1), label: n }))} onChange={(m) => onChange({ ...value, m })} />
+          <SelectField compact testID={`${testID}-month`} label="الشهر" placeholder={trAuto("الشهر")} value={value.m} options={MONTHS.map((n, i) => ({ value: String(i + 1), label: n }))} onChange={(m) => onChange({ ...value, m })} />
         </View>
         <View style={{ flex: 1.2 }}>
-          <SelectField compact testID={`${testID}-year`} label="السنة" placeholder="السنة" value={value.y} options={years} onChange={(y) => onChange({ ...value, y })} />
+          <SelectField compact testID={`${testID}-year`} label="السنة" placeholder={trAuto("السنة")} value={value.y} options={years} onChange={(y) => onChange({ ...value, y })} />
         </View>
       </View>
       {error ? (
