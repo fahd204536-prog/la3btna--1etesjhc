@@ -1,0 +1,37 @@
+{
+  "summary": "Phase 6c, one short pass. Backend: tests/test_phase6c.py passed 12/12, both against the public URL and in-process (INPROC). It covers levels, min_level/age on create and edit, soft warnings, the gender block, ads CRUD/validation/targeting/date window/impression dedupe/click/report/paid → stats 'ads', the referral reward setting, register with ref_code → OTP verify → credit, ledger and notification paid once, first-login reward for otp_exempt accounts, and invalid codes being ignored. Frontend (375x667): /auth?ref=CODE fills the code and switches to signup. Player login, Explore, ad-home and ad-feed (labelled «إعلان»), the activity-card fit badge, the filter-fit-level and filter-fit-age chips, activity-fit-badge and activity-fit-warning on the detail screen, /levels select and save, profile-levels and the /invite code all work. In the owner admin «الإعلانات» tab, the list, report toggle (2 impressions, 2 unique, 0 clicks, 0% CTR) and edit → paid badge all work. One bug: invite-share-button crashes on web when clipboard access is denied.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/ads", "issue": "When the client sends no region, city or game, region/city/game-targeted ads are shown to everyone. Explore sends region='' by default, so region targeting only applies when the user picks a region."},
+      {"endpoint": "POST /api/ads/{id}/impression and /click", "issue": "The ad id is never checked. Any string is accepted and a row is inserted (junk rows; clicks can be spammed without limit)."},
+      {"endpoint": "pytest.ini", "issue": "The default -n (xdist loadscope) runs test classes in parallel against the shared seed user credit, so the referral credit-diff assertion was flaky. Run test_phase6c.py with -n0."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "app/invite.tsx share()", "issue": "On web, navigator.clipboard.writeText rejects when permission is denied (iframe/preview) and nothing catches it, so a red 'Uncaught Error: Write permission denied' screen appears. Wrap it in try/catch and fall back to a toast showing the link.", "testID": "invite-share-button", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "AdsManager", "issues": ["ad-delete deletes straight away with no confirmation"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase6c.py", "/app/backend/tests/p6c_ui_seed.py", "/app/test_reports/pytest/p6c.xml"],
+  "action_items": [
+    "Catch clipboard errors in invite.tsx share() on web",
+    "Optional: check the ad exists in impression/click; consider rate-limiting clicks per user/day",
+    "Optional: confirmation before deleting an ad"
+  ],
+  "critical_code_review_comments": [
+    "Self-referral is impossible: the ref code is looked up before the new user exists, and reward_referral also guards it.",
+    "The leabatna_ref localStorage key is removed only after signup OTP verification. If the user logs into an existing account instead, the code stays and pre-fills later signups (minor)."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase6c.py", "/app/backend/tests/p6c_ui_seed.py"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "~95% (1 web share crash)"},
+  "seed_data_creation": "Temporary TEST_ ads, TEST_ activities and TEST_ref users were created and then deleted by id. Seed users' credit, levels and referral counters were restored (player levels set to {}); the referral_reward setting was unset. ref_code was generated lazily on seed users (expected behaviour).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a && . ./.env && . ../mobile/.env && set +a && [INPROC=1] python -m pytest tests/test_phase6c.py -n0. UI ads seed: python tests/p6c_ui_seed.py seed|cleanup."
+}

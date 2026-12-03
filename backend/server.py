@@ -124,6 +124,9 @@ class User(BaseDocument):
     suspended_until: Optional[str] = None
     pledge_version: int = 0
     pledge_accepted_at: Optional[str] = None
+    levels: dict = {}  # game_key -> beginner|amateur|intermediate|advanced|pro
+    ref_code: Optional[str] = None
+    referred_by: Optional[str] = None
     email_verified: bool = True  # new signups start False until the email code is entered
     otp_exempt: bool = False
     created_at: str = Field(default_factory=now_iso)
@@ -154,6 +157,9 @@ class Activity(BaseDocument):
     starts_at: str
     max_participants: int
     unlimited: bool = False  # «عدد مفتوح بلا حد» (games with allow_unlimited)
+    min_level: Optional[str] = None  # minimum level (soft rule: organizer decides)
+    age_min: Optional[int] = None
+    age_max: Optional[int] = None
     audience: Literal["men", "women", "open"] = "open"
     organizer_id: str
     organizer_name: str
@@ -206,6 +212,7 @@ class RegisterIn(ProfileIn):
     email: EmailStr
     password: str
     pledge_accepted: bool = False
+    ref_code: Optional[str] = Field(None, max_length=20)
 
     @field_validator("password")
     @classmethod
@@ -217,6 +224,19 @@ class RegisterIn(ProfileIn):
 class LoginIn(BaseModel):
     email: EmailStr
     password: str
+
+
+LEVELS = ["beginner", "amateur", "intermediate", "advanced", "pro"]
+
+
+def fit_warnings(a: dict, level: Optional[str], age: Optional[int]) -> list:
+    """Soft checks shown to the organizer (never auto-block)."""
+    w = []
+    if a.get("min_level") and (not level or LEVELS.index(level) < LEVELS.index(a["min_level"])):
+        w.append("المستوى أقل من المطلوب" if level else "لم يحدد مستواه")
+    if age is not None and ((a.get("age_min") and age < a["age_min"]) or (a.get("age_max") and age > a["age_max"])):
+        w.append("خارج الفئة العمرية")
+    return w
 
 
 UNLIMITED_CAP = 10000  # internal capacity for «عدد مفتوح»
@@ -236,6 +256,9 @@ class ActivityIn(BaseModel):
     starts_at: datetime
     max_participants: int = Field(ge=2, le=100)
     unlimited: bool = False
+    min_level: Optional[Literal["beginner", "amateur", "intermediate", "advanced", "pro"]] = None
+    age_min: Optional[int] = Field(None, ge=5, le=99)
+    age_max: Optional[int] = Field(None, ge=5, le=99)
     audience: Optional[Literal["men", "women"]] = None
     booking_id: Optional[str] = None
 
@@ -336,7 +359,9 @@ async def register(body: RegisterIn):
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "البريد الإلكتروني مستخدم مسبقاً")
     cfg = await app_settings()
+    ref = await db.users.find_one({"ref_code": body.ref_code.strip().upper()}, {"_id": 1}) if body.ref_code and body.ref_code.strip() else None
     user = User(name=body.name.strip(), email=email, password_hash=hash_password(body.password), email_verified=False,
+                referred_by=str(ref["_id"]) if ref else None,
                 dob=body.dob.isoformat(), gender=body.gender, pledge_version=cfg["pledge_version"], pledge_accepted_at=now_iso())
     res = await db.users.insert_one(user.to_mongo())
     import security  # noqa: PLC0415
@@ -349,6 +374,10 @@ async def register(body: RegisterIn):
 
 async def me_out(user: User) -> dict:
     cfg = await app_settings()
+    if not user.ref_code:  # personal invite code («شارك واربح»), created lazily
+        import secrets as _s  # noqa: PLC0415
+        user.ref_code = "L" + _s.token_hex(3).upper()
+        await db.users.update_one({"_id": ObjectId(user.id)}, {"$set": {"ref_code": user.ref_code}})
     d = user.out()
     d["pledge_required"] = user.pledge_version < cfg["pledge_version"]
     d["pledge_text"] = cfg["pledge_text"]
@@ -440,6 +469,8 @@ async def create_activity(body: ActivityIn, user: CurrentUser):
             raise HTTPException(400, "اختر المنطقة والمدينة")
         if body.lat is None or body.lng is None:
             raise HTTPException(400, "حدد موقع الملعب على الخريطة")
+    if body.age_min and body.age_max and body.age_min > body.age_max:
+        raise HTTPException(400, "الحد الأدنى للعمر أكبر من الأعلى")
     if body.unlimited and not gdoc.get("allow_unlimited"):
         raise HTTPException(400, "العدد المفتوح غير متاح لهذه اللعبة")
     starts = body.starts_at if body.starts_at.tzinfo else body.starts_at.replace(tzinfo=timezone.utc)
@@ -528,12 +559,16 @@ async def incoming_requests(user: CurrentUser, activity_id: Optional[str] = None
     docs = await db.join_requests.find(q).sort("created_at", -1).to_list(200)
     users = await db.users.find({"_id": {"$in": [ObjectId(d["user_id"]) for d in docs]}}).to_list(200)
     by_id = {str(u["_id"]): u for u in users}
+    acts = {str(a["_id"]): a async for a in db.activities.find({"_id": {"$in": [ObjectId(d["activity_id"]) for d in docs]}}, {"game_key": 1, "min_level": 1, "age_min": 1, "age_max": 1})}
     out = []
     for d in docs:
         r = JoinRequest.from_mongo(d).model_dump()
         u = by_id.get(r["user_id"], {})
         r["user_age"] = age_of(u.get("dob"))
         r["user_gender"] = u.get("gender")
+        a = acts.get(r["activity_id"], {})
+        r["user_level"] = (u.get("levels") or {}).get(a.get("game_key", ""))
+        r["warnings"] = fit_warnings(a, r["user_level"], r["user_age"])
         out.append(r)
     import social  # noqa: PLC0415  (module imports server)
     ppl = await social.people(user, [r["user_id"] for r in out])
@@ -636,6 +671,7 @@ import academies  # noqa: E402
 import geo  # noqa: E402
 import security  # noqa: E402
 import organizer  # noqa: E402
+import p6c  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
@@ -649,6 +685,7 @@ app.include_router(academies.router)
 app.include_router(geo.router)
 app.include_router(security.router)
 app.include_router(organizer.router)
+app.include_router(p6c.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,

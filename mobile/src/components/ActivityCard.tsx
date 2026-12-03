@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import { Activity } from "@/src/api";
 import { AUDIENCE_AR } from "@/src/components/ProfileFields";
 import { kmLabel } from "@/src/geo";
+import { fitBadge } from "@/src/levels";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Badge, Icon, ROW, Txt } from "@/src/ui";
@@ -40,6 +41,11 @@ export function ActivityCard({ a, testID, km }: { a: Activity; testID?: string; 
         </Txt>
         <View style={{ flexDirection: ROW, alignItems: "center", gap: 6 }}>
           <AudienceBadge audience={a.audience} testID={`${id}-audience`} />
+          {fitBadge(a) ? (
+            <View style={{ paddingHorizontal: 8, height: 24, borderRadius: 999, justifyContent: "center", borderWidth: 1, borderColor: colors.borderStrong }} testID={`${id}-fit`}>
+              <Txt weight="semi" size={11} color={colors.brand}>{fitBadge(a)}</Txt>
+            </View>
+          ) : null}
           {a.status === "confirmed" && <Badge label="مؤكدة ✓" color={colors.success} testID={`${id}-confirmed`} />}
           <Txt weight="semi" size={11} color={colors.brand} numberOfLines={1} style={{ flex: 1 }}>
             {game?.name ?? ""} • {remote ? "عن بُعد" : "حضوري"}

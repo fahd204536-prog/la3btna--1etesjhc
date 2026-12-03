@@ -10,7 +10,8 @@ import { ActivityCard } from "@/src/components/ActivityCard";
 import { ProfilePhoto, ProfilePhotoPanel } from "@/src/components/ProfilePhoto";
 import { RatingSummary, UserComments } from "@/src/components/RatingSummary";
 import { GENDER_AR } from "@/src/components/ProfileFields";
-import { formatAgo } from "@/src/hooks";
+import { formatAgo, useGames } from "@/src/hooks";
+import { LEVEL_AR } from "@/src/levels";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Button, EmptyState, Icon, IconName, Loader, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
 
@@ -22,6 +23,7 @@ const STATUS = {
 
 export default function Profile() {
   const { user, logout, refresh } = useAuth();
+  const { data: games } = useGames();
   const { colors } = useTheme();
   const s = useStyles();
   const [tab, setTab] = useState<"organized" | "joined" | "requests">("organized");
@@ -66,6 +68,11 @@ export default function Profile() {
             <Txt size={13} color={colors.brand} testID="profile-age-gender">
               {user.age != null ? `${user.age} سنة` : "العمر غير محدد"} • {user.gender ? GENDER_AR[user.gender] : "الجنس غير محدد"}
             </Txt>
+            {user.levels && Object.keys(user.levels).length > 0 && (
+              <Txt size={12} color={colors.onSurfaceSecondary} testID="profile-levels" numberOfLines={2}>
+                {Object.entries(user.levels).map(([k, v]) => `${games?.find((g) => g.key === k)?.name ?? k}: ${LEVEL_AR[v]}`).join(" • ")}
+              </Txt>
+            )}
           </View>
         </View>
 
@@ -88,6 +95,8 @@ export default function Profile() {
             { id: "profile-orders-link", icon: "package-variant" as IconName, label: "طلباتي", href: "/orders" as const },
             { id: "profile-bookings-link", icon: "calendar-check" as IconName, label: "حجوزاتي", href: "/bookings" as const },
             { id: "profile-dues-link", icon: "receipt-text-outline" as IconName, label: "مستحقاتي", href: "/dues" as const },
+            { id: "profile-levels-link", icon: "medal-outline" as IconName, label: "مستوياتي", href: "/levels" as const },
+            { id: "profile-invite-link", icon: "gift-outline" as IconName, label: "ادعُ أصدقاءك واربح", href: "/invite" as const },
             { id: "profile-security-link", icon: "shield-lock-outline" as IconName, label: "الأمان: كلمة المرور والبريد", href: "/security" as const },
             ...(SUBSCRIPTIONS_ENABLED ? [{ id: "profile-subscriptions-link", icon: "card-account-details-star-outline" as IconName, label: "اشتراكاتي ومفاوضاتي", href: "/subscriptions" as const }] : []),
             user.role === "owner"

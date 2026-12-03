@@ -60,6 +60,8 @@ export type User = {
   photo_visibility: "all" | "shared" | "none";
   pledge_required: boolean;
   pledge_text: string;
+  levels?: Record<string, string>;
+  ref_code?: string;
 };
 export type Person = { id: string; name: string; photo: string; rating: { avg: number | null; count: number } };
 export type PublicProfile = Person & { played: number; gender: string | null; comments: { stars: number; comment: string; rater_name: string; activity_title: string; created_at: string }[] };
@@ -93,6 +95,9 @@ export type Activity = {
   audience: "men" | "women" | "open";
   status: "open" | "confirmed" | "cancelled";
   unlimited?: boolean;
+  min_level?: string | null;
+  age_min?: number | null;
+  age_max?: number | null;
   cancel_reason?: string;
   booking_id: string | null;
   organizer_id: string;
@@ -109,6 +114,8 @@ export type ActivityDetail = Activity & {
 };
 export type JoinRequest = {
   id: string;
+  user_level?: string | null;
+  warnings?: string[];
   activity_id: string;
   activity_title: string;
   user_id: string;

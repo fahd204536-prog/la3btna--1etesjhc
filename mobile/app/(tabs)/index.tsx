@@ -11,7 +11,9 @@ import { VenueCard } from "@/src/components/VenueCard";
 import { WomenFeatured } from "@/src/components/WomenFeatured";
 import { ActivityCard } from "@/src/components/ActivityCard";
 import { SmartMap } from "@/src/components/MapTools";
+import { AdSlot } from "@/src/components/Ads";
 import { kmTo, useUserLocation } from "@/src/geo";
+import { ageOk, levelOk } from "@/src/levels";
 import { SelectField } from "@/src/components/SelectField";
 import { useAuth } from "@/src/auth";
 import { GameCard } from "@/src/components/GameCard";
@@ -44,6 +46,8 @@ export default function Explore() {
   const [locLoading, setLocLoading] = useState(false);
   const [near, setNear] = useState(false);
   const [radius, setRadius] = useState<number | null>(null);
+  const [fitLevel, setFitLevel] = useState(false);
+  const [fitAge, setFitAge] = useState(false);
 
   const { data: games } = useGames();
   const unread = useUnread();
@@ -99,7 +103,7 @@ export default function Explore() {
     if (near && origin) out = [...out].sort((x, y) => (x.km ?? 1e9) - (y.km ?? 1e9));
     return out;
   }
-  const actList = arrange(q.data);
+  const actList = arrange((q.data ?? []).filter((a) => (!fitLevel || levelOk(a, user)) && (!fitAge || ageOk(a, user))));
   const venueList = arrange(venues.data);
   const academyList = arrange(academies.data);
 
@@ -200,6 +204,12 @@ export default function Explore() {
                 }}
               />
             ))}
+            {mode === "activities" && (
+              <>
+                <Chip tall testID="filter-fit-level" icon="medal-outline" label="مناسب لمستواي" selected={fitLevel} onPress={() => setFitLevel((v) => !v)} />
+                <Chip tall testID="filter-fit-age" icon="cake-variant-outline" label="مناسب لعمري" selected={fitAge} onPress={() => setFitAge((v) => !v)} />
+              </>
+            )}
             {mode === "academies" && (
               <>
                 {[
@@ -230,9 +240,12 @@ export default function Explore() {
             contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
             refreshControl={<RefreshControl refreshing={academies.isRefetching} onRefresh={() => { academies.refetch(); }} tintColor={colors.brand} colors={[colors.brand]} />}
             ListHeaderComponent={
-              <Txt weight="bold" size={18} color={colors.brand}>
-                أكاديميات التدريب
-              </Txt>
+              <View style={{ gap: 12 }}>
+                <AdSlot placement="academies" region={region} city={city} game={game} />
+                <Txt weight="bold" size={18} color={colors.brand}>
+                  أكاديميات التدريب
+                </Txt>
+              </View>
             }
             renderItem={({ item }) => <AcademyCard a={item.it} km={item.km} />}
             ListEmptyComponent={<EmptyState testID="academies-empty" icon="school-outline" title="لا توجد أكاديميات بهذه التصفية" subtitle="جرّب رياضة أو مدينة أو عمراً آخر" />}
@@ -279,13 +292,23 @@ export default function Explore() {
                 <WomenFeatured />
                 <HomeBanners />
                 <FeaturedAnnouncements region={region} city={city} loc={userLoc} />
+                <AdSlot placement="home" region={region} city={city} game={game} />
                 <Txt weight="bold" size={18} color={colors.brand}>
                   الأنشطة المقترحة
                 </Txt>
               </View>
             }
             refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brand} colors={[colors.brand]} />}
-            renderItem={({ item }) => <ActivityCard a={item.it} km={item.km} />}
+            renderItem={({ item, index }) =>
+              index % 5 === 4 ? (
+                <View style={{ gap: 12 }}>
+                  <ActivityCard a={item.it} km={item.km} />
+                  <AdSlot placement="feed" slot={Math.floor(index / 5)} region={region} city={city} game={game} />
+                </View>
+              ) : (
+                <ActivityCard a={item.it} km={item.km} />
+              )
+            }
             ListEmptyComponent={
               <EmptyState
                 testID="explore-empty"

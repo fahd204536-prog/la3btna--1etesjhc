@@ -16,6 +16,7 @@ from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+import p6c
 import store
 from server import JWT_SECRET, CurrentUser, User, check_status, create_token, db, hash_password, me_out, now_iso, oid, verify_password
 
@@ -191,10 +192,13 @@ async def login(body: LoginIn, request: Request):
         raise HTTPException(401, f"البريد الإلكتروني أو كلمة المرور غير صحيحة — تبقّى {MAX_FAILS - n} محاولات")
     check_status(doc)
     await db.login_attempts.delete_one({"email": email})
+    if doc.get("otp_exempt"):
+        if doc.get("email_verified") is False:  # exempt (test) accounts count as verified
+            await db.users.update_one({"_id": doc["_id"]}, {"$set": {"email_verified": True}})
+            await p6c.reward_referral(doc)
+        return await issue(doc)
     if doc.get("email_verified") is False:
         return await start_otp(doc, "signup")
-    if doc.get("otp_exempt"):
-        return await issue(doc)
     if body.device_token and await db.trusted_devices.find_one({"user_id": str(doc["_id"]), "token_hash": h(body.device_token), "expires_at": {"$gt": now_iso()}}):
         return await issue(doc)
     return await start_otp(doc, "login")
@@ -218,6 +222,7 @@ async def verify(body: VerifyIn):
     if body.purpose == "signup":
         await db.users.update_one({"_id": doc["_id"]}, {"$set": {"email_verified": True}})
         doc["email_verified"] = True
+        await p6c.reward_referral(doc)
     return await issue(doc, body.remember_device)
 
 

@@ -1,12 +1,13 @@
 import { Image } from "expo-image";
 import { Redirect } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { storage } from "@/src/utils/storage";
 import { Pressable, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api";
-import { OtpChallenge, useAuth } from "@/src/auth";
+import { OtpChallenge, REF_KEY, useAuth } from "@/src/auth";
 import { CodeInput, OtpHeader, PasswordChecklist, RememberDevice, ResendCode, strongPassword } from "@/src/components/auth/AuthBits";
 import { PledgeCheckbox } from "@/src/components/Pledge";
 import { ageFromIso, DobField, dobToIso, GenderField } from "@/src/components/ProfileFields";
@@ -46,6 +47,15 @@ export default function AuthScreen() {
   const [forgot, setForgot] = useState<"" | "email" | "code">("");
   const [newPw, setNewPw] = useState("");
   const [info, setInfo] = useState("");
+  const [refCode, setRefCode] = useState("");
+  useEffect(() => {
+    storage.getItem<string | null>(REF_KEY, null).then((r) => {
+      if (r) {
+        setRefCode(r);
+        setMode("signup");
+      }
+    });
+  }, []);
 
   if (user) return <Redirect href="/(tabs)" />;
 
@@ -65,7 +75,7 @@ export default function AuthScreen() {
     }
     setLoading(true);
     try {
-      const ch = mode === "login" ? await login(email, password) : await register(name.trim(), email, password, dobIso!, gender as "male" | "female", pledge);
+      const ch = mode === "login" ? await login(email, password) : await register(name.trim(), email, password, dobIso!, gender as "male" | "female", pledge, refCode.trim());
       if (ch) {
         setOtp(ch);
         setCode("");
@@ -219,6 +229,7 @@ export default function AuthScreen() {
             <>
               <DobField testID="auth-dob" value={dob} onChange={setDob} />
               <GenderField testID="auth-gender" value={gender} onChange={setGender} />
+              <Field icon="gift-outline" testID="auth-ref-input" placeholder="كود الدعوة (اختياري)" value={refCode} onChangeText={setRefCode} autoCapitalize="characters" />
               <PledgeCheckbox checked={pledge} onChange={setPledge} />
             </>
           )}

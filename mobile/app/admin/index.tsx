@@ -12,6 +12,7 @@ import { AdminTabs, CategoriesManager, ComplaintsPanel, ContractEditor, Featured
 import { OrdersManager, ProductsManager } from "@/src/components/StoreManagers";
 import { ActivitiesPanel, BannersManager, GamesManager, UsersPanel } from "@/src/components/AdminControl";
 import { StatsPanel } from "@/src/components/StatsPanel";
+import { AdsManager, ReferralSetting } from "@/src/components/AdsManager";
 import { VENUE_TYPES } from "@/src/cart";
 import { formatAgo } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -123,7 +124,7 @@ export default function Admin() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { tab: initialTab } = useLocalSearchParams<{ tab?: string }>();
-  type T = "stats" | "applications" | "partners" | "products" | "orders" | "categories" | "games" | "banners" | "users" | "activities" | "venues" | "complaints" | "settings" | "fees" | "featured";
+  type T = "ads" | "stats" | "applications" | "partners" | "products" | "orders" | "categories" | "games" | "banners" | "users" | "activities" | "venues" | "complaints" | "settings" | "fees" | "featured";
   const [tab, setTab] = useState<T>(initialTab === "complaints" ? "complaints" : "stats");
   if (!user) return <Redirect href="/auth" />;
   if (user.role !== "owner") return <Redirect href="/(tabs)/store" />;
@@ -139,6 +140,7 @@ export default function Admin() {
           { key: "users", label: "المستخدمون", icon: "account-group-outline" },
           { key: "activities", label: "الفعاليات", icon: "calendar-star" },
           { key: "banners", label: "البنرات", icon: "image-multiple-outline" },
+          { key: "ads", label: "الإعلانات", icon: "bullhorn-outline" },
           { key: "applications", label: "الشراكات", icon: "inbox-outline" },
           { key: "partners", label: "الشركاء", icon: "handshake-outline" },
           { key: "orders", label: "الطلبات والتحقق", icon: "package-variant" },
@@ -164,6 +166,8 @@ export default function Admin() {
         {tab === "users" && <UsersPanel />}
         {tab === "activities" && <ActivitiesPanel />}
         {tab === "banners" && <BannersManager />}
+        {tab === "ads" && <AdsManager />}
+        {tab === "settings" && <ReferralSetting />}
         {tab === "complaints" && <ComplaintsPanel />}
         {tab === "fees" && <FeesPanel />}
         {tab === "featured" && <FeaturedPanel />}

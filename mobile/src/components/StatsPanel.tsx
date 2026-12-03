@@ -18,6 +18,7 @@ type Stats = {
   users: { total: number; new: number; by_month: { month: string; count: number }[]; male: number; female: number };
   activities: { created: number; confirmed: number; completed: number; cancelled: number; participants: number; acceptance_rate: number | null };
   top_cities: Count[];
+  referrals?: { count: number; credit_given: number };
   top_games: Count[];
   partners: { stores: number; venues: number; academies: number };
 };
@@ -27,6 +28,7 @@ const SOURCE_KEYS = [
   { key: "featured_fees", label: "التمييز/لاعب" },
   { key: "featured_packages", label: "الباقات" },
   { key: "academy_ads", label: "إعلانات الأكاديميات" },
+  { key: "ads", label: "الإعلانات" },
   { key: "contracts", label: "العقود" },
   { key: "other", label: "أخرى" },
 ];
@@ -218,6 +220,12 @@ export function StatsPanel() {
           </Section>
           <Section title="أكثر المدن نشاطاً" icon="map-marker-radius-outline" testID="stats-top-cities">
             <Bars testID="stats-cities-bars" rows={d.top_cities.map((c) => ({ label: c.key, value: c.count }))} />
+          </Section>
+          <Section title="شارك واربح (تكلفة)" icon="gift-outline" testID="stats-referrals">
+            <View style={s.kpiRow}>
+              <Kpi label="دعوات ناجحة" value={d.referrals?.count ?? 0} testID="stats-referrals-count" />
+              <Kpi label="رصيد ممنوح" value={sar(d.referrals?.credit_given ?? 0)} testID="stats-referrals-credit" />
+            </View>
           </Section>
           <Section title="الشركاء" icon="handshake-outline" testID="stats-partners">
             <View style={s.kpiRow}>

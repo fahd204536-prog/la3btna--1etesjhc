@@ -1,3 +1,4 @@
+import * as Linking from "expo-linking";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
 import { api, loadToken, setAuthToken, setUnauthorizedHandler, TOKEN_KEY, User } from "@/src/api";
@@ -7,11 +8,17 @@ import { storage } from "@/src/utils/storage";
 
 export type OtpChallenge = { otp_required: true; purpose: "signup" | "login"; email: string; resend_in: number };
 const DEVICE_KEY = "leabatna_device_token";
+export const REF_KEY = "leabatna_ref";
+// remember an invite code from a ?ref=CODE link (web URL or deep link) for the signup form
+const keepRef = (url: string | null) => {
+  const ref = url ? Linking.parse(url).queryParams?.ref : null;
+  if (typeof ref === "string" && /^[A-Za-z0-9]{3,20}$/.test(ref)) storage.setItem(REF_KEY, ref.toUpperCase());
+};
 
 type AuthState = {
   user: User | null | false; // null = checking, false = signed out
   login: (email: string, password: string) => Promise<OtpChallenge | null>;
-  register: (name: string, email: string, password: string, dob: string, gender: "male" | "female", pledge: boolean) => Promise<OtpChallenge | null>;
+  register: (name: string, email: string, password: string, dob: string, gender: "male" | "female", pledge: boolean, ref_code?: string) => Promise<OtpChallenge | null>;
   verifyOtp: (email: string, purpose: "signup" | "login", code: string, remember: boolean) => Promise<void>;
   setUser: (u: User) => void;
   logout: () => Promise<void>;
@@ -28,6 +35,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await storage.secureRemove(TOKEN_KEY);
     queryClient.clear();
     setUser(false);
+  }, []);
+
+  useEffect(() => {
+    Linking.getInitialURL().then(keepRef).catch(() => {});
+    const sub = Linking.addEventListener("url", (e) => keepRef(e.url));
+    return () => sub.remove();
   }, []);
 
   useEffect(() => {
@@ -65,12 +78,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   const login = async (email: string, password: string) => {
     const device_token = (await storage.secureGet<string | null>(DEVICE_KEY, null)) || undefined;
-    return handle(await api("/auth/login", { method: "POST", body: { email: email.trim(), password, device_token } }));
+    const r = await handle(await api("/auth/login", { method: "POST", body: { email: email.trim(), password, device_token } }));
+    storage.removeItem(REF_KEY); // existing account — drop any pending invite code
+    return r;
   };
-  const register = async (name: string, email: string, password: string, dob: string, gender: "male" | "female", pledge: boolean) =>
-    handle(await api("/auth/register", { method: "POST", body: { name, email: email.trim(), password, dob, gender, pledge_accepted: pledge } }));
+  const register = async (name: string, email: string, password: string, dob: string, gender: "male" | "female", pledge: boolean, ref_code?: string) =>
+    handle(await api("/auth/register", { method: "POST", body: { name, email: email.trim(), password, dob, gender, pledge_accepted: pledge, ref_code: ref_code || null } }));
   const verifyOtp = async (email: string, purpose: "signup" | "login", code: string, remember: boolean) =>
-    finish(await api("/auth/otp/verify", { method: "POST", body: { email, purpose, code, remember_device: remember } }));
+    finish(await api("/auth/otp/verify", { method: "POST", body: { email, purpose, code, remember_device: remember } })).then(() => {
+      if (purpose === "signup") storage.removeItem(REF_KEY);
+    });
 
   return <AuthContext.Provider value={{ user, login, register, verifyOtp, setUser, logout, refresh }}>{user === null ? <Loader /> : children}</AuthContext.Provider>;
 }

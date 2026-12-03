@@ -3,7 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect } from "react";
 import { Image } from "expo-image";
-import { RefreshControl, StyleSheet, View } from "react-native";
+import { Platform, RefreshControl, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -15,6 +15,7 @@ import { syncMatchReminder } from "@/src/reminders";
 import * as Linking from "expo-linking";
 import LeafletMap from "@/src/components/LeafletMap";
 import { DirectionsButtons } from "@/src/components/MapTools";
+import { fitBadge, fitWarnings } from "@/src/levels";
 import { ShareButton } from "@/src/components/ShareCard";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -157,6 +158,9 @@ export default function ActivityScreen() {
         </View>
 
         <View style={{ paddingHorizontal: 16, gap: 16 }}>
+          {fitBadge(a) ? (
+            <Txt weight="semi" size={13} color={colors.brand} testID="activity-fit-badge">المستوى والعمر: {fitBadge(a)}</Txt>
+          ) : null}
           {cancelled && (
             <View style={s.card} testID="activity-cancelled-banner">
               <Txt weight="bold" color={colors.error}>أُلغي هذا النشاط</Txt>
@@ -204,7 +208,7 @@ export default function ActivityScreen() {
                 { icon: remote ? "monitor" : "map-marker-outline", text: remote ? a.platform || "أونلاين" : [a.district, a.city].filter(Boolean).join("، ") },
               ],
               highlight: a.unlimited ? "العدد مفتوح — انضم الآن" : a.is_full ? "اكتمل العدد" : `باقي ${a.max_participants - a.participants_count} ${a.max_participants - a.participants_count <= 2 ? "لاعب" : "لاعبين"}`,
-              text: `${a.title} — ${formatWhen(a.starts_at)} على لعبتنا. انضم الآن: ${Linking.createURL(`activity/${a.id}`)}`,
+              text: `${a.title} — ${formatWhen(a.starts_at)} على لعبتنا. انضم الآن: ${Platform.OS === "web" ? `${window.location.origin}/activity/${a.id}${user && user.ref_code ? `?ref=${user.ref_code}` : ""}` : Linking.createURL(`activity/${a.id}`, { queryParams: user && user.ref_code ? { ref: user.ref_code } : {} })}`,
             }}
           />
 
@@ -243,6 +247,11 @@ export default function ActivityScreen() {
       </KeyboardAwareScrollView>
 
       <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
+        {!a.is_organizer && !a.is_participant && !cancelled && fitWarnings(a, user).length > 0 && (
+          <Txt size={12} color={colors.warning} testID="activity-fit-warning" style={{ textAlign: "center", marginBottom: 6 }}>
+            ⚠︎ {fitWarnings(a, user).join(" • ")} — يمكنك الإرسال والمنظم يقرر
+          </Txt>
+        )}
         <Button
           testID="activity-join-button"
           title={cta.title}

@@ -1,0 +1,17 @@
+{
+  "summary": "Re-checked the iteration-18 fixes only. Backend: 9/9 pytest pass. GET /api/ads hides region-targeted ads when no region is sent or a different region is sent, and shows them for the matching region. impression/click on a nonexistent ObjectId returns 404; a malformed id is rejected (asserted 400 or 404); a valid id returns 200. Frontend (390x844 web): /invite share with navigator.share removed and clipboard rejected now falls back to window.prompt with the invite text (no page errors). With navigator.share present it is called and an AbortError is swallowed. activity-share-link with clipboard denied falls back to window.prompt; when the clipboard works it copies the text and activity-share-message shows. Opening /auth?ref=TESTREF1 stores leabatna_ref and fills auth-ref-input; after logging in as player the key is gone from localStorage. Ad report share uses the same guard (checked in code only, not run in the UI).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [], "react_native_issues": []},
+  "test_report_links": ["/app/backend/tests/test_iter19_fixes.py", "/app/test_reports/pytest/iter19.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor: on web, if navigator.share exists but rejects with something other than a cancel (e.g. NotAllowedError when not in a user gesture), the share functions swallow it and do not fall back to clipboard/prompt. Same pattern in invite.tsx, ShareCard.tsx and AdsManager.tsx; consider falling back unless err.name === 'AbortError'.",
+    "Share-on-web logic is copied in 3 files; could be extracted into one helper."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter19_fixes.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "One TEST_region_ad created by a pytest fixture and deleted in teardown (DB check shows 0 left).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Activity share: wait about 1.5s after the page loads before clicking activity-share-button; a force click right after load did not open the modal."
+}

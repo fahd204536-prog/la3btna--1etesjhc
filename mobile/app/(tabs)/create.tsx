@@ -10,6 +10,7 @@ import { GameCard } from "@/src/components/GameCard";
 import { PinPaste, SmartMap } from "@/src/components/MapTools";
 import { SelectField } from "@/src/components/SelectField";
 import { RIYADH, useGames, useRegions } from "@/src/hooks";
+import { LEVELS } from "@/src/levels";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
 import { Button, Chip, FONT, HScroll, Icon, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
@@ -33,6 +34,9 @@ const initial = {
   time: -1,
   max: 4,
   unlimited: false,
+  min_level: "",
+  age_min: "",
+  age_max: "",
   audience: "" as "" | "men" | "women",
 };
 
@@ -118,6 +122,9 @@ export default function Create() {
           time: TIMES.findIndex((t) => t.h === k.hour() && t.m === k.minute()),
           max: a.unlimited ? Math.max(4, a.participants_count) : a.max_participants,
           unlimited: !!a.unlimited,
+          min_level: a.min_level ?? "",
+          age_min: a.age_min ? String(a.age_min) : "",
+          age_max: a.age_max ? String(a.age_max) : "",
           audience: a.audience === "open" ? "" : a.audience,
         });
         setErrors({});
@@ -151,6 +158,8 @@ export default function Create() {
       if (!f.city) e.city = "اختر المحافظة / المدينة";
       if (!f.pin) e.pin = "اضغط على الخريطة لتحديد موقع الملعب";
     } else if (!f.platform.trim()) e.platform = "اكتب المنصة أو طريقة التواصل";
+    if (Number(f.age_min) && Number(f.age_max) && Number(f.age_min) > Number(f.age_max)) e.age = "الحد الأدنى للعمر أكبر من الأعلى";
+    if ((f.age_min && Number(f.age_min) < 5) || (f.age_max && Number(f.age_max) < 5)) e.age = "العمر 5 سنوات على الأقل";
     if (editing && !timeTouched) {
       /* original time kept */
     } else if (f.time < 0) e.time = "اختر الوقت";
@@ -176,6 +185,9 @@ export default function Create() {
             ...(timeTouched ? { starts_at: ksaTime(DAYS[f.day], t).toISOString() } : {}),
             ...(f.mode === "in_person" ? { region: f.region, city: f.city, district: f.district.trim(), lat: f.pin?.lat, lng: f.pin?.lng } : { platform: f.platform.trim() }),
             unlimited: f.unlimited,
+            min_level: f.min_level,
+            age_min: Number(f.age_min) || 0,
+            age_max: Number(f.age_max) || 0,
             ...(f.unlimited ? {} : { max_participants: f.max }),
             ...(separate && editing.participants_count <= 1 ? { audience: f.audience } : {}),
           },
@@ -207,6 +219,9 @@ export default function Create() {
           starts_at: ksaTime(DAYS[f.day], t).toISOString(),
           max_participants: f.max,
           unlimited: f.unlimited,
+          min_level: f.min_level || null,
+          age_min: Number(f.age_min) || null,
+          age_max: Number(f.age_max) || null,
           audience: separate ? f.audience : null,
           booking_id: params.booking_id || null,
         },
@@ -452,6 +467,25 @@ export default function Create() {
             ))}
           </HScroll>
           <Err k="time" />
+        </Section>
+
+        <Section title="المستوى المطلوب">
+          <HScroll contentContainerStyle={{ gap: 8 }}>
+            <Chip testID="create-level-open" label="مفتوح للجميع" selected={!f.min_level} onPress={() => set("min_level", "")} />
+            {LEVELS.map((l) => (
+              <Chip key={l.key} testID={`create-level-${l.key}`} label={`${l.label} فأعلى`} selected={f.min_level === l.key} onPress={() => set("min_level", l.key)} />
+            ))}
+          </HScroll>
+        </Section>
+
+        <Section title="الفئة العمرية (اختياري)">
+          <View style={{ flexDirection: ROW, gap: 8, alignItems: "center" }}>
+            <TextInput testID="create-age-min" placeholder="من عمر" placeholderTextColor={colors.muted} keyboardType="number-pad" value={f.age_min} onChangeText={(v) => set("age_min", v.replace(/\D/g, "").slice(0, 2))} style={[s.input, { flex: 1 }]} />
+            <Txt color={colors.muted}>—</Txt>
+            <TextInput testID="create-age-max" placeholder="إلى عمر" placeholderTextColor={colors.muted} keyboardType="number-pad" value={f.age_max} onChangeText={(v) => set("age_max", v.replace(/\D/g, "").slice(0, 2))} style={[s.input, { flex: 1 }]} />
+          </View>
+          <Txt size={12} color={colors.muted}>اتركها فارغة لتكون مفتوحة. مثال: 18–30، أو «إلى 15» لتحت 16. لا يُمنع أحد تلقائياً — يظهر لك تنبيه مع الطلب.</Txt>
+          <Err k="age" />
         </Section>
 
         <Section title="عدد اللاعبين (يشمل المنظم)">

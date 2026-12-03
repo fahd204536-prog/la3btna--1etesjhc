@@ -13,7 +13,7 @@ from server import CurrentUser, db, now_iso
 router = APIRouter(prefix="/api")
 KSA = timezone(timedelta(hours=3))
 SOURCES = {"store": "عمولة المتجر", "confirm_fees": "رسوم الجدية", "featured_fees": "رسوم التمييز (لكل لاعب)",
-           "featured_packages": "باقات التمييز", "academy_ads": "تمييز إعلانات الأكاديميات", "contracts": "رسوم العقود الشهرية", "other": "أخرى"}
+           "featured_packages": "باقات التمييز", "academy_ads": "تمييز إعلانات الأكاديميات", "ads": "الإعلانات", "contracts": "رسوم العقود الشهرية", "other": "أخرى"}
 
 
 def month_range(month: str) -> tuple[str, str]:
@@ -64,6 +64,7 @@ async def admin_stats(user: CurrentUser, month: str = ""):
         "featured_fees": await total(db.venue_fees, {"month": month}, "amount"),
         "featured_packages": await total(db.featured_purchases, {"status": "paid", "paid_at": in_month}, "price"),
         "academy_ads": await total(db.ann_feature_purchases, {"status": "paid", "paid_at": in_month}, "price"),
+        "ads": await total(db.ads, {"paid": True, "paid_at": in_month}, "price"),
         "contracts": round(contracts, 2),
     }
     manual_by_source: dict = {}
@@ -101,6 +102,8 @@ async def admin_stats(user: CurrentUser, month: str = ""):
                        "cancelled": await db.activities.count_documents({**acts, "status": "cancelled"}),
                        "participants": part[0]["s"] if part else 0,
                        "acceptance_rate": round(accepted * 100 / decided) if decided else None},
+        "referrals": {"count": await db.fee_ledger.count_documents({"kind": "referral", "created_at": in_month}),
+                      "credit_given": await total(db.fee_ledger, {"kind": "referral", "created_at": in_month}, "amount")},
         "top_cities": await group_count(db.activities, {"city": {"$nin": ["", None]}}, "city"),
         "top_games": top_games,
         "partners": {"stores": await db.partners.count_documents({"status": "approved", "business_type": {"$nin": venue_types}}),
@@ -110,7 +113,7 @@ async def admin_stats(user: CurrentUser, month: str = ""):
 
 class EntryIn(BaseModel):
     month: str
-    source: Literal["store", "confirm_fees", "featured_fees", "featured_packages", "academy_ads", "contracts", "other"]
+    source: Literal["store", "confirm_fees", "featured_fees", "featured_packages", "academy_ads", "ads", "contracts", "other"]
     amount: float = Field(ge=-1000000, le=1000000)  # negative = correction
     reason: str = Field(min_length=3, max_length=300)
 

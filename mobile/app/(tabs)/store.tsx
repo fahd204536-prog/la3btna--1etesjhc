@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { AdSlot } from "@/src/components/Ads";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
@@ -114,6 +115,7 @@ export default function Store() {
           contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 24 }}
           refreshControl={<RefreshControl refreshing={home.isRefetching} onRefresh={() => { home.refetch(); if (sport) bySport.refetch(); }} tintColor={colors.brand} />}
         >
+          <AdSlot placement="store" game={sport ?? ""} />
           {sport ? (
             bySport.isLoading ? (
               <Loader />

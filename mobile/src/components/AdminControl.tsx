@@ -47,7 +47,7 @@ function useRun(keys: string[][]) {
   };
 }
 
-function ImageField({ value, onChange, testID, aspect = [16, 9] }: { value: string; onChange: (v: string) => void; testID: string; aspect?: [number, number] }) {
+export function ImageField({ value, onChange, testID, aspect = [16, 9] }: { value: string; onChange: (v: string) => void; testID: string; aspect?: [number, number] }) {
   const { colors } = useTheme();
   const s = useStyles();
   const { pick, uploading } = usePickImage();

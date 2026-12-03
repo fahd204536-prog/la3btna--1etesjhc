@@ -7,6 +7,7 @@ import { Avatar } from "@/src/components/Avatar";
 import { api, JoinRequest, Notification } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { GENDER_AR } from "@/src/components/ProfileFields";
+import { LEVEL_AR } from "@/src/levels";
 import { formatAgo, useUnread } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
@@ -53,7 +54,13 @@ export function RequestRow({ r }: { r: JoinRequest }) {
             <Txt size={12} color={colors.brand} testID={`request-age-gender-${r.id}`}>
               {r.user_age != null ? `${r.user_age} سنة` : "العمر غير محدد"} • {r.user_gender ? GENDER_AR[r.user_gender] : "الجنس غير محدد"}
               {r.user_rating?.count ? ` • ★ ${r.user_rating.avg} (${r.user_rating.count})` : " • بدون تقييم بعد"}
+              {r.user_level ? ` • ${LEVEL_AR[r.user_level]}` : ""}
             </Txt>
+            {r.warnings?.length ? (
+              <Txt size={12} weight="bold" color={colors.warning} testID={`request-warnings-${r.id}`}>
+                ⚠︎ {r.warnings.join(" • ")}
+              </Txt>
+            ) : null}
           </Pressable>
         </View>
       </View>

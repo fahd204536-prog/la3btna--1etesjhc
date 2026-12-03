@@ -117,7 +117,11 @@ export function ShareButton({ info, testID = "share" }: { info: ShareInfo; testI
     if (Platform.OS === "web") {
       const nav: any = navigator;
       if (nav.share) return nav.share({ text: info.text }).catch(() => {});
-      await nav.clipboard?.writeText(info.text);
+      try {
+        await nav.clipboard.writeText(info.text);
+      } catch {
+        return window.prompt("انسخ النص", info.text);
+      }
       return setMsg({ text: "تم نسخ الرابط — الصقه في أي تطبيق" });
     }
     Share.share({ message: info.text }).catch(() => {});

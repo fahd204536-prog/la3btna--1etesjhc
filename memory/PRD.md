@@ -25,7 +25,8 @@ Arabic (RTL) Expo mobile app + FastAPI + MongoDB for finding and organizing spor
 | 5 | Academies + featured (paid) venue placement (featured venue pays the owner 0.5 SAR per player per booking, regardless of duration) + revenue & stats dashboard (monthly revenue per source, charts, users, participants/activities, partners) + featured women's events | Next |
 | 6a | Accurate free map (satellite, GPS, address search, paste coords/links, directions, distance/nearest/radius) + share image (story/square) + paid weekly academy announcement featuring | ✅ Done (2026-12-03) |
 | 6b | Security (strong password, lockout, email OTP via Emergent-managed email, trusted devices, forgot/change password, change email) + unlimited participants + organizer edit/cancel | ✅ Done (2026-12-03) |
-| 6c | Player level per game & age range + G ads + fee credit bundles + «شارك واربح» referral credit | Next |
+| 6c | Player level per game & age range + ads (إعلانات) + «شارك واربح» referrals | ✅ Done (2026-12-03) |
+| 6d | Fee credit bundles + «لعبتنا برو» organizer subscription | Next |
 | 7 | English + web version | Planned |
 
 ## Phase 4 implementation (2026-12-03)
@@ -45,7 +46,7 @@ Arabic (RTL) Expo mobile app + FastAPI + MongoDB for finding and organizing spor
 - **E Featured women's events**: owner flags women-only activities and venues; female users see the «فعاليات نسائية مميزة» carousel on Explore; male users never get it (server-enforced).
 
 ## Testing
-Iteration 16 covered Phase 6b (`tests/test_phase6b.py`, run with `INPROC=1` to stub email under rate limits). Iteration 12 covered Phase 5 part 2 (`tests/test_phase5_part2.py`). Iteration 11 covered Phase 5 part 1: `tests/test_phase5_featured.py`, `test_phase5_reminder.py`, `test_phase5_smoke.py`; cleanup `tests/p5_cleanup.py`. Iterations 1–9 in `/app/test_reports/`. Phase 4 suites: `tests/test_phase4_social_api.py`, `tests/test_fees_setup.py`, `tests/test_fees_verify.py` (run with `-n 0`). Reset data: `python3 /app/backend/tests/cleanup_keep_seed.py`. Credentials: `/app/memory/test_credentials.md`.
+Iteration 18 covered Phase 6c. Iteration 16 covered Phase 6b (`tests/test_phase6b.py`, run with `INPROC=1` to stub email under rate limits). Iteration 12 covered Phase 5 part 2 (`tests/test_phase5_part2.py`). Iteration 11 covered Phase 5 part 1: `tests/test_phase5_featured.py`, `test_phase5_reminder.py`, `test_phase5_smoke.py`; cleanup `tests/p5_cleanup.py`. Iterations 1–9 in `/app/test_reports/`. Phase 4 suites: `tests/test_phase4_social_api.py`, `tests/test_fees_setup.py`, `tests/test_fees_verify.py` (run with `-n 0`). Reset data: `python3 /app/backend/tests/cleanup_keep_seed.py`. Credentials: `/app/memory/test_credentials.md`.
 
 ## Backlog
 - Venue subscriptions & negotiation (built, disabled) — later.
@@ -110,9 +111,28 @@ Iteration 16 covered Phase 6b (`tests/test_phase6b.py`, run with `INPROC=1` to s
   - Change notifications go to accepted and pending users, and a system message is added to the chat. Reminders re-arm automatically.
   - Cancel needs a reason: everyone is notified, and venue-linked participants get their confirmation fees back; the venue booking stays and the organizer sees a note.
 
+## Phase 6c implementation (2026-12-03)
+- **Levels & age range** (soft rules):
+  - «مستوياتي» per game (مبتدئ / هاوٍ / متوسط / متقدم / محترف), shown on the profile and on join requests.
+  - Activities can set a minimum level and an age range. Cards and details show badges such as «متقدم+ • 20–35».
+  - Explore chips «مناسب لمستواي» and «مناسب لعمري».
+  - On a mismatch the player gets a soft warning and the organizer sees warning badges on the request. Nothing is auto-blocked; the gender rule is still a hard block.
+- **Ads** (`p6c.py`, `AdsManager.tsx`, `Ads.tsx`), in admin «الإعلانات»:
+  - Each ad has advertiser and phone, image, title, text, and an action (link / call / WhatsApp).
+  - Placement: home banner, every 5th activity card, store, or academies.
+  - Targeting by region, gender and games; start/end dates; price with a paid toggle (paid outside the app). Paid amounts count as revenue source «الإعلانات».
+  - Ads show a «إعلان» label and rotate when several match.
+  - Tracking: impressions once per user per ad per day, plus clicks.
+  - Per-ad report (impressions, unique users, clicks, CTR, chart by day) with «مشاركة التقرير».
+- **«شارك واربح»**:
+  - Each user has a personal code and link in «ادعُ أصدقاءك»; activity share links carry `?ref=CODE`.
+  - The signup field «كود الدعوة» is auto-filled from a ref link (web URL or deep link).
+  - The referrer gets confirmation-fee credit (default 0.5 SAR, owner-editable in admin settings) once the new account is verified (or exempt). One reward per account, and you can't refer yourself.
+  - The referrer gets a notification; stats count referral credit as a cost, not revenue.
+
 ## Next tasks (immediate)
 **G) Ads (إعلانات)**
 - Owner creates ads: image, title, link; placement (home banner / between activity cards / store); targeting by city, gender, game; start/end dates; price info.
 - Track impressions and clicks per ad; advertiser report; ad revenue feeds dashboard F.
 
-**Remaining P6 (6c)**: player level per game & age range, ads (G above), fee credit bundles, «شارك واربح» (referral credit when someone joins via your share link). Then **P7**: English + web version → backlog.
+**Remaining P6 (6d)**: fee credit bundles, «لعبتنا برو» organizer subscription idea. Then **P7**: English + web version → backlog.

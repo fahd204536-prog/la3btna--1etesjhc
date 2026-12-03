@@ -54,13 +54,16 @@ class EditIn(BaseModel):
     max_participants: Optional[int] = Field(None, ge=2, le=100)
     unlimited: Optional[bool] = None
     audience: Optional[Literal["men", "women"]] = None
+    min_level: Optional[Literal["", "beginner", "amateur", "intermediate", "advanced", "pro"]] = None  # "" = open
+    age_min: Optional[int] = Field(None, ge=0, le=99)  # 0 = no limit
+    age_max: Optional[int] = Field(None, ge=0, le=99)
 
 
 @router.put("/activities/{aid}")
 async def edit_activity(aid: str, body: EditIn, user: CurrentUser):
     doc = await load_own(aid, user)
     game = await db.games.find_one({"key": doc["game_key"]}) or {}
-    upd = {k: v for k, v in body.model_dump(exclude_none=True).items() if k != "starts_at"}
+    upd = {k: v for k, v in body.model_dump(exclude_unset=True).items() if k != "starts_at" and (v is not None or k in ("min_level", "age_min", "age_max"))}
     changes = []
     if body.starts_at:
         st = body.starts_at if body.starts_at.tzinfo else body.starts_at.replace(tzinfo=timezone.utc)
@@ -102,6 +105,14 @@ async def edit_activity(aid: str, body: EditIn, user: CurrentUser):
         changes.append(f"تغيّر العنوان إلى «{upd['title']}»")
     if "description" in upd and upd["description"] != doc.get("description", ""):
         changes.append("تحدّث وصف النشاط")
+    for k in ("min_level", "age_min", "age_max"):
+        if k in upd and not upd[k]:
+            upd[k] = None
+    lo, hi = upd.get("age_min", doc.get("age_min")), upd.get("age_max", doc.get("age_max"))
+    if lo and hi and lo > hi:
+        raise HTTPException(400, "الحد الأدنى للعمر أكبر من الأعلى")
+    if any(k in upd and upd[k] != doc.get(k) for k in ("min_level", "age_min", "age_max")):
+        changes.append("تغيّر المستوى أو الفئة العمرية المطلوبة")
     if not upd:
         raise HTTPException(400, "لا يوجد تعديل")
     await db.activities.update_one({"_id": doc["_id"]}, {"$set": upd})
