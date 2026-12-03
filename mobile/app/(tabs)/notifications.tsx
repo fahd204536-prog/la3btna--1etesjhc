@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
 
+import { Avatar } from "@/src/components/Avatar";
 import { api, JoinRequest, Notification } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { GENDER_AR } from "@/src/components/ProfileFields";
@@ -40,11 +41,7 @@ export function RequestRow({ r }: { r: JoinRequest }) {
   return (
     <View style={s.card} testID={`request-row-${r.id}`}>
       <View style={s.rowTop}>
-        <View style={s.avatar}>
-          <Txt weight="bold" size={16} color={colors.onBrandTertiary}>
-            {r.user_name.slice(0, 1)}
-          </Txt>
-        </View>
+        <Avatar name={r.user_name} photo={r.user_photo} size={44} testID={`request-avatar-${r.id}`} />
         <View style={{ flex: 1 }}>
           <Txt weight="bold" size={15}>
             {r.user_name}
@@ -55,6 +52,7 @@ export function RequestRow({ r }: { r: JoinRequest }) {
             </Txt>
             <Txt size={12} color={colors.brand} testID={`request-age-gender-${r.id}`}>
               {r.user_age != null ? `${r.user_age} سنة` : "العمر غير محدد"} • {r.user_gender ? GENDER_AR[r.user_gender] : "الجنس غير محدد"}
+              {r.user_rating?.count ? ` • ★ ${r.user_rating.avg} (${r.user_rating.count})` : " • بدون تقييم بعد"}
             </Txt>
           </Pressable>
         </View>
@@ -147,6 +145,9 @@ export default function Notifications() {
                 else if (item.type === "negotiation" && item.activity_id) router.push(`/negotiation/${item.activity_id}`);
                 else if (item.type === "venue_booking" || item.type === "venue_subscription") router.push("/venue/manage");
                 else if (item.type === "partner_contract") router.push("/partner/dashboard");
+                else if (item.type === "chat" && item.activity_id) router.push(`/chat/${item.activity_id}`);
+                else if (item.type === "complaint_alert") router.push("/admin?tab=complaints");
+                else if (item.type === "share_paid" && item.activity_id) router.push(`/activity/${item.activity_id}`);
                 else if (item.type === "partner_application") router.push("/admin");
                 else if (item.type === "partner_approved") refresh().then(() => router.push("/partner/dashboard"));
                 else if (item.type === "partner_rejected") router.push("/partner/apply");

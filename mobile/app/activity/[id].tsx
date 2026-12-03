@@ -3,12 +3,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback } from "react";
 import { Image } from "expo-image";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, StyleSheet, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActivityDetail, api, JoinRequest } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { AudienceBadge } from "@/src/components/ActivityCard";
+import { ActivityTop, PlayersList } from "@/src/components/ActivityExtras";
 import LeafletMap from "@/src/components/LeafletMap";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -63,7 +65,10 @@ export default function ActivityScreen() {
   const join = useMutation({
     mutationFn: () => api(`/activities/${id}/join`, { method: "POST" }),
     onSuccess: () => toast("تم إرسال طلب الانضمام للمنظم"),
-    onError: (e: Error) => toast(e.message, "error"),
+    onError: (e: Error) => {
+      toast(e.message, "error");
+      if (e.message.includes("مستحقات")) router.push("/dues");
+    },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["activity", id] });
       qc.invalidateQueries({ queryKey: ["my-activities"] });
@@ -106,7 +111,9 @@ export default function ActivityScreen() {
   return (
     <View style={s.root}>
       <ScreenBackground variant="silk" />
-      <ScrollView
+      <KeyboardAwareScrollView
+        bottomOffset={130}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
         refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brand} />}
       >
@@ -165,6 +172,8 @@ export default function ActivityScreen() {
             />
           )}
 
+          <ActivityTop a={a} />
+
           <View style={s.card}>
             <View style={{ flexDirection: ROW, alignItems: "center", justifyContent: "space-between" }}>
               <Txt weight="bold" size={16}>
@@ -177,23 +186,7 @@ export default function ActivityScreen() {
             <View style={s.track}>
               <View style={[s.fill, { width: `${pct * 100}%`, backgroundColor: a.is_full ? colors.warning : colors.brand }]} />
             </View>
-            {a.players.map((p) => (
-              <View key={p.id} style={s.player} testID={`activity-player-${p.id}`}>
-                <View style={s.avatar}>
-                  <Txt weight="bold" size={14} color={colors.onBrandTertiary}>
-                    {p.name.slice(0, 1)}
-                  </Txt>
-                </View>
-                <Txt weight="semi" size={14} style={{ flex: 1 }}>
-                  {p.name}
-                </Txt>
-                {p.is_organizer && (
-                  <Txt size={11} color={colors.brand}>
-                    المنظم
-                  </Txt>
-                )}
-              </View>
-            ))}
+            <PlayersList a={a} />
           </View>
 
           {isOrg && (
@@ -211,7 +204,7 @@ export default function ActivityScreen() {
             </View>
           )}
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
         <Button

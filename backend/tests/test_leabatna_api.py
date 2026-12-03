@@ -34,7 +34,7 @@ def H(tok):
 
 def register():
     email = f"test_{uuid.uuid4().hex[:8]}@example.com"
-    r = requests.post(f"{BASE}/auth/register", json={"name": "TEST_User", "email": email, "password": "Test1234", "dob": "1995-01-01", "gender": "male"})
+    r = requests.post(f"{BASE}/auth/register", json={"name": "TEST_User", "email": email, "password": "Test1234", "dob": "1995-01-01", "gender": "male", "pledge_accepted": True})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -67,7 +67,7 @@ class TestAuth:
 
     def test_register_dup(self):
         u = register()
-        r = requests.post(f"{BASE}/auth/register", json={"name": "TEST_x", "email": u["user"]["email"], "password": "Test1234", "dob": "1995-01-01", "gender": "male"})
+        r = requests.post(f"{BASE}/auth/register", json={"name": "TEST_x", "email": u["user"]["email"], "password": "Test1234", "dob": "1995-01-01", "gender": "male", "pledge_accepted": True})
         assert r.status_code == 400
 
     def test_me_no_token(self):

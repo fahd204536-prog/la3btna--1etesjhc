@@ -32,7 +32,7 @@ export function BookingCard({ b, mode }: { b: Booking; mode: "user" | "venue" | 
   const color = b.status === "confirmed" ? colors.success : b.status === "cancelled" ? colors.error : colors.warning;
 
   const createActivity = () => {
-    const p = new URLSearchParams({ venue_id: b.venue_id, sport: b.sport, date: b.date, start: b.start, audience: b.gender, title: `${b.court_name} - ${b.venue_name}`, ...(b.capacity ? { max: String(b.capacity) } : {}) });
+    const p = new URLSearchParams({ venue_id: b.venue_id, sport: b.sport, date: b.date, start: b.start, audience: b.gender, booking_id: b.id, title: `${b.court_name} - ${b.venue_name}`, ...(b.capacity ? { max: String(b.capacity) } : {}) });
     router.push(`/(tabs)/create?${p}`);
   };
 
@@ -60,7 +60,7 @@ export function BookingCard({ b, mode }: { b: Booking; mode: "user" | "venue" | 
         </Txt>
       </View>
       <Txt size={12} color={colors.muted}>
-        {b.payment_method === "stripe" ? "بطاقة" : "الدفع في الملعب"} • {b.payment_status === "paid" ? "مدفوع" : "غير مدفوع"}
+        {b.payment_method === "stripe" ? "بطاقة" : "نقداً في الملعب"}{b.payment_status === "paid" ? " • مدفوع" : ""}
         {mode !== "user" ? ` • عمولة ${b.commission_percent}% = ${sar(b.commission)}` : ""}
         {b.cancel_reason ? ` • ${b.cancel_reason}` : ""}
       </Txt>

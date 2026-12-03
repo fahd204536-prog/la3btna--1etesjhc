@@ -1,0 +1,39 @@
+{
+  "summary": "Focused retest of the iteration-7 open items using 6 real Stripe test-card checkouts. Working: HIGH-1 logic (an old superseded record is kept; paying only the old session counts it as paid; the player is listed as a payer and cannot pay again; if both sessions are paid the second becomes 'refund', and the player and owner are notified with name, activity, amount and session). HIGH-2 refund status (with two concurrent pending checkouts for price 250 and share 150, the second payer gets status 'refund' with refund_reason and both notifications). paid_total stays <= total. payments/status returns activity_id for old sessions. Venue cancel sets booking_cancelled true. Complaint unique index works (4 concurrent requests: 1x200 and 3x400; a duplicate with no activity gets 400). UI-4: the profile photo panel is below the card at full width. UI-5: the pay button is hidden when fully collected. The cancelled-booking message is shown and the pay button and share input are hidden. Regression: phase4 + phase3 = 37/37 passed. NEW CRITICAL BUG: on_share_paid increments booking.collected TWICE for every counted payment, so booking.collected is still above the price.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "on_share_paid (social.py:293-303)", "issue": "Problem: booking.collected is doubled on every counted share payment. The atomic capped update at line 293-296 already does $inc collected/collected_commission, and then line 303 runs the same $inc again with no condition. Measured: A1 (price 250, share 150, one payer) collected=300; A2 (share 50, two payers) collected=200 while paid_total=100; A3 (share 250, one payer) collected=500. Effects: collected goes above the price again (the HIGH-2 goal still fails at DB level); later legitimate payers are refunded or refused at pay-share with «تم تحصيل كامل تكلفة الحجز» when only half is collected; collected_commission is doubled; the refund amount in the venue-cancel owner alert (venues.py:580 uses collected) is doubled. Fix: delete line 303.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/activities/{id}/pay-share", "issue": "When the remaining amount is smaller than the share (collected+share > price but collected < price), the error says «تم تحصيل كامل تكلفة الحجز» even though the booking is not fully collected. Use a message such as «المبلغ المتبقي أقل من النصيب»."},
+      {"endpoint": "on_share_expired", "issue": "It only deletes 'pending' records. Superseded records whose session expires are never removed, so stale share_payments pile up. This does not change behaviour."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CostSplit cancelled message", "issue": "The text «أُلغي حجز الملعب — سيتم استرداد المبالغ المدفوعة» also shows when nothing was paid (paid_total 0). Show the refund part only when paid_total > 0.", "testID": "cost-booking-cancelled", "priority": "low"},
+      {"component": "CostSplit pay button", "issue": "The button stays visible when paid_total + share > total (for example 150 of 250 with share 150). Tapping it only gives the cap toast. Hide it when total - paid_total < share.", "testID": "cost-pay-share", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase4_iter8_setup.py", "/app/backend/tests/test_phase4_iter8_verify.py", "/app/backend/tests/p4i8_cancel_seed.py", "/app/test_reports/pytest/p4i8_setup.xml", "/app/test_reports/pytest/p4i8_verify.xml", "/app/test_reports/pytest/p4i8_cancel.xml", "/app/test_reports/pytest/regression_iter8.xml"],
+  "action_items": [
+    "CRITICAL: remove the duplicate `await db.bookings.update_one(... $inc collected ...)` at social.py:303 in on_share_paid. The capped update above it already increments collected.",
+    "Optional: give a clearer pay-share error when the remaining amount is less than the share, and hide «ادفع نصيبك» in that case.",
+    "Optional: show the refund text in the cancelled message only when paid_total > 0."
+  ],
+  "critical_code_review_comments": [
+    "social.py:303 duplicates the $inc from the atomic capped update (lines 293-296). This is the root cause of collected > price.",
+    "venues.py and store.py are still over 700 lines.",
+    "The phase4 suite bumps settings.pledge_version (now 9). Cleanup re-syncs the seed users."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase4_iter8_setup.py (new)", "/app/backend/tests/test_phase4_iter8_verify.py (new)", "/app/backend/tests/p4i8_cancel_seed.py (new)"],
+  "success_rate": {"backend": "iter8 checks 13/16 (all 3 failures come from the double-increment bug); regression phase4+phase3 37/37", "frontend": "100% of requested UI items (UI-4, UI-5, cancelled message, pay button and share edit hidden)"},
+  "seed_data_creation": "Created 12 TEST_ users (TEST_fx*), 10 activities, 5 bookings, share_payments, complaints and notifications. All were deleted by id with p4fix_cleanup.py, plus 2 owner alerts that mentioned TEST_fx. Leftovers from the phase3 suite (49 notifications, 2 pending subscriptions, 1 agreed negotiation, 4 payment_transactions) were removed using the run's time window. Final state: 6 seed users are active with pledge_version 9 (matches settings) and bcrypt $2b$ hashes; settings have threshold 3 and the default pledge text; the demo venue has 4 courts, 2 plans and commission 0; banned_emails is empty; there are 0 test users and 0 share_payments.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Flow: 1) set -a; . ./.env; . /app/mobile/.env; set +a. 2) Run pytest tests/test_phase4_iter8_setup.py -n 0 (writes /tmp/p4i8_state.json). 3) Build the URL list (a1 b[0], c[0]; a2 d[0], e[0], e[1]; a3 f[0]) into /tmp/p4i8_pay.json and pay with the browser tool (see stripe_pay_helper.txt). 4) Run tests/test_phase4_iter8_verify.py -k 'not VenueCancel', then the UI checks, then -k VenueCancel. 5) Optionally run python tests/p4i8_cancel_seed.py. 6) Run python tests/p4fix_cleanup.py /tmp/p4i8_state.json /tmp/phase4_state.json and cleanup_recent_test_data.py N --delete. After the fix, expect collected == paid_total in all three activities.",
+  "rca_of_issue": "on_share_paid first runs bookings.update_one({..., $expr collected+amount <= price}, {$inc collected}) (correct and atomic). Then, after superseding the other open checkouts, it runs an unconditional bookings.update_one({_id}, {$inc collected}) left over from the old code. Every counted payment is therefore added twice. Repro: a single share payment of 150 on a 250 booking leaves collected=300."
+}

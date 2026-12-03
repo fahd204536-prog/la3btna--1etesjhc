@@ -3,9 +3,12 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
-import { Activity, api, JoinRequest } from "@/src/api";
+import { Activity, api, JoinRequest, PublicProfile } from "@/src/api";
 import { useAuth } from "@/src/auth";
+import { SUBSCRIPTIONS_ENABLED } from "@/src/flags";
 import { ActivityCard } from "@/src/components/ActivityCard";
+import { ProfilePhoto, ProfilePhotoPanel } from "@/src/components/ProfilePhoto";
+import { RatingSummary, UserComments } from "@/src/components/RatingSummary";
 import { GENDER_AR } from "@/src/components/ProfileFields";
 import { formatAgo } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -22,6 +25,9 @@ export default function Profile() {
   const { colors } = useTheme();
   const s = useStyles();
   const [tab, setTab] = useState<"organized" | "joined" | "requests">("organized");
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const stats = useQuery({ queryKey: ["user-profile", user ? user.id : ""], queryFn: () => api<PublicProfile>(`/users/${user ? user.id : ""}/profile`), enabled: !!user });
+  const toRate = useQuery({ queryKey: ["to-rate"], queryFn: () => api<{ id: string; title: string }[]>("/me/to-rate"), enabled: !!user });
   const q = useQuery({
     queryKey: ["my-activities"],
     queryFn: () => api<{ organized: Activity[]; joined: Activity[]; requests: JoinRequest[] }>("/me/activities"),
@@ -31,6 +37,8 @@ export default function Profile() {
     useCallback(() => {
       q.refetch();
       refresh();
+      stats.refetch();
+      toRate.refetch();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
@@ -47,11 +55,7 @@ export default function Profile() {
         refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brand} />}
       >
         <View style={s.profileCard}>
-          <View style={s.avatar}>
-            <Txt weight="bold" size={28} color={colors.onBrandTertiary}>
-              {user.name.slice(0, 1)}
-            </Txt>
-          </View>
+          <ProfilePhoto open={photoOpen} onToggle={() => setPhotoOpen(!photoOpen)} />
           <View style={{ flex: 1 }}>
             <Txt weight="bold" size={20} testID="profile-name">
               {user.name}
@@ -65,12 +69,26 @@ export default function Profile() {
           </View>
         </View>
 
+        {photoOpen && <ProfilePhotoPanel onClose={() => setPhotoOpen(false)} />}
+        {stats.data && <RatingSummary rating={stats.data.rating} played={stats.data.played} />}
+        {(toRate.data ?? []).map((a) => (
+          <Pressable key={a.id} testID={`profile-to-rate-${a.id}`} onPress={() => router.push(`/rate/${a.id}`)} style={[s.link, { borderColor: colors.brand }]}>
+            <Icon name="star-outline" size={22} color={colors.brand} />
+            <Txt weight="semi" size={14} style={{ flex: 1 }} numberOfLines={1}>
+              قيّم لاعبي المباراة: {a.title}
+            </Txt>
+            <Icon name="chevron-left" size={20} color={colors.muted} />
+          </Pressable>
+        ))}
+        {stats.data && <UserComments comments={stats.data.comments} />}
+
         <View style={{ gap: 8 }}>
           {[
             { id: "profile-edit-link", icon: "account-edit-outline" as IconName, label: "تعديل الملف", href: "/profile-edit" as const },
             { id: "profile-orders-link", icon: "package-variant" as IconName, label: "طلباتي", href: "/orders" as const },
             { id: "profile-bookings-link", icon: "calendar-check" as IconName, label: "حجوزاتي", href: "/bookings" as const },
-            { id: "profile-subscriptions-link", icon: "card-account-details-star-outline" as IconName, label: "اشتراكاتي ومفاوضاتي", href: "/subscriptions" as const },
+            { id: "profile-dues-link", icon: "receipt-text-outline" as IconName, label: "مستحقاتي", href: "/dues" as const },
+            ...(SUBSCRIPTIONS_ENABLED ? [{ id: "profile-subscriptions-link", icon: "card-account-details-star-outline" as IconName, label: "اشتراكاتي ومفاوضاتي", href: "/subscriptions" as const }] : []),
             user.role === "owner"
               ? { id: "profile-admin-link", icon: "shield-crown-outline" as IconName, label: "إدارة المتجر", href: "/admin" as const }
               : user.role === "partner"

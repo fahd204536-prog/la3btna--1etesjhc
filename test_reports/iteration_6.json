@@ -1,0 +1,50 @@
+{
+  "summary": "Phase 4 testing of coordination and trust features. New backend suite test_phase4_social_api.py passes 16/16 against the public URL. It covers pledge, chat access, unread counts and notification batching, the activity_full notification, confirm, cost split, photo visibility (all/shared/none across profile, extras, messages and join requests), ratings, complaints with the threshold alert, moderation (warn/suspend/ban/reactivate/dismiss) and settings. Stripe share payments were completed with test card 4242 on real checkout pages. Payment status returned paid, extras showed paid_total and payers, venue booking.collected went up, the organizer got a share_paid notification, and a second pay-share call after paying returned 400. UI tested at 390x844 and all flows work: pledge gate, signup pledge checkbox, cost card with share edit and pay button, confirm banner leading to «المباراة مؤكدة ✓», «مؤكدة ✓» card badge, chat send and receive with the organizer highlighted, locked chat for non-members, rate screen, user profile, report screen, profile photo panel and visibility, admin الشكاوى suspend and reactivate, الإعدادات threshold, and the venue BookingCard collected line. Regression: phase3 21/21; leabatna 12/12 after updating stale register payloads; phase3_fixes failed 1 on known state leftover. Bugs found: share double payment through concurrent checkout sessions; booking cancel ignores in-app share payments.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/activities/{id}/pay-share", "issue": "A user can be charged twice. The double-pay guard only looks for status=paid. So a user who opens checkout twice before paying (for example: tap pay, go back, tap pay again) gets 2 pending share_payments, and both can be paid. Reproduced: TEST_c paid 2 x 70, paid_total went to 210, booking.collected went to 210, the organizer got 2 share_paid notifications, and payers listed TEST_c twice. That caused a React duplicate-key LogBox on ActivityExtras.tsx:132 (key=p.user_id). Fix: reuse or expire the existing pending share_payment for the same user and activity (return its session if still open), add a unique partial index on (activity_id, user_id, status:paid), and in on_share_paid skip or flag for refund when the user already has a paid share.", "priority": "HIGH"},
+      {"endpoint": "POST /api/bookings/{id}/cancel and POST /api/manage/venue/bookings/{id}/cancel", "issue": "Cancelling a pay-at-venue booking ignores in-app share payments. payment_status stays 'unpaid', so the organizer can cancel freely and the venue cancel sets refund_required=false, even when booking.collected > 0. Participants who paid are not notified, nothing is flagged for refund, and the linked activity keeps showing the cost card. Fix: treat collected > 0 as paid for refund handling, notify the payers and the owner, and block or warn on organizer cancel.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PATCH /api/activities/{id}/share", "issue": "No upper bound against cost_total. share x max_participants can exceed the booking price, so players can overpay. The share can also change after some players have already paid."},
+      {"endpoint": "PUT /api/me/photo", "issue": "Accepts any string as the photo path, not checked against db.files owned by the user. Avatars are uploaded under the 'products/' storage prefix. /api/files/{path} is public, so privacy relies on the path being unguessable, and a photo stays fetchable (cached for 24h) after visibility changes."},
+      {"endpoint": "POST /api/complaints", "issue": "No check that the complainant shared an activity with the target and no rate limit. The same user can file unlimited complaints, though distinct counting prevents threshold abuse."},
+      {"endpoint": "Organizer remove participant", "issue": "There is no endpoint to remove an accepted participant. 'Removed users lose access' was verified only by $pull in Mongo (403 returned correctly)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ProfilePhoto visibility Segmented", "issue": "Changing visibility calls save(), which runs setOpen(false), so the panel closes right away and the user doesn't see the selected option or any confirmation toast.", "testID": "profile-photo-visibility", "priority": "low"},
+      {"component": "CostSplit payers list", "issue": "key={p.user_id} gives duplicate keys and a LogBox if a user has 2 paid shares (a consequence of the backend double-pay bug). Use the share id as key.", "testID": "cost-payer-{user_id}", "priority": "low"}
+    ],
+    "integration_issues": [
+      {"flow": "Organizer pay share", "issue": "The organizer is also shown «ادفع نصيبك» on their own booking activity. Confirm this is intended, since the organizer may pay the rest at the venue.", "affected_testIDs": ["cost-pay-share"]}
+    ],
+    "design_issues": [
+      {"screen": "Activity detail (organizer)", "issues": ["The fixed bottom bar «أنت منظم هذه الفعالية» covers cost-share-input and save when they scroll near the bottom. Taps at that spot land on the bar. Add bottom padding to the ScrollView equal to the bar height."]},
+      {"screen": "Admin", "issues": ["The header still reads «إدارة المتجر — الشراكات، الطلبات، التصنيفات والملاعب» while it now also holds complaints, games and settings.", "On the complaints tab, a user's card jumps to a different position after an action because of re-sorting."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase4_social_api.py", "/app/backend/tests/phase4_cost_verify.py", "/app/backend/tests/ui_seed_phase4.py", "/app/backend/tests/stripe_pay_helper.txt", "/app/test_reports/pytest/phase4_results.xml", "/app/test_reports/pytest/regression_iter6.xml"],
+  "action_items": [
+    "pay-share: prevent duplicate pending or paid shares per user (reuse the open session, add a unique index, guard in on_share_paid).",
+    "Booking cancel (user and venue): handle collected > 0 by flagging refunds and notifying payers and the owner.",
+    "PATCH share: cap at cost_total / participants or cost_total, and consider locking it once any payment exists.",
+    "PUT /me/photo: validate that the path is one of the user's own uploads and use an 'avatars/' prefix.",
+    "ProfilePhoto: keep the panel open (or show a toast) after a visibility change.",
+    "Activity detail: add bottom padding so the sticky organizer bar doesn't cover the share input."
+  ],
+  "critical_code_review_comments": [
+    "store.py (973 lines), server.py (661 lines) and venues.py (835 lines): store.py and venues.py are still over 700 lines.",
+    "visible_photos 'shared' loads every activity the viewer has joined (no limit or projection on the date range). This could get slow for heavy users.",
+    "ConfirmBox builds day chips from device-local dayjs() and sends +03:00. On non-KSA devices near midnight, the «اليوم» label can be the wrong KSA date (minor).",
+    "Auth playbook: bcrypt $2b$ hashing is used. Auth is Bearer JWT only, with no httpOnly cookies. CORS uses allow_credentials=False with CORS_ORIGINS defaulting to '*'. There is no brute-force lockout on /auth/login (not implemented)."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase4_social_api.py (new)", "/app/backend/tests/phase4_cost_verify.py (new)", "/app/backend/tests/ui_seed_phase4.py (new, --cleanup removes by id)", "/app/backend/tests/stripe_pay_helper.txt (new: Stripe iframe selectors)", "/app/backend/tests/test_leabatna_api.py (register payloads now send pledge_accepted: true)"],
+  "success_rate": {"backend": "100% of Phase 4 tests (16/16) plus the Stripe share flow verified; 2 high-priority logic bugs found (double share payment, cancel ignores collected)", "frontend": "~95%: all requested Phase 4 screens and flows work; minor UX issues only"},
+  "seed_data_creation": "Created 6 TEST_ users (test_*_fe1691@leabatna.com), activities, a pay-at-venue booking (ملعب النخبة خماسي 1), messages, ratings, complaints, share_payments and notifications. All were deleted by id afterwards (ui_seed_phase4.py --cleanup), along with the uploaded file record. Also deleted the phase3 suite leftovers (player's agreed negotiation, 2 pending subscriptions) and the 5 TEST_User users and 4 activities left by test_leabatna_api.py. Settings restored to threshold 3 and the default pledge text (pledge_version is now 5). Seed accounts player, owner and venue accepted the pledge through the UI gate. All seed accounts are active; banned_emails has no test entries. payment_transactions rows were kept.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a && . ./.env && . /app/mobile/.env && set +a && rm -f /tmp/phase4_state.json && pytest tests/test_phase4_social_api.py -n 0. It keeps the cost-split activity, users and booking, and writes the Stripe session URLs to /tmp/phase4_state.json. Pay them on checkout.stripe.com: the inputs are inside the iframe whose URL contains 'elements-inner-habanero' (see stripe_pay_helper.txt). Then run tests/phase4_cost_verify.py b|c, and finally tests/ui_seed_phase4.py --cleanup. Football activities need audience 'men'/'women' (gender_policy separate). The pledge gate needs pledge-checkbox inside pledge-gate before pledge-accept. test_phase3_fixes_api negotiation test fails if test_phase3_api ran just before in the same run (leftover agreed negotiation); run it separately."
+}

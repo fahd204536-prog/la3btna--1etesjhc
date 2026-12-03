@@ -48,7 +48,31 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   return data as T;
 }
 
-export type User = { id: string; name: string; email: string; role: "user" | "partner" | "owner"; dob: string | null; gender: "male" | "female" | null; age: number | null };
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  role: "user" | "partner" | "owner";
+  dob: string | null;
+  gender: "male" | "female" | null;
+  age: number | null;
+  photo: string;
+  photo_visibility: "all" | "shared" | "none";
+  pledge_required: boolean;
+  pledge_text: string;
+};
+export type Person = { id: string; name: string; photo: string; rating: { avg: number | null; count: number } };
+export type PublicProfile = Person & { played: number; gender: string | null; comments: { stars: number; comment: string; rater_name: string; activity_title: string; created_at: string }[] };
+export type Extras = {
+  people: Record<string, Person>;
+  is_member: boolean;
+  unread: number;
+  cost: { total: number; share: number; paid_total: number; booking_cancelled: boolean; payers: { user_id: string; name: string; amount: number }[] } | null;
+  ended: boolean;
+  rated_ids: string[];
+  is_full: boolean;
+};
+export type ChatMessage = { id: string; user_id: string; user_name: string; text: string; created_at: string; photo: string; is_organizer: boolean };
 export type Game = { key: string; name: string; icon: string; image: string; gender_policy: "separate" | "open" };
 export type City = { name: string; lat: number; lng: number; districts: string[] };
 export type Region = { name: string; cities: City[] };
@@ -67,6 +91,8 @@ export type Activity = {
   starts_at: string;
   max_participants: number;
   audience: "men" | "women" | "open";
+  status: "open" | "confirmed";
+  booking_id: string | null;
   organizer_id: string;
   organizer_name: string;
   participants_count: number;
@@ -87,6 +113,8 @@ export type JoinRequest = {
   user_name: string;
   user_age?: number | null;
   user_gender?: "male" | "female" | null;
+  user_photo?: string;
+  user_rating?: { avg: number | null; count: number };
   status: "pending" | "accepted" | "rejected";
   created_at: string;
 };
@@ -245,6 +273,7 @@ export type Booking = {
   commission_percent: number;
   commission: number;
   refund_required: boolean;
+  collected: number;
   cancel_reason: string;
   created_at: string;
 };

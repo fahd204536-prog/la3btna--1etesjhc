@@ -17,6 +17,7 @@ export default function PaymentResult() {
   const cart = useCart();
   const qc = useQueryClient();
   const [state, setState] = useState<State>(cancelled || !session_id ? "cancelled" : "checking");
+  const [activityId, setActivityId] = useState<string | null>(null);
 
   useEffect(() => {
     if (state !== "checking" || !session_id) return;
@@ -26,11 +27,13 @@ export default function PaymentResult() {
       if (stop) return;
       tries += 1;
       try {
-        const r = await api<{ payment_status: string; status: string; order_status: string | null }>(`/payments/status/${session_id}`);
+        const r = await api<{ payment_status: string; status: string; order_status: string | null; activity_id: string | null }>(`/payments/status/${session_id}`);
+        if (r.activity_id) setActivityId(r.activity_id);
         if (r.payment_status === "paid") {
           if (kind === "order") cart.clear();
           qc.invalidateQueries({ queryKey: ["my-orders"] });
           qc.invalidateQueries({ queryKey: ["my-bookings"] });
+          qc.invalidateQueries({ queryKey: ["my-dues"] });
           qc.invalidateQueries({ queryKey: ["my-subscriptions"] });
           qc.invalidateQueries({ queryKey: ["my-negotiations"] });
           return setState(r.order_status === "cancelled" ? "refund" : "paid");
@@ -49,7 +52,7 @@ export default function PaymentResult() {
 
   const cfg = {
     checking: { icon: "timer-sand" as const, title: "جارٍ التحقق من الدفع...", color: colors.brand },
-    paid: { icon: "check-decagram" as const, title: kind === "booking" ? "تم الدفع وتأكيد حجزك" : kind === "subscription" ? "تم الدفع وتفعيل اشتراكك" : "تم الدفع بنجاح", color: colors.success },
+    paid: { icon: "check-decagram" as const, title: kind === "booking" ? "تم الدفع وتأكيد حجزك" : kind === "subscription" ? "تم الدفع وتفعيل اشتراكك" : kind === "share" ? "تم دفع نصيبك للملعب" : kind === "dues" ? "تم سداد مستحقاتك" : "تم الدفع بنجاح", color: colors.success },
     failed: { icon: "close-octagon" as const, title: "فشل الدفع أو انتهت الجلسة", color: colors.error },
     cancelled: { icon: "cancel" as const, title: "تم إلغاء الدفع", color: colors.warning },
     refund: { icon: "package-variant-remove" as const, title: kind === "booking" ? "تم الدفع لكن الموعد حُجز — سيتم استرداد المبلغ" : "تم الدفع لكن نفدت الكمية — سيتم استرداد المبلغ", color: colors.warning },
@@ -68,6 +71,10 @@ export default function PaymentResult() {
           <View style={{ alignSelf: "stretch", gap: 10, marginTop: 8 }}>
             {kind === "booking" ? (
               <Button testID="payment-result-bookings-button" title="حجوزاتي" icon="calendar-check" onPress={() => router.replace("/bookings")} />
+            ) : kind === "dues" ? (
+              <Button testID="payment-result-dues-button" title="مستحقاتي" icon="receipt-text-outline" onPress={() => router.replace("/dues")} />
+            ) : kind === "share" ? (
+              <Button testID="payment-result-activity-button" title="العودة للنشاط" icon="account-group-outline" onPress={() => (activityId ? router.replace(`/activity/${activityId}`) : router.replace("/(tabs)/profile"))} />
             ) : kind === "subscription" ? (
               <Button testID="payment-result-subscriptions-button" title="اشتراكاتي" icon="card-account-details-star-outline" onPress={() => router.replace("/subscriptions")} />
             ) : (

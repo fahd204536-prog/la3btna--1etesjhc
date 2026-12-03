@@ -4,23 +4,75 @@ import { useCallback, useState } from "react";
 import { Image } from "expo-image";
 import { Pressable, Switch, View } from "react-native";
 
-import { api, Booking, Category, Contract, fileUrl, Negotiation, Partner, Subscription } from "@/src/api";
+import {
+  api,
+  Booking,
+  Category,
+  Contract,
+  fileUrl,
+  Negotiation,
+  Partner,
+  Subscription,
+} from "@/src/api";
+import { sar } from "@/src/cart";
 import { BookingCard } from "@/src/components/BookingCard";
-import { NegotiationRow, SubscriptionCard } from "@/src/components/SubscriptionCards";
+import {
+  NegotiationRow,
+  SubscriptionCard,
+} from "@/src/components/SubscriptionCards";
+import { SUBSCRIPTIONS_ENABLED } from "@/src/flags";
 import { usePickImage } from "@/src/pickImage";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Chip, EmptyState, HScroll, Icon, IconName, Input, Loader, ROW, Segmented, Txt } from "@/src/ui";
+import {
+  Button,
+  Chip,
+  EmptyState,
+  HScroll,
+  Icon,
+  IconName,
+  Input,
+  Loader,
+  ROW,
+  Segmented,
+  Txt,
+} from "@/src/ui";
 
-const ICONS: IconName[] = ["tshirt-crew", "shoe-cleat", "dumbbell", "trophy", "medal", "palette-outline", "bag-personal-outline", "food-apple-outline", "controller-classic-outline", "watch", "tag-outline", "soccer", "tennis", "basketball", "bottle-tonic-outline", "glasses"];
+const ICONS: IconName[] = [
+  "tshirt-crew",
+  "shoe-cleat",
+  "dumbbell",
+  "trophy",
+  "medal",
+  "palette-outline",
+  "bag-personal-outline",
+  "food-apple-outline",
+  "controller-classic-outline",
+  "watch",
+  "tag-outline",
+  "soccer",
+  "tennis",
+  "basketball",
+  "bottle-tonic-outline",
+  "glasses",
+];
 
 function CategoryEditor({ c, onDone }: { c?: Category; onDone: () => void }) {
   const { colors } = useTheme();
   const toast = useToast();
-  const [f, setF] = useState({ name: c?.name ?? "", icon: c?.icon ?? "tag-outline", image: c?.image ?? "", hidden: c?.hidden ?? false });
+  const [f, setF] = useState({
+    name: c?.name ?? "",
+    icon: c?.icon ?? "tag-outline",
+    image: c?.image ?? "",
+    hidden: c?.hidden ?? false,
+  });
   const { pick, uploading } = usePickImage();
   const m = useMutation({
-    mutationFn: () => api(c ? `/admin/categories/${c.id}` : "/admin/categories", { method: c ? "PUT" : "POST", body: { ...f, name: f.name.trim() } }),
+    mutationFn: () =>
+      api(c ? `/admin/categories/${c.id}` : "/admin/categories", {
+        method: c ? "PUT" : "POST",
+        body: { ...f, name: f.name.trim() },
+      }),
     onSuccess: () => {
       toast(c ? "تم حفظ التصنيف" : "تمت إضافة التصنيف");
       onDone();
@@ -30,27 +82,94 @@ function CategoryEditor({ c, onDone }: { c?: Category; onDone: () => void }) {
   const id = c?.id ?? "new";
   return (
     <View style={{ gap: 10 }}>
-      <Input testID={`category-name-${id}`} label="اسم التصنيف" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} />
+      <Input
+        testID={`category-name-${id}`}
+        label="اسم التصنيف"
+        value={f.name}
+        onChangeText={(v) => setF({ ...f, name: v })}
+      />
       <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
         الأيقونة
       </Txt>
       <HScroll contentContainerStyle={{ gap: 8 }}>
         {ICONS.map((ic) => (
-          <Pressable key={ic} testID={`category-icon-${id}-${ic}`} onPress={() => setF({ ...f, icon: ic })} style={{ width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: f.icon === ic ? colors.brand : colors.border, backgroundColor: f.icon === ic ? colors.brandTertiary : colors.surfaceTertiary }}>
+          <Pressable
+            key={ic}
+            testID={`category-icon-${id}-${ic}`}
+            onPress={() => setF({ ...f, icon: ic })}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              alignItems: "center",
+              justifyContent: "center",
+              borderWidth: 1,
+              borderColor: f.icon === ic ? colors.brand : colors.border,
+              backgroundColor:
+                f.icon === ic ? colors.brandTertiary : colors.surfaceTertiary,
+            }}
+          >
             <Icon name={ic} size={22} color={colors.brand} />
           </Pressable>
         ))}
       </HScroll>
       <View style={{ flexDirection: ROW, alignItems: "center", gap: 10 }}>
-        {f.image ? <Image source={{ uri: fileUrl(f.image) }} style={{ width: 44, height: 44, borderRadius: 10 }} /> : null}
-        <Button testID={`category-image-${id}`} title={f.image ? "تغيير الصورة" : "صورة (اختياري)"} small variant="secondary" icon="image-outline" loading={uploading} onPress={async () => { const p = await pick([1, 1]); if (p) setF({ ...f, image: p }); }} />
-        {f.image ? <Button testID={`category-image-remove-${id}`} title="إزالة" small variant="ghost" onPress={() => setF({ ...f, image: "" })} /> : null}
+        {f.image ? (
+          <Image
+            source={{ uri: fileUrl(f.image) }}
+            style={{ width: 44, height: 44, borderRadius: 10 }}
+          />
+        ) : null}
+        <Button
+          testID={`category-image-${id}`}
+          title={f.image ? "تغيير الصورة" : "صورة (اختياري)"}
+          small
+          variant="secondary"
+          icon="image-outline"
+          loading={uploading}
+          onPress={async () => {
+            const p = await pick([1, 1]);
+            if (p) setF({ ...f, image: p });
+          }}
+        />
+        {f.image ? (
+          <Button
+            testID={`category-image-remove-${id}`}
+            title="إزالة"
+            small
+            variant="ghost"
+            onPress={() => setF({ ...f, image: "" })}
+          />
+        ) : null}
       </View>
-      <View style={{ flexDirection: ROW, alignItems: "center", justifyContent: "space-between" }}>
+      <View
+        style={{
+          flexDirection: ROW,
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
         <Txt size={14}>مخفي من المتجر</Txt>
-        <Switch testID={`category-hidden-${id}`} value={f.hidden} onValueChange={(v) => setF({ ...f, hidden: v })} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
+        <Switch
+          testID={`category-hidden-${id}`}
+          value={f.hidden}
+          onValueChange={(v) => setF({ ...f, hidden: v })}
+          trackColor={{
+            true: colors.brandPrimary,
+            false: colors.surfaceTertiary,
+          }}
+          thumbColor={colors.brand}
+        />
       </View>
-      <Button testID={`category-save-${id}`} title="حفظ" small icon="content-save-outline" disabled={f.name.trim().length < 2} loading={m.isPending} onPress={() => m.mutate()} />
+      <Button
+        testID={`category-save-${id}`}
+        title="حفظ"
+        small
+        icon="content-save-outline"
+        disabled={f.name.trim().length < 2}
+        loading={m.isPending}
+        onPress={() => m.mutate()}
+      />
     </View>
   );
 }
@@ -61,7 +180,10 @@ export function CategoriesManager() {
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState<string | null>(null);
-  const q = useQuery({ queryKey: ["admin-categories"], queryFn: () => api<Category[]>("/admin/categories") });
+  const q = useQuery({
+    queryKey: ["admin-categories"],
+    queryFn: () => api<Category[]>("/admin/categories"),
+  });
   const done = () => {
     setEditing(null);
     qc.invalidateQueries({ queryKey: ["admin-categories"] });
@@ -75,7 +197,10 @@ export function CategoriesManager() {
     [list[i], list[j]] = [list[j], list[i]];
     qc.setQueryData(["admin-categories"], list);
     try {
-      await api("/admin/categories/reorder", { method: "POST", body: { ids: list.map((c) => c.id) } });
+      await api("/admin/categories/reorder", {
+        method: "POST",
+        body: { ids: list.map((c) => c.id) },
+      });
     } catch (e: any) {
       toast(e.message, "error");
     }
@@ -89,27 +214,55 @@ export function CategoriesManager() {
           <CategoryEditor onDone={done} />
         </View>
       ) : (
-        <Button testID="category-add" title="إضافة تصنيف" icon="plus" onPress={() => setEditing("new")} />
+        <Button
+          testID="category-add"
+          title="إضافة تصنيف"
+          icon="plus"
+          onPress={() => setEditing("new")}
+        />
       )}
       {(q.data ?? []).map((c, i) => (
         <View key={c.id} style={s.card} testID={`category-row-${c.key}`}>
           <View style={{ flexDirection: ROW, alignItems: "center", gap: 10 }}>
-            <Icon name={c.icon as IconName} size={24} color={c.hidden ? colors.muted : colors.brand} />
+            <Icon
+              name={c.icon as IconName}
+              size={24}
+              color={c.hidden ? colors.muted : colors.brand}
+            />
             <View style={{ flex: 1 }}>
-              <Txt weight="bold" size={14} color={c.hidden ? colors.muted : colors.onSurface}>
+              <Txt
+                weight="bold"
+                size={14}
+                color={c.hidden ? colors.muted : colors.onSurface}
+              >
                 {c.name}
               </Txt>
               <Txt size={11} color={colors.muted}>
                 {c.products_count ?? 0} منتج{c.hidden ? " • مخفي" : ""}
               </Txt>
             </View>
-            <Pressable testID={`category-up-${c.key}`} onPress={() => move(i, -1)} style={s.mini} hitSlop={4}>
+            <Pressable
+              testID={`category-up-${c.key}`}
+              onPress={() => move(i, -1)}
+              style={s.mini}
+              hitSlop={4}
+            >
               <Icon name="arrow-up" size={18} color={colors.onSurface} />
             </Pressable>
-            <Pressable testID={`category-down-${c.key}`} onPress={() => move(i, 1)} style={s.mini} hitSlop={4}>
+            <Pressable
+              testID={`category-down-${c.key}`}
+              onPress={() => move(i, 1)}
+              style={s.mini}
+              hitSlop={4}
+            >
               <Icon name="arrow-down" size={18} color={colors.onSurface} />
             </Pressable>
-            <Pressable testID={`category-edit-${c.key}`} onPress={() => setEditing(editing === c.id ? null : c.id)} style={s.mini} hitSlop={4}>
+            <Pressable
+              testID={`category-edit-${c.key}`}
+              onPress={() => setEditing(editing === c.id ? null : c.id)}
+              style={s.mini}
+              hitSlop={4}
+            >
               <Icon name="pencil-outline" size={18} color={colors.brand} />
             </Pressable>
           </View>
@@ -126,12 +279,23 @@ export function ContractEditor({ p }: { p: Partner }) {
   const qc = useQueryClient();
   const c = p.contract as Contract;
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ commission: String(c.commission_percent), discount: String(c.discount_percent), fee: String(c.monthly_fee ?? 0), notes: c.notes });
+  const [f, setF] = useState({
+    commission: String(c.commission_percent),
+    discount: String(c.discount_percent),
+    fee: String(c.monthly_fee ?? 0),
+    notes: c.notes,
+  });
   const m = useMutation({
     mutationFn: () =>
       api(`/admin/partners/${p.id}/contract`, {
         method: "PUT",
-        body: { commission_percent: Number(f.commission), discount_percent: Number(f.discount), monthly_fee: Number(f.fee || 0), start_date: c.start_date, notes: f.notes },
+        body: {
+          commission_percent: Number(f.commission),
+          discount_percent: Number(f.discount),
+          monthly_fee: Number(f.fee || 0),
+          start_date: c.start_date,
+          notes: f.notes,
+        },
       }),
     onSuccess: () => {
       toast("تم تحديث العقد");
@@ -140,37 +304,96 @@ export function ContractEditor({ p }: { p: Partner }) {
     },
     onError: (e: Error) => toast(e.message, "error"),
   });
-  if (!open) return <Button testID={`contract-edit-${p.id}`} title="تعديل العقد" small variant="secondary" icon="file-document-edit-outline" onPress={() => setOpen(true)} />;
+  if (!open)
+    return (
+      <Button
+        testID={`contract-edit-${p.id}`}
+        title="تعديل العقد"
+        small
+        variant="secondary"
+        icon="file-document-edit-outline"
+        onPress={() => setOpen(true)}
+      />
+    );
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: ROW, gap: 8 }}>
         <View style={{ flex: 1 }}>
-          <Input testID={`contract-edit-commission-${p.id}`} label="العمولة %" keyboardType="numeric" value={f.commission} onChangeText={(v) => setF({ ...f, commission: v })} />
+          <Input
+            testID={`contract-edit-commission-${p.id}`}
+            label="العمولة %"
+            keyboardType="numeric"
+            value={f.commission}
+            onChangeText={(v) => setF({ ...f, commission: v })}
+          />
         </View>
         <View style={{ flex: 1 }}>
-          <Input testID={`contract-edit-discount-${p.id}`} label="الخصم %" keyboardType="numeric" value={f.discount} onChangeText={(v) => setF({ ...f, discount: v })} />
+          <Input
+            testID={`contract-edit-discount-${p.id}`}
+            label="الخصم %"
+            keyboardType="numeric"
+            value={f.discount}
+            onChangeText={(v) => setF({ ...f, discount: v })}
+          />
         </View>
         <View style={{ flex: 1 }}>
-          <Input testID={`contract-edit-fee-${p.id}`} label="رسوم شهرية" keyboardType="numeric" value={f.fee} onChangeText={(v) => setF({ ...f, fee: v })} />
+          <Input
+            testID={`contract-edit-fee-${p.id}`}
+            label="رسوم شهرية"
+            keyboardType="numeric"
+            value={f.fee}
+            onChangeText={(v) => setF({ ...f, fee: v })}
+          />
         </View>
       </View>
       <Txt size={11} color={colors.muted}>
-        الرسوم الشهرية للعلم فقط (بدون فوترة). العمولة الجديدة تطبق على الحجوزات والطلبات القادمة.
+        الرسوم الشهرية للعلم فقط (بدون فوترة). العمولة الجديدة تطبق على الحجوزات
+        والطلبات القادمة.
       </Txt>
-      <Input testID={`contract-edit-notes-${p.id}`} label="ملاحظات" value={f.notes} onChangeText={(v) => setF({ ...f, notes: v })} />
+      <Input
+        testID={`contract-edit-notes-${p.id}`}
+        label="ملاحظات"
+        value={f.notes}
+        onChangeText={(v) => setF({ ...f, notes: v })}
+      />
       <View style={{ flexDirection: ROW, gap: 8 }}>
-        <Button testID={`contract-save-${p.id}`} title="حفظ العقد" small style={{ flex: 1 }} loading={m.isPending} disabled={isNaN(Number(f.commission)) || isNaN(Number(f.discount)) || isNaN(Number(f.fee))} onPress={() => m.mutate()} />
-        <Button testID={`contract-cancel-${p.id}`} title="إلغاء" small variant="ghost" onPress={() => setOpen(false)} />
+        <Button
+          testID={`contract-save-${p.id}`}
+          title="حفظ العقد"
+          small
+          style={{ flex: 1 }}
+          loading={m.isPending}
+          disabled={
+            isNaN(Number(f.commission)) ||
+            isNaN(Number(f.discount)) ||
+            isNaN(Number(f.fee))
+          }
+          onPress={() => m.mutate()}
+        />
+        <Button
+          testID={`contract-cancel-${p.id}`}
+          title="إلغاء"
+          small
+          variant="ghost"
+          onPress={() => setOpen(false)}
+        />
       </View>
     </View>
   );
 }
 
 export function VenuesActivity() {
-  const [tab, setTab] = useState<"bookings" | "subscriptions" | "negotiations">("bookings");
+  const [tab, setTab] = useState<"bookings" | "subscriptions" | "negotiations">(
+    "bookings",
+  );
   const q = useQuery({
     queryKey: ["admin-venues-activity"],
-    queryFn: () => api<{ bookings: Booking[]; subscriptions: Subscription[]; negotiations: Negotiation[] }>("/admin/venues-activity"),
+    queryFn: () =>
+      api<{
+        bookings: Booking[];
+        subscriptions: Subscription[];
+        negotiations: Negotiation[];
+      }>("/admin/venues-activity"),
   });
   useFocusEffect(
     useCallback(() => {
@@ -182,37 +405,500 @@ export function VenuesActivity() {
   const d = q.data;
   return (
     <View style={{ gap: 12 }}>
-      <Segmented
-        testID="admin-venues-tabs"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { key: "bookings", label: "الحجوزات", badge: d?.bookings.length },
-          { key: "subscriptions", label: "الاشتراكات", badge: d?.subscriptions.length },
-          { key: "negotiations", label: "التفاوض", badge: d?.negotiations.length },
-        ]}
-      />
+      {SUBSCRIPTIONS_ENABLED && (
+        <Segmented
+          testID="admin-venues-tabs"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { key: "bookings", label: "الحجوزات", badge: d?.bookings.length },
+            {
+              key: "subscriptions",
+              label: "الاشتراكات",
+              badge: d?.subscriptions.length,
+            },
+            {
+              key: "negotiations",
+              label: "التفاوض",
+              badge: d?.negotiations.length,
+            },
+          ]}
+        />
+      )}
       {tab === "bookings" &&
-        (d?.bookings.length ? d.bookings.map((b) => <BookingCard key={b.id} b={b} mode="admin" />) : <EmptyState testID="admin-bookings-empty" icon="calendar-blank-outline" title="لا توجد حجوزات بعد" />)}
+        (d?.bookings.length ? (
+          d.bookings.map((b) => <BookingCard key={b.id} b={b} mode="admin" />)
+        ) : (
+          <EmptyState
+            testID="admin-bookings-empty"
+            icon="calendar-blank-outline"
+            title="لا توجد حجوزات بعد"
+          />
+        ))}
       {tab === "subscriptions" &&
-        (d?.subscriptions.length ? d.subscriptions.map((x) => <SubscriptionCard key={x.id} s={x} showUser />) : <EmptyState testID="admin-subs-empty" icon="card-account-details-outline" title="لا توجد اشتراكات بعد" />)}
+        (d?.subscriptions.length ? (
+          d.subscriptions.map((x) => (
+            <SubscriptionCard key={x.id} s={x} showUser />
+          ))
+        ) : (
+          <EmptyState
+            testID="admin-subs-empty"
+            icon="card-account-details-outline"
+            title="لا توجد اشتراكات بعد"
+          />
+        ))}
       {tab === "negotiations" &&
-        (d?.negotiations.length ? d.negotiations.map((n) => <NegotiationRow key={n.id} n={n} side="admin" />) : <EmptyState testID="admin-negs-empty" icon="handshake-outline" title="لا توجد مفاوضات بعد" />)}
+        (d?.negotiations.length ? (
+          d.negotiations.map((n) => (
+            <NegotiationRow key={n.id} n={n} side="admin" />
+          ))
+        ) : (
+          <EmptyState
+            testID="admin-negs-empty"
+            icon="handshake-outline"
+            title="لا توجد مفاوضات بعد"
+          />
+        ))}
     </View>
   );
 }
 
-export function AdminTabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { key: T; label: string; icon: IconName }[] }) {
+export function AdminTabs<T extends string>({
+  value,
+  onChange,
+  options,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { key: T; label: string; icon: IconName }[];
+}) {
   return (
-    <HScroll style={{ height: 56, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, alignItems: "center" }} testID="admin-tabs">
+    <HScroll
+      style={{ height: 56, flexGrow: 0 }}
+      contentContainerStyle={{
+        gap: 8,
+        paddingHorizontal: 16,
+        alignItems: "center",
+      }}
+      testID="admin-tabs"
+    >
       {options.map((o) => (
-        <Chip key={o.key} testID={`admin-tabs-${o.key}`} label={o.label} icon={o.icon} selected={value === o.key} onPress={() => onChange(o.key)} />
+        <Chip
+          key={o.key}
+          testID={`admin-tabs-${o.key}`}
+          label={o.label}
+          icon={o.icon}
+          selected={value === o.key}
+          onPress={() => onChange(o.key)}
+        />
       ))}
     </HScroll>
   );
 }
 
 const useStyles = makeStyles((c) => ({
-  card: { gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
-  mini: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
+  card: {
+    gap: 10,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+  },
+  mini: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: c.surfaceTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 }));
+
+type ComplaintGroup = {
+  target_id: string;
+  target_name: string;
+  email: string;
+  status: "active" | "suspended" | "banned";
+  suspended_until: string | null;
+  distinct_open: number;
+  over_threshold: boolean;
+  complaints: {
+    id: string;
+    complainant_name: string;
+    reason_ar: string;
+    description: string;
+    activity_title: string;
+    status: string;
+    created_at: string;
+  }[];
+};
+
+function ComplaintCard({
+  g,
+  threshold,
+}: {
+  g: ComplaintGroup;
+  threshold: number;
+}) {
+  const { colors } = useTheme();
+  const s = useStyles();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [days, setDays] = useState("7");
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const act = useMutation({
+    mutationFn: (action: string) =>
+      api(`/admin/users/${g.target_id}/action`, {
+        method: "POST",
+        body: { action, days: parseInt(days || "7", 10) },
+      }),
+    onSuccess: () => {
+      toast("تم تنفيذ القرار");
+      setConfirm(null);
+    },
+    onError: (e: Error) => toast(e.message, "error"),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["admin-complaints"] }),
+  });
+  const statusLabel =
+    g.status === "banned"
+      ? "مشطوب"
+      : g.status === "suspended"
+        ? `موقوف حتى ${(g.suspended_until ?? "").slice(0, 10)}`
+        : "نشط";
+  const ACTIONS = [
+    { key: "dismiss", label: "رفض الشكوى", variant: "ghost" as const },
+    { key: "warn", label: "إنذار", variant: "secondary" as const },
+    {
+      key: "suspend",
+      label: `إيقاف ${days} يوم`,
+      variant: "secondary" as const,
+    },
+    { key: "ban", label: "شطب نهائي", variant: "danger" as const },
+  ];
+  return (
+    <View
+      style={[s.card, g.over_threshold && { borderColor: colors.error }]}
+      testID={`complaint-group-${g.target_id}`}
+    >
+      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Txt weight="bold" size={15}>
+            {g.target_name}
+          </Txt>
+          <Txt size={11} color={colors.muted}>
+            {g.email} • {statusLabel}
+          </Txt>
+        </View>
+        <Txt
+          weight="bold"
+          size={14}
+          color={g.over_threshold ? colors.error : colors.brand}
+          testID={`complaint-count-${g.target_id}`}
+        >
+          {g.distinct_open}/{threshold} مشتكين
+        </Txt>
+      </View>
+      {g.complaints.slice(0, 5).map((c) => (
+        <Txt
+          key={c.id}
+          size={12}
+          color={c.status === "open" ? colors.onSurface : colors.muted}
+        >
+          • {c.reason_ar} — {c.complainant_name}
+          {c.activity_title ? ` • ${c.activity_title}` : ""}
+          {c.description ? `: ${c.description}` : ""}
+          {c.status !== "open"
+            ? c.status === "dismissed"
+              ? " (مرفوضة)"
+              : " (تم اتخاذ قرار)"
+            : ""}
+        </Txt>
+      ))}
+      {g.status !== "active" ? (
+        <Button
+          testID={`complaint-reactivate-${g.target_id}`}
+          title="إعادة تفعيل الحساب"
+          small
+          variant="secondary"
+          loading={act.isPending}
+          onPress={() => act.mutate("reactivate")}
+        />
+      ) : confirm ? (
+        <View style={{ flexDirection: ROW, gap: 8 }}>
+          <Button
+            testID={`complaint-confirm-${g.target_id}`}
+            title={`تأكيد: ${ACTIONS.find((a) => a.key === confirm)?.label}`}
+            small
+            style={{ flex: 1 }}
+            loading={act.isPending}
+            onPress={() => act.mutate(confirm)}
+          />
+          <Button
+            testID={`complaint-confirm-cancel-${g.target_id}`}
+            title="تراجع"
+            small
+            variant="ghost"
+            onPress={() => setConfirm(null)}
+          />
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: ROW, alignItems: "flex-end", gap: 8 }}>
+            <View style={{ width: 120 }}>
+              <Input
+                testID={`complaint-days-${g.target_id}`}
+                label="أيام الإيقاف"
+                keyboardType="number-pad"
+                value={days}
+                onChangeText={setDays}
+              />
+            </View>
+          </View>
+          <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+            {ACTIONS.map((a) => (
+              <Button
+                key={a.key}
+                testID={`complaint-${a.key}-${g.target_id}`}
+                title={a.label}
+                small
+                variant={a.variant}
+                onPress={() => setConfirm(a.key)}
+              />
+            ))}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+export function ComplaintsPanel() {
+  const q = useQuery({
+    queryKey: ["admin-complaints"],
+    queryFn: () =>
+      api<{ threshold: number; users: ComplaintGroup[] }>("/admin/complaints"),
+  });
+  if (q.isLoading) return <Loader />;
+  if (!q.data?.users.length)
+    return (
+      <EmptyState
+        testID="complaints-empty"
+        icon="shield-check-outline"
+        title="لا توجد شكاوى"
+      />
+    );
+  return (
+    <View style={{ gap: 10 }}>
+      {q.data.users.map((g) => (
+        <ComplaintCard key={g.target_id} g={g} threshold={q.data!.threshold} />
+      ))}
+    </View>
+  );
+}
+
+export function SettingsPanel() {
+  const { colors } = useTheme();
+  const toast = useToast();
+  const q = useQuery({
+    queryKey: ["admin-settings"],
+    queryFn: () =>
+      api<{
+        complaint_threshold: number;
+        pledge_text: string;
+        pledge_version: number;
+        confirm_fee: number;
+        debt_limit: number;
+      }>("/admin/settings"),
+  });
+  const [f, setF] = useState<{
+    t: string;
+    p: string;
+    fee: string;
+    limit: string;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (q.isLoading || !q.data) return <Loader />;
+  const v = f ?? {
+    t: String(q.data.complaint_threshold),
+    p: q.data.pledge_text,
+    fee: String(q.data.confirm_fee),
+    limit: String(q.data.debt_limit),
+  };
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api("/admin/settings", {
+        method: "PUT",
+        body: {
+          complaint_threshold: parseInt(v.t, 10),
+          pledge_text: v.p,
+          confirm_fee: Number(v.fee),
+          debt_limit: Number(v.limit),
+        },
+      });
+      toast(
+        v.p.trim() !== q.data!.pledge_text
+          ? "تم الحفظ — سيُطلب من الجميع قبول التعهد الجديد"
+          : "تم حفظ الإعدادات",
+      );
+      setF(null);
+      q.refetch();
+    } catch (e: any) {
+      toast(e.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: ROW, gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Input
+            testID="settings-fee"
+            label="رسوم الجدية (ريال)"
+            keyboardType="decimal-pad"
+            value={v.fee}
+            onChangeText={(fee) => setF({ ...v, fee })}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Input
+            testID="settings-debt-limit"
+            label="حد المستحقات (ريال)"
+            keyboardType="decimal-pad"
+            value={v.limit}
+            onChangeText={(limit) => setF({ ...v, limit })}
+          />
+        </View>
+      </View>
+      <Input
+        testID="settings-threshold"
+        label="حد التنبيه (عدد المشتكين المختلفين)"
+        keyboardType="number-pad"
+        value={v.t}
+        onChangeText={(t) => setF({ ...v, t })}
+      />
+      <Input
+        testID="settings-pledge"
+        label={`نص التعهد (الإصدار ${q.data.pledge_version})`}
+        multiline
+        value={v.p}
+        onChangeText={(p) => setF({ ...v, p })}
+      />
+      <Txt size={11} color={colors.muted}>
+        تعديل نص التعهد ينشئ إصداراً جديداً ويطلب من جميع المستخدمين الموافقة عليه
+        مرة أخرى.
+      </Txt>
+      <Button
+        testID="settings-save"
+        title="حفظ الإعدادات"
+        icon="content-save-outline"
+        loading={busy}
+        disabled={!(parseInt(v.t, 10) >= 1) || v.p.trim().length < 10}
+        onPress={save}
+      />
+    </View>
+  );
+}
+
+type FeesData = {
+  fee: number;
+  limit: number;
+  collected: number;
+  payments: number;
+  outstanding: number;
+  credit_total: number;
+  users: {
+    id: string;
+    name: string;
+    email: string;
+    dues: number;
+    credit: number;
+    blocked: boolean;
+  }[];
+};
+
+export function FeesPanel() {
+  const { colors } = useTheme();
+  const s = useStyles();
+  const q = useQuery({
+    queryKey: ["admin-fees"],
+    queryFn: () => api<FeesData>("/admin/fees"),
+  });
+  if (q.isLoading || !q.data) return <Loader />;
+  const d = q.data;
+  const stats = [
+    { id: "fees-collected", label: "رسوم محصّلة", value: sar(d.collected) },
+    {
+      id: "fees-outstanding",
+      label: "مستحقات غير مدفوعة",
+      value: sar(d.outstanding),
+    },
+    {
+      id: "fees-credit",
+      label: "أرصدة اللاعبين",
+      value: sar(d.credit_total),
+    },
+  ];
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: ROW, gap: 8 }}>
+        {stats.map((x) => (
+          <View
+            key={x.id}
+            style={[s.card, { flex: 1, alignItems: "center", gap: 2 }]}
+            testID={x.id}
+          >
+            <Txt weight="bold" size={16} color={colors.brand}>
+              {x.value}
+            </Txt>
+            <Txt
+              size={11}
+              color={colors.onSurfaceSecondary}
+              style={{ textAlign: "center" }}
+            >
+              {x.label}
+            </Txt>
+          </View>
+        ))}
+      </View>
+      <Txt size={12} color={colors.muted}>
+        الرسوم {sar(d.fee)} لكل تأكيد • حد المستحقات {sar(d.limit)} (عدّلها من
+        الإعدادات)
+      </Txt>
+      {d.users.length === 0 ? (
+        <EmptyState
+          testID="fees-empty"
+          icon="cash-check"
+          title="لا توجد مستحقات"
+        />
+      ) : (
+        d.users.map((u) => (
+          <View
+            key={u.id}
+            style={[s.card, { flexDirection: ROW, alignItems: "center" }]}
+            testID={`fees-user-${u.id}`}
+          >
+            <View style={{ flex: 1 }}>
+              <Txt weight="bold" size={14}>
+                {u.name}
+              </Txt>
+              <Txt size={11} color={colors.muted}>
+                {u.email}
+                {u.blocked ? " • محظور حتى السداد" : ""}
+              </Txt>
+            </View>
+            <Txt
+              weight="bold"
+              size={15}
+              color={u.blocked ? colors.error : colors.warning}
+            >
+              {sar(u.dues)}
+            </Txt>
+          </View>
+        ))
+      )}
+    </View>
+  );
+}

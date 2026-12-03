@@ -4,16 +4,26 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Literal, Optional
 
 from bson import ObjectId
-from fastapi import APIRouter, HTTPException, Query, Request
+import os
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 from pymongo import ASCENDING, IndexModel
 from pymongo.errors import DuplicateKeyError
 
+import fees
 import store
 from server import (AUDIENCE_AR, AUDIENCE_FOR, INDEXES, BaseDocument, CurrentUser, User, db, hash_password, notify, now_iso, oid)
 from seed_data import GAMES
 
 router = APIRouter(prefix="/api")
+SUBSCRIPTIONS_ENABLED = os.environ.get("SUBSCRIPTIONS_ENABLED", "false").lower() == "true"
+
+
+def subs_on():
+    """Venue plans / subscriptions / negotiations are disabled for now (feature flag)."""
+    if not SUBSCRIPTIONS_ENABLED:
+        raise HTTPException(404, "الاشتراكات غير متاحة حالياً")
 KSA = timezone(timedelta(hours=3))
 HOLD_MINUTES = 20  # unpaid card bookings hold the slot this long
 AMENITIES = ["مواقف", "غرف تبديل", "دورات مياه", "إنارة ليلية", "مدرجات", "كافيه", "مصلى", "واي فاي", "تكييف", "عشب صناعي"]
@@ -142,6 +152,7 @@ class Booking(BaseDocument):
     commission_percent: float = 0
     commission: float = 0
     refund_required: bool = False
+    collected: float = 0  # paid in-app by activity participants (cost split)
     cancel_reason: str = ""
     session_id: Optional[str] = None
     created_at: str = Field(default_factory=now_iso)
@@ -359,11 +370,11 @@ async def list_venues(sport: Optional[str] = None, region: Optional[str] = None,
 async def get_venue(vid: str):
     v = Venue.from_mongo(await load(db.venues, vid, "الملعب غير موجود"))
     courts = [Court.from_mongo(c) for c in await db.courts.find({"venue_id": v.id}).to_list(200)]
-    plans = [Plan.from_mongo(p) for p in await db.plans.find({"venue_id": v.id}).sort("price", 1).to_list(200)]
+    plans = [Plan.from_mongo(p) for p in await db.plans.find({"venue_id": v.id}).sort("price", 1).to_list(200)] if SUBSCRIPTIONS_ENABLED else []
     return venue_out(v, courts, plans)
 
 
-@router.get("/plans/{pid}")
+@router.get("/plans/{pid}", dependencies=[Depends(subs_on)])
 async def get_plan(pid: str):
     p = Plan.from_mongo(await load(db.plans, pid, "الباقة غير موجودة"))
     v = await db.venues.find_one({"_id": ObjectId(p.venue_id)}, {"name": 1})
@@ -391,6 +402,9 @@ async def create_booking(body: BookingIn, request: Request, user: CurrentUser):
     if not (c.active and v.active):
         raise HTTPException(400, "الملعب غير متاح للحجز حالياً")
     check_gender(user, c.gender)
+    if body.payment_method != "venue":
+        raise HTTPException(400, "إيجار الملعب يُدفع نقداً في الملعب")
+    await fees.check_debt(user.id)
     try:
         d = date.fromisoformat(body.date)
     except ValueError:
@@ -416,7 +430,8 @@ async def create_booking(body: BookingIn, request: Request, user: CurrentUser):
         raise HTTPException(409, "هذا الموعد محجوز للتو، اختر موعداً آخر")
     if body.payment_method == "venue":
         await booking_confirmed(b)
-        return {"booking": b.model_dump(), "checkout_url": None}
+        fee = await fees.charge_fee(user.id, f"تأكيد حجز {c.name}", b.id)
+        return {"booking": b.model_dump(), "checkout_url": None, "fee": fee}
     try:
         session = await store.start_checkout(request, b.price, body.return_url, "booking", b.id, user.id)
     except HTTPException:
@@ -466,7 +481,8 @@ async def my_bookings(user: CurrentUser):
 @router.post("/bookings/{bid}/cancel")
 async def user_cancel_booking(bid: str, user: CurrentUser):
     res = await db.bookings.find_one_and_update(
-        {"_id": oid(bid), "user_id": user.id, "payment_status": "unpaid", "status": {"$in": ["pending_payment", "confirmed"]}},
+        {"_id": oid(bid), "user_id": user.id, "payment_status": "unpaid",
+         "status": {"$in": ["pending_payment", "confirmed"]}},
         {"$set": {"status": "cancelled", "active_slot": False, "cancel_reason": "ألغاه اللاعب"}})
     if not res:
         raise HTTPException(400, "لا يمكن إلغاء هذا الحجز من التطبيق، تواصل مع الملعب")
@@ -485,7 +501,7 @@ async def manage_venue(user: CurrentUser):
         return {"venue": None, "partner": {"company_name": p.company_name, "city": p.city}}
     v = Venue.from_mongo(doc)
     courts = [Court.from_mongo(c) for c in await db.courts.find({"venue_id": v.id}).to_list(200)]
-    plans = [Plan.from_mongo(x) for x in await db.plans.find({"venue_id": v.id}).sort("created_at", 1).to_list(200)]
+    plans = [Plan.from_mongo(x) for x in await db.plans.find({"venue_id": v.id}).sort("created_at", 1).to_list(200)] if SUBSCRIPTIONS_ENABLED else []
     out = venue_out(v, courts)
     out["courts"] = [c.model_dump() for c in courts]
     out["plans"] = [x.model_dump() for x in plans]
@@ -565,17 +581,22 @@ async def venue_cancel_booking(bid: str, body: CancelIn, user: CurrentUser):
     if not doc or doc["status"] == "cancelled":
         raise HTTPException(400, "لا يمكن إلغاء هذا الحجز")
     paid = doc["payment_status"] == "paid"
+    act = await db.activities.find_one({"booking_id": bid})
+    await fees.refund_fees([bid] + ([str(act["_id"])] if act else []), f"ألغى {v.name} الحجز")
+    if act:  # tell the players of the linked activity
+        for uid in set(act["participants"]) - {doc["user_id"]}:
+            await notify(uid, "booking", "أُلغي حجز الملعب", f"ألغى {v.name} حجز «{act['title']}»", str(act["_id"]))
     await db.bookings.update_one({"_id": doc["_id"]}, {"$set": {"status": "cancelled", "active_slot": False, "refund_required": paid,
                                                                "cancel_reason": body.reason or "ألغاه الملعب"}})
     await notify(doc["user_id"], "booking", "تم إلغاء حجزك",
                  f"ألغى {v.name} حجزك يوم {doc['date']} الساعة {doc['start']}" + (f": {body.reason}" if body.reason else "") +
                  (" — سيتم استرداد المبلغ" if paid else ""), bid)
     if paid:
-        await store.notify_owners("admin_order", "حجز يحتاج استرداد", f"ألغى {v.name} حجزاً مدفوعاً #{bid[-6:]} بقيمة {doc['price']:g} ر.س", None)
+        await store.notify_owners("admin_order", "حجز يحتاج استرداد", f"ألغى {v.name} حجزاً مدفوعاً #{bid[-6:]} — استرداد {doc['price']:g} ر.س", None)
     return {"ok": True}
 
 
-@router.post("/manage/venue/plans")
+@router.post("/manage/venue/plans", dependencies=[Depends(subs_on)])
 async def add_plan(body: PlanIn, user: CurrentUser):
     v = await my_venue(user)
     p = Plan(venue_id=v.id, **body.model_dump())
@@ -584,7 +605,7 @@ async def add_plan(body: PlanIn, user: CurrentUser):
     return p.model_dump()
 
 
-@router.put("/manage/venue/plans/{pid}")
+@router.put("/manage/venue/plans/{pid}", dependencies=[Depends(subs_on)])
 async def update_plan(pid: str, body: PlanIn, user: CurrentUser):
     v = await my_venue(user)
     res = await db.plans.find_one_and_update({"_id": oid(pid), "venue_id": v.id}, {"$set": body.model_dump()}, return_document=True)
@@ -593,7 +614,7 @@ async def update_plan(pid: str, body: PlanIn, user: CurrentUser):
     return Plan.from_mongo(res).model_dump()
 
 
-@router.delete("/manage/venue/plans/{pid}")
+@router.delete("/manage/venue/plans/{pid}", dependencies=[Depends(subs_on)])
 async def delete_plan(pid: str, user: CurrentUser):
     v = await my_venue(user)
     res = await db.plans.delete_one({"_id": oid(pid), "venue_id": v.id})
@@ -602,14 +623,14 @@ async def delete_plan(pid: str, user: CurrentUser):
     return {"ok": True}
 
 
-@router.get("/manage/venue/subscriptions")
+@router.get("/manage/venue/subscriptions", dependencies=[Depends(subs_on)])
 async def venue_subscriptions(user: CurrentUser):
     v = await my_venue(user)
     docs = await db.subscriptions.find({"venue_id": v.id, "status": {"$ne": "pending_payment"}}).sort("created_at", -1).to_list(500)
     return [Subscription.from_mongo(d).model_dump() for d in docs]
 
 
-@router.get("/manage/venue/negotiations")
+@router.get("/manage/venue/negotiations", dependencies=[Depends(subs_on)])
 async def venue_negotiations(user: CurrentUser):
     v = await my_venue(user)
     docs = await db.negotiations.find({"venue_id": v.id}).sort("updated_at", -1).to_list(500)
@@ -636,7 +657,7 @@ async def checkout_subscription(request: Request, s: Subscription, return_url: O
     return {"subscription": s.model_dump(), "checkout_url": session.url, "session_id": session.session_id}
 
 
-@router.post("/subscriptions")
+@router.post("/subscriptions", dependencies=[Depends(subs_on)])
 async def subscribe(body: SubscribeIn, request: Request, user: CurrentUser):
     plan = Plan.from_mongo(await load(db.plans, body.plan_id, "الباقة غير موجودة"))
     if not plan.active:
@@ -669,14 +690,14 @@ async def on_subscription_expired(tx: dict):
     await db.subscriptions.update_one({"_id": ObjectId(tx["ref_id"]), "status": "pending_payment"}, {"$set": {"status": "cancelled"}})
 
 
-@router.get("/subscriptions/mine")
+@router.get("/subscriptions/mine", dependencies=[Depends(subs_on)])
 async def my_subscriptions(user: CurrentUser):
     docs = await db.subscriptions.find({"user_id": user.id, "status": {"$ne": "pending_payment"}}).sort("created_at", -1).to_list(200)
     return [Subscription.from_mongo(d).model_dump() for d in docs]
 
 
 # ---------- Negotiations ----------
-@router.post("/negotiations")
+@router.post("/negotiations", dependencies=[Depends(subs_on)])
 async def start_negotiation(body: NegotiationIn, user: CurrentUser):
     plan = Plan.from_mongo(await load(db.plans, body.plan_id, "الباقة غير موجودة"))
     v = Venue.from_mongo(await load(db.venues, plan.venue_id, "الملعب غير موجود"))
@@ -692,7 +713,7 @@ async def start_negotiation(body: NegotiationIn, user: CurrentUser):
     return n.model_dump()
 
 
-@router.get("/negotiations/mine")
+@router.get("/negotiations/mine", dependencies=[Depends(subs_on)])
 async def my_negotiations(user: CurrentUser):
     docs = await db.negotiations.find({"user_id": user.id}).sort("updated_at", -1).to_list(200)
     return [Negotiation.from_mongo(d).model_dump() for d in docs]
@@ -708,14 +729,14 @@ def negotiation_role(n: Negotiation, user: User) -> str:
     raise HTTPException(404, "التفاوض غير موجود")
 
 
-@router.get("/negotiations/{nid}")
+@router.get("/negotiations/{nid}", dependencies=[Depends(subs_on)])
 async def get_negotiation(nid: str, user: CurrentUser):
     n = Negotiation.from_mongo(await load(db.negotiations, nid, "التفاوض غير موجود"))
     plan = await db.plans.find_one({"_id": ObjectId(n.plan_id)})
     return {**n.model_dump(), "my_role": negotiation_role(n, user), "plan": Plan.from_mongo(plan).model_dump() if plan else None}
 
 
-@router.post("/negotiations/{nid}/respond")
+@router.post("/negotiations/{nid}/respond", dependencies=[Depends(subs_on)])
 async def respond_negotiation(nid: str, body: RespondIn, user: CurrentUser):
     n = Negotiation.from_mongo(await load(db.negotiations, nid, "التفاوض غير موجود"))
     role = negotiation_role(n, user)
@@ -756,7 +777,7 @@ async def respond_negotiation(nid: str, body: RespondIn, user: CurrentUser):
     return await get_negotiation(nid, user)
 
 
-@router.post("/negotiations/{nid}/pay")
+@router.post("/negotiations/{nid}/pay", dependencies=[Depends(subs_on)])
 async def pay_negotiation(nid: str, body: PayIn, request: Request, user: CurrentUser):
     n = Negotiation.from_mongo(await load(db.negotiations, nid, "التفاوض غير موجود"))
     if n.user_id != user.id or n.status != "agreed":
@@ -775,8 +796,8 @@ async def pay_negotiation(nid: str, body: PayIn, request: Request, user: Current
 async def admin_venues_activity(user: CurrentUser):
     store.require_owner(user)
     b = await db.bookings.find({"status": {"$ne": "pending_payment"}}).sort("created_at", -1).to_list(300)
-    s = await db.subscriptions.find({"status": {"$ne": "pending_payment"}}).sort("created_at", -1).to_list(300)
-    n = await db.negotiations.find().sort("updated_at", -1).to_list(300)
+    s = await db.subscriptions.find({"status": {"$ne": "pending_payment"}}).sort("created_at", -1).to_list(300) if SUBSCRIPTIONS_ENABLED else []
+    n = await db.negotiations.find().sort("updated_at", -1).to_list(300) if SUBSCRIPTIONS_ENABLED else []
     return {"bookings": [Booking.from_mongo(x).model_dump() for x in b], "subscriptions": [Subscription.from_mongo(x).model_dump() for x in s],
             "negotiations": [Negotiation.from_mongo(x).model_dump() for x in n]}
 
@@ -825,6 +846,8 @@ async def seed_demo_venue():
     for name, sport, gender, price in DEMO_COURTS:
         size, cap = DEMO_SIZE[sport]
         await db.courts.insert_one(Court(venue_id=vid, name=name, sport=sport, gender=gender, price_per_hour=price, size_label=size, capacity=cap).to_mongo())
+    if not SUBSCRIPTIONS_ENABLED:
+        return
     await db.plans.insert_one(Plan(venue_id=vid, title="اشتراك بادل الشهري", description="8 حصص بادل خلال شهر لشخص واحد",
                                    duration_value=1, duration_unit="months", sessions=8, price=900, max_people=1).to_mongo())
     await db.plans.insert_one(Plan(venue_id=vid, title="باقة الفريق - كرة قدم", description="حصص غير محدودة لفريق حتى 10 لاعبين لمدة شهر (حسب التوفر)",

@@ -249,7 +249,7 @@ class TestVenues:
         assert venue["id"] not in [v["id"] for v in requests.get(f"{API}/venues", params={"sport": "chess"}).json()]
         assert venue["id"] in [v["id"] for v in requests.get(f"{API}/venues", params={"city": venue["city"]}).json()]
         assert requests.get(f"{API}/venues", params={"region": "غير موجودة"}).json() == []
-        assert len(venue["courts"]) >= 4 and len(venue["plans"]) >= 2 and venue["min_price"] == 200
+        assert len(venue["courts"]) >= 4 and venue["plans"] == [] and venue["min_price"] == 200  # iteration 9: SUBSCRIPTIONS_ENABLED=false → no plans
         assert requests.get(f"{API}/venues/{ObjectId()}").status_code == 404
 
     def test_slots_and_venue_booking(self, H, venue):
@@ -300,12 +300,7 @@ class TestVenues:
     def test_stripe_booking_and_contract_commission(self, H, venue):
         c = court(venue, "padel", "men"); day = future_day(12)
         r = book(H["player"], c["id"], day, "17:00", "stripe")
-        assert r.status_code == 200, r.text
-        d = r.json()
-        assert d["checkout_url"].startswith("https://checkout.stripe.com") and d["booking"]["status"] == "pending_payment"
-        assert "17:00" not in [s["start"] for s in requests.get(f"{API}/courts/{c['id']}/slots", params={"date": day}).json()]  # held
-        with open(STATE_FILE, "w") as f:
-            json.dump({"booking_session": d["session_id"], "booking_url": d["checkout_url"], "booking_id": d["booking"]["id"]}, f)
+        assert r.status_code == 400 and "نقداً" in r.json()["detail"]  # iteration 9: card bookings removed (rent is cash at venue)
         pid = venue["partner_id"]
         r = requests.put(f"{API}/admin/partners/{pid}/contract", headers=H["owner"], json={"commission_percent": 7, "discount_percent": 0, "monthly_fee": 0, "start_date": "2026-12-03"})
         assert r.status_code == 200, r.text
@@ -324,8 +319,9 @@ class TestVenueManage:
         assert requests.get(f"{API}/manage/venue", headers=H["player"]).status_code == 403
         d = requests.get(f"{API}/manage/venue", headers=H["venue"]).json()
         assert d["venue"] and len(d["venue"]["courts"]) >= 4
-        for p in ("subscriptions", "negotiations", "bookings"):
-            assert requests.get(f"{API}/manage/venue/{p}", headers=H["venue"]).status_code == 200
+        assert requests.get(f"{API}/manage/venue/bookings", headers=H["venue"]).status_code == 200
+        for p in ("subscriptions", "negotiations"):  # iteration 9: subscriptions disabled
+            assert requests.get(f"{API}/manage/venue/{p}", headers=H["venue"]).status_code == 404
 
     def test_courts_and_plans_crud(self, H):
         v = requests.get(f"{API}/manage/venue", headers=H["venue"]).json()["venue"]
@@ -351,15 +347,11 @@ class TestVenueManage:
             requests.put(f"{API}/manage/venue", headers=H["venue"], json={**body, "sports": orig_sports})
         assert requests.get(f"{API}/manage/venue", headers=H["venue"]).json()["venue"]["sports"] == orig_sports
         pb = {"title": "TEST_باقة", "duration_value": 1, "duration_unit": "months", "price": 300, "max_people": 2}
-        r = requests.post(f"{API}/manage/venue/plans", headers=H["venue"], json=pb)
-        assert r.status_code == 200
-        pid = r.json()["id"]; CREATED["plans"].append(pid)
-        assert requests.put(f"{API}/manage/venue/plans/{pid}", headers=H["venue"], json={**pb, "price": 350}).json()["price"] == 350
-        assert requests.delete(f"{API}/manage/venue/plans/{pid}", headers=H["venue"]).status_code == 200
-        assert requests.get(f"{API}/plans/{pid}").status_code == 404
+        assert requests.post(f"{API}/manage/venue/plans", headers=H["venue"], json=pb).status_code == 404  # iteration 9: plans disabled
 
 
 # ---------- Negotiations & subscriptions ----------
+@pytest.mark.skip(reason="iteration 9: venue subscriptions/plans/negotiation disabled (SUBSCRIPTIONS_ENABLED=false)")
 class TestNegotiations:
     def test_full_negotiation_to_pay(self, H, venue):
         plan = venue["plans"][-1]

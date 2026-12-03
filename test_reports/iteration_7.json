@@ -1,0 +1,44 @@
+{
+  "summary": "Retest of the Phase 4 fixes plus a short regression. Stripe share payments were made with real test-card checkouts (4 sessions). Working now: one pending share per user (old session superseded), unique paid index, payers list has no duplicates, pay-share cap at creation, PATCH share >cost_total returns 400, share locked after first payment, organizer can pay share, user cancel blocked when collected>0 (allowed when 0), venue cancel with collected>0 (refund_required, each payer notified with type booking, owner and organizer notified), complaint relation rule (403 / join-request relation OK), duplicate complaint 400, threshold alert. UI: «تم قفل النصيب بعد أول دفعة» shown and share input hidden; share input sits above the bottom bar; cap error toast; admin title «لوحة المالك»; photo panel stays open with toast. Regression: phase4 suite 16/16 (complaint tests updated), phase3 21/21, seed login without pledge gate, explore and store home load. Still open: 3 backend gaps in the double-charge/overpay handling and 1 UI layout bug.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/activities/{id}/pay-share + on_share_paid (social.py:253-271)", "issue": "Problem: when a player pays only the OLD (superseded) checkout, the payment is never counted. Repro: user d opened 2 checkouts and paid only the first. There is no paid share_payment for d, d still shows as unpaid, and d cannot pay again because the booking is now over-collected. Cause: superseding deletes the old share record, so on_share_paid() finds nothing and only sends the owner a refund alert. Suggested fix: keep the old record (status 'superseded') and do not delete it. In on_share_paid, if the user has no paid share yet, mark this record paid and count it. Only flag a refund when a paid share already exists.", "priority": "HIGH"},
+      {"endpoint": "POST /api/activities/{id}/pay-share", "issue": "Problem: booking.collected can go above the booking price. The cap only checks collected+share when a checkout starts and ignores other players' pending checkouts. Repro: price 250, share 150; b and c both opened checkouts while collected was 0, both paid, collected=300 and paid_total=300; the UI shows «تم دفع 300 من 250 ريال». Suggested fix: include pending shares in the cap, or re-check when payment arrives (mark it 'duplicate'/refund if it would go over the price). Also consider capping share at cost_total/max_participants.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "on_share_paid (record-not-found branch)", "issue": "The user who was charged twice gets no notification; only owners do. The owner alert «جلسة دفع نصيب قديمة دُفعت (150 ر.س)» has no user name, activity or session id, so the owner cannot tell whom to refund. Use tx['user_id'] and tx['session_id'] in the alert and notify the user."},
+      {"endpoint": "GET /api/payments/status/{superseded session}", "issue": "Returns activity_id null and order_status null because the share record was deleted. The payment-result screen cannot link back to the activity."},
+      {"endpoint": "POST /api/manage/venue/bookings/{id}/cancel", "issue": "Only players with status=paid shares are notified. A player whose old, superseded payment was flagged is not included. After the cancel, the linked activity still shows booking_id and the cost card (paid_total 300 of 250)."},
+      {"endpoint": "POST /api/complaints", "issue": "The duplicate check is find-then-insert with no unique index, so two concurrent requests can both succeed. Complaints with activity_id=None count as a separate key, so the same user can file one per activity plus one without an activity."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ProfilePhoto in profile tab header row (app/(tabs)/profile.tsx:56)", "issue": "Opening the photo panel breaks the header card. The panel is rendered inside the ROW next to the name column, so the name and email disappear, the card grows to about 700px, and the avatar moves partly off-screen (x=-14). Suggested fix: render the panel below the header row at full width, outside the row.", "testID": "profile-photo-panel", "priority": "medium"},
+      {"component": "CostSplit pay button", "issue": "«ادفع نصيبك» still shows when paid_total >= total. Tapping it only gives the toast «تم تحصيل كامل تكلفة الحجز». Hide or disable it when the booking is fully collected.", "testID": "cost-pay-share", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase4_fixes_setup.py", "/app/backend/tests/test_phase4_fixes_verify.py", "/app/backend/tests/p4fix_ui_seed.py", "/app/backend/tests/p4fix_cleanup.py", "/app/backend/tests/test_phase4_social_api.py", "/app/test_reports/pytest/p4fix_setup.xml", "/app/test_reports/pytest/phase4_iter7.xml", "/app/test_reports/pytest/phase3_iter7.xml"],
+  "action_items": [
+    "on_share_paid: if a superseded or old session is paid and the user has no paid share, count it. Do not delete the old record; mark it superseded so it can be matched later.",
+    "Stop booking.collected going above the price: check again when payment arrives and flag the extra as duplicate/refund, or reserve the amount for pending shares.",
+    "Notify the user on duplicate/superseded payments, and put user name, activity and session id in the owner refund alert.",
+    "Profile tab: move the ProfilePhoto panel out of the header row.",
+    "Hide «ادفع نصيبك» when paid_total >= cost total.",
+    "Optional: unique index on complaints (complainant_id, target_id, activity_id)."
+  ],
+  "critical_code_review_comments": [
+    "social.py:255 deletes the pending share when superseded, which loses the link needed to count or refund a late payment of the old session.",
+    "venues.py is 841 lines and store.py 973 lines, still over 700.",
+    "test_phase4_social_api TestPledge bumps settings.pledge_version twice per run. Seed users must be re-synced afterwards (p4fix_cleanup.py does this)."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase4_social_api.py (complaint tests now create a shared activity / join request, assert 403 for no relation and 400 for duplicate same-activity complaint)", "/app/backend/tests/test_phase4_fixes_setup.py (new)", "/app/backend/tests/test_phase4_fixes_verify.py (new)", "/app/backend/tests/p4fix_ui_seed.py (new)", "/app/backend/tests/p4fix_cleanup.py (new)"],
+  "success_rate": {"backend": "Fix tests 18/21 (3 failures = the 2 high and 1 minor gaps above); phase4 suite 16/16; phase3 21/21", "frontend": "~90%: all requested fix UIs verified; profile photo panel layout bug and pay button still showing when fully collected"},
+  "seed_data_creation": "Created 11 TEST_ users (test_fx*_e5e974, test_*), activities, 4 pay-at-venue bookings, share_payments, complaints, messages, ratings, notifications and payment_transactions. All were deleted by id with p4fix_cleanup.py. Also deleted the 2 owner duplicate alerts and the leftovers from the phase3 suite (2 pending subscriptions, 4 payment_transactions, 1 agreed negotiation, 49 notifications created in this run's window). Settings: threshold 3, default pledge text, pledge_version is now 7. All 6 seed users are set to pledge_version 7 and active and log in without the pledge gate. Demo venue still has 4 courts and 2 plans. banned_emails is empty.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Flow: run setup tests/test_phase4_fixes_setup.py (writes /tmp/p4fix_state.json with sessions b/c/d [old,new]). Then pay these on checkout.stripe.com with an iframe 'elements-inner-habanero' (see stripe_pay_helper.txt; the browser tool can read /tmp files): b[0], b[1], c[1], d[0]. Then run tests/test_phase4_fixes_verify.py -k 'not VenueCancel', the UI checks, -k VenueCancel, and finally python tests/p4fix_cleanup.py /tmp/p4fix_state.json /tmp/phase4_state.json. Run pytest with env: set -a; . ./.env; . /app/mobile/.env; set +a; -n 0."
+}

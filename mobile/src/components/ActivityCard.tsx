@@ -6,7 +6,7 @@ import { Activity } from "@/src/api";
 import { AUDIENCE_AR } from "@/src/components/ProfileFields";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Icon, ROW, Txt } from "@/src/ui";
+import { Badge, Icon, ROW, Txt } from "@/src/ui";
 
 export function AudienceBadge({ audience, testID }: { audience: Activity["audience"]; testID?: string }) {
   const { colors } = useTheme();
@@ -39,6 +39,7 @@ export function ActivityCard({ a, testID }: { a: Activity; testID?: string }) {
         </Txt>
         <View style={{ flexDirection: ROW, alignItems: "center", gap: 6 }}>
           <AudienceBadge audience={a.audience} testID={`${id}-audience`} />
+          {a.status === "confirmed" && <Badge label="مؤكدة ✓" color={colors.success} testID={`${id}-confirmed`} />}
           <Txt weight="semi" size={11} color={colors.brand} numberOfLines={1} style={{ flex: 1 }}>
             {game?.name ?? ""} • {remote ? "عن بُعد" : "حضوري"}
           </Txt>

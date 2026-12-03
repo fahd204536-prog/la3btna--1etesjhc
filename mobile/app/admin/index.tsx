@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { Redirect, router, useFocusEffect } from "expo-router";
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Switch, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, Partner } from "@/src/api";
 import { useAuth } from "@/src/auth";
-import { AdminTabs, CategoriesManager, ContractEditor, VenuesActivity } from "@/src/components/AdminPanels";
+import { AdminTabs, CategoriesManager, ComplaintsPanel, ContractEditor, FeesPanel, SettingsPanel, VenuesActivity } from "@/src/components/AdminPanels";
 import { OrdersManager, ProductsManager } from "@/src/components/StoreManagers";
 import { VENUE_TYPES } from "@/src/cart";
 import { formatAgo, useGames } from "@/src/hooks";
@@ -165,13 +165,14 @@ export default function Admin() {
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const [tab, setTab] = useState<"applications" | "partners" | "products" | "orders" | "categories" | "games" | "venues">("applications");
+  const { tab: initialTab } = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<"applications" | "partners" | "products" | "orders" | "categories" | "games" | "venues" | "complaints" | "settings" | "fees">(initialTab === "complaints" ? "complaints" : "applications");
   if (!user) return <Redirect href="/auth" />;
   if (user.role !== "owner") return <Redirect href="/(tabs)/store" />;
   return (
     <View style={s.root}>
       <ScreenBackground variant="silk" />
-      <ScreenHeader title="إدارة المتجر" subtitle="الشراكات، الطلبات، التصنيفات والملاعب" onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/store"))} />
+      <ScreenHeader title="لوحة المالك" subtitle="الشراكات، الطلبات، الملاعب، الشكاوى والإعدادات" onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/store"))} />
       <AdminTabs
         value={tab}
         onChange={setTab}
@@ -182,7 +183,10 @@ export default function Admin() {
           { key: "products", label: "البراند", icon: "crown-outline" },
           { key: "categories", label: "التصنيفات", icon: "shape-outline" },
           { key: "venues", label: "الملاعب", icon: "stadium-variant" },
+          { key: "fees", label: "الرسوم", icon: "cash-multiple" },
+          { key: "complaints", label: "الشكاوى", icon: "flag-outline" },
           { key: "games", label: "الألعاب", icon: "gamepad-variant-outline" },
+          { key: "settings", label: "الإعدادات", icon: "cog-outline" },
         ]}
       />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 24 }}>
@@ -193,6 +197,9 @@ export default function Admin() {
         {tab === "categories" && <CategoriesManager />}
         {tab === "venues" && <VenuesActivity />}
         {tab === "games" && <GamesSettings />}
+        {tab === "complaints" && <ComplaintsPanel />}
+        {tab === "fees" && <FeesPanel />}
+        {tab === "settings" && <SettingsPanel />}
       </KeyboardAwareScrollView>
     </View>
   );

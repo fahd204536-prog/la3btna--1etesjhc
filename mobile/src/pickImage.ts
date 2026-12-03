@@ -10,16 +10,18 @@ export function usePickImage() {
   const [uploading, setUploading] = useState(false);
   const [blocked, setBlocked] = useState(false);
 
-  const pick = async (aspect: [number, number] = [16, 9]): Promise<string | null> => {
-    let perm = await ImagePicker.getMediaLibraryPermissionsAsync();
-    if (!perm.granted && perm.canAskAgain) perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  const pick = async (aspect: [number, number] = [16, 9], source: "library" | "camera" = "library"): Promise<string | null> => {
+    const cam = source === "camera";
+    let perm: ImagePicker.PermissionResponse & { accessPrivileges?: string } = cam ? await ImagePicker.getCameraPermissionsAsync() : await ImagePicker.getMediaLibraryPermissionsAsync();
+    if (!perm.granted && perm.canAskAgain) perm = cam ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted && perm.accessPrivileges !== "limited") {
       setBlocked(!perm.canAskAgain);
-      toast("نحتاج إذن الصور لإضافة الصور", "error");
+      toast(cam ? "نحتاج إذن الكاميرا لالتقاط الصورة" : "نحتاج إذن الصور لإضافة الصور", "error");
       return null;
     }
     setBlocked(false);
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, allowsEditing: true, aspect });
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.8, allowsEditing: true, aspect };
+    const res = cam ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (res.canceled || !res.assets[0]) return null;
     const a = res.assets[0];
     setUploading(true);

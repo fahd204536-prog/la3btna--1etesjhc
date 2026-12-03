@@ -60,7 +60,7 @@ export default function Create() {
   const { data: regions } = useRegions();
   const [f, setF] = useState(initial);
   // Prefill from a venue booking ("أنشئ نشاطاً لهذا الحجز")
-  const params = useLocalSearchParams<{ venue_id?: string; sport?: string; date?: string; start?: string; audience?: string; title?: string; max?: string }>();
+  const params = useLocalSearchParams<{ venue_id?: string; booking_id?: string; sport?: string; date?: string; start?: string; audience?: string; title?: string; max?: string }>();
   useEffect(() => {
     if (!params.venue_id) return;
     api<Venue>(`/venues/${params.venue_id}`)
@@ -144,6 +144,7 @@ export default function Create() {
           starts_at: ksaTime(DAYS[f.day], t).toISOString(),
           max_participants: f.max,
           audience: separate ? f.audience : null,
+          booking_id: params.booking_id || null,
         },
       });
       qc.invalidateQueries({ queryKey: ["activities"] });
@@ -151,6 +152,7 @@ export default function Create() {
       toast("تم إنشاء الفعالية بنجاح");
       setF(initial);
       setErrors({});
+      if (params.venue_id) router.setParams({ venue_id: "", booking_id: "" });
       router.push(`/activity/${a.id}`);
     } catch (e: any) {
       toast(e.message, "error");

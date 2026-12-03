@@ -6,6 +6,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/src/auth";
+import { PledgeCheckbox } from "@/src/components/Pledge";
 import { ageFromIso, DobField, dobToIso, GenderField } from "@/src/components/ProfileFields";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Button, FONT, Icon, IconName, ROW, ScreenBackground, Segmented, Txt } from "@/src/ui";
@@ -33,6 +34,7 @@ export default function AuthScreen() {
   const [showPw, setShowPw] = useState(false);
   const [dob, setDob] = useState({ y: "", m: "", d: "" });
   const [gender, setGender] = useState<"" | "male" | "female">("");
+  const [pledge, setPledge] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -49,11 +51,12 @@ export default function AuthScreen() {
       if (!dobIso) return setError("اختر تاريخ ميلاد صحيح");
       if (age === null || age < 6 || age > 100) return setError("العمر يجب أن يكون بين 6 و 100 سنة");
       if (!gender) return setError("اختر الجنس");
+      if (!pledge) return setError("يجب الموافقة على التعهد لإنشاء الحساب");
     }
     setLoading(true);
     try {
       if (mode === "login") await login(email, password);
-      else await register(name.trim(), email, password, dobIso!, gender as "male" | "female");
+      else await register(name.trim(), email, password, dobIso!, gender as "male" | "female", pledge);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -123,6 +126,7 @@ export default function AuthScreen() {
             <>
               <DobField testID="auth-dob" value={dob} onChange={setDob} />
               <GenderField testID="auth-gender" value={gender} onChange={setGender} />
+              <PledgeCheckbox checked={pledge} onChange={setPledge} />
             </>
           )}
           {error ? (

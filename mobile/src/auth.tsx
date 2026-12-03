@@ -8,7 +8,7 @@ import { storage } from "@/src/utils/storage";
 type AuthState = {
   user: User | null | false; // null = checking, false = signed out
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string, dob: string, gender: "male" | "female") => Promise<void>;
+  register: (name: string, email: string, password: string, dob: string, gender: "male" | "female", pledge: boolean) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -53,8 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (email: string, password: string) =>
     finish(await api("/auth/login", { method: "POST", body: { email: email.trim(), password } }));
-  const register = async (name: string, email: string, password: string, dob: string, gender: "male" | "female") =>
-    finish(await api("/auth/register", { method: "POST", body: { name, email: email.trim(), password, dob, gender } }));
+  const register = async (name: string, email: string, password: string, dob: string, gender: "male" | "female", pledge: boolean) =>
+    finish(await api("/auth/register", { method: "POST", body: { name, email: email.trim(), password, dob, gender, pledge_accepted: pledge } }));
 
   return <AuthContext.Provider value={{ user, login, register, logout, refresh }}>{user === null ? <Loader /> : children}</AuthContext.Provider>;
 }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="12" time="4.599" timestamp="2026-12-03T09:37:00.159056+00:00" hostname="agent-env-d6b1e15e-de86-45b1-9ec0-a5dee1bad1f1"><testcase classname="tests.test_phase4_iter8_verify.TestSupersededOldSession" name="test_old_record_paid" time="1.485" /><testcase classname="tests.test_phase4_iter8_verify.TestSupersededOldSession" name="test_d_in_payers_and_cannot_pay_again" time="0.268" /><testcase classname="tests.test_phase4_iter8_verify.TestSupersededOldSession" name="test_both_paid_second_refund" time="0.692" /><testcase classname="tests.test_phase4_iter8_verify.TestSupersededOldSession" name="test_a2_paid_total" time="0.154" /><testcase classname="tests.test_phase4_iter8_verify.TestSupersededOldSession" name="test_a2_collected_equals_paid_total" time="0.001"><failure message="AssertionError: assert 100.0 &lt; 0.01&#10; +  where 100.0 = abs((200.0 - (2 * 50.0)))&#10; +    where 200.0 = &lt;built-in method get of dict object at 0xfa21857d0180&gt;('collected', 0)&#10; +      where &lt;built-in method get of dict object at 0xfa21857d0180&gt; = {'_id': ObjectId('6b1137ea95e56ac7e7f1c7d1'), 'venue_id': '6b11221464a9eede179d24d1', 'venue_name': 'ملعب النخبة - تجريبي', 'partner_id': '6b11221464a9eede179d24d0', ...}.get&#10;[+1 more line; full report in element text]">self = &lt;test_phase4_iter8_verify.TestSupersededOldSession object at 0xfa21869da210&gt;
+
+    def test_a2_collected_equals_paid_total(self):
+        print("a2 collected", bk(S["a2_booking"]).get("collected"))
+&gt;       assert abs(bk(S["a2_booking"]).get("collected", 0) - 2 * S["a2_share"]) &lt; 0.01
+E       AssertionError: assert 100.0 &lt; 0.01
+E        +  where 100.0 = abs((200.0 - (2 * 50.0)))
+E        +    where 200.0 = &lt;built-in method get of dict object at 0xfa21857d0180&gt;('collected', 0)
+E        +      where &lt;built-in method get of dict object at 0xfa21857d0180&gt; = {'_id': ObjectId('6b1137ea95e56ac7e7f1c7d1'), 'venue_id': '6b11221464a9eede179d24d1', 'venue_name': 'ملعب النخبة - تجريبي', 'partner_id': '6b11221464a9eede179d24d0', ...}.get
+E        +        where {'_id': ObjectId('6b1137ea95e56ac7e7f1c7d1'), 'venue_id': '6b11221464a9eede179d24d1', 'venue_name': 'ملعب النخبة - تجريبي', 'partner_id': '6b11221464a9eede179d24d0', ...} = bk('6b1137ea95e56ac7e7f1c7d1')
+
+tests/test_phase4_iter8_verify.py:85: AssertionError</failure></testcase><testcase classname="tests.test_phase4_iter8_verify.TestOverpay" name="test_second_payer_refunded" time="0.260" /><testcase classname="tests.test_phase4_iter8_verify.TestOverpay" name="test_paid_total_not_over" time="0.138" /><testcase classname="tests.test_phase4_iter8_verify.TestOverpay" name="test_collected_not_over_price" time="0.001"><failure message="assert 300.0 &lt;= (250.0 + 0.01)">self = &lt;test_phase4_iter8_verify.TestOverpay object at 0xfa21869dbb50&gt;
+
+    def test_collected_not_over_price(self):
+        col = bk(S["a1_booking"]).get("collected", 0)
+        print("a1 collected", col, "price", PRICE)
+&gt;       assert col &lt;= PRICE + 0.01
+E       assert 300.0 &lt;= (250.0 + 0.01)
+
+tests/test_phase4_iter8_verify.py:109: AssertionError</failure></testcase><testcase classname="tests.test_phase4_iter8_verify.TestOverpay" name="test_a3_collected" time="0.001"><failure message="assert 250.0 &lt; 0.01&#10; +  where 250.0 = abs((500.0 - 250.0))">self = &lt;test_phase4_iter8_verify.TestOverpay object at 0xfa21869e83d0&gt;
+
+    def test_a3_collected(self):
+        col = bk(S["a3_booking"]).get("collected", 0)
+        print("a3 collected", col)
+&gt;       assert abs(col - S["a3_price"]) &lt; 0.01
+E       assert 250.0 &lt; 0.01
+E        +  where 250.0 = abs((500.0 - 250.0))
+
+tests/test_phase4_iter8_verify.py:114: AssertionError</failure></testcase><testcase classname="tests.test_phase4_iter8_verify.TestMinor" name="test_status_old_session_has_activity" time="0.571" /><testcase classname="tests.test_phase4_iter8_verify.TestMinor" name="test_full_collected_pay_refused" time="0.383" /><testcase classname="tests.test_phase4_iter8_verify.TestMinor" name="test_complaint_unique_concurrent" time="0.486" /></testsuite></testsuites>

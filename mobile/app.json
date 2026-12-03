@@ -12,7 +12,8 @@
       "bundleIdentifier": "com.emergent.labtna.tr5bd9",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Show sports activities happening near you",
-        "NSPhotoLibraryUsageDescription": "Add photos of your products to the store"
+        "NSPhotoLibraryUsageDescription": "Add photos for your profile, store and venue",
+        "NSCameraUsageDescription": "Take a profile photo for your player card"
       }
     },
     "android": {
@@ -23,7 +24,8 @@
       "package": "com.emergent.labtna.tr5bd9",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "android.permission.CAMERA"
       ]
     },
     "web": {
@@ -57,7 +59,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Add photos of your products to the store"
+          "photosPermission": "Add photos for your profile, store and venue",
+          "cameraPermission": "Take a profile photo for your player card"
         }
       ]
     ],

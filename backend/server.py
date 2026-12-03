@@ -118,6 +118,12 @@ class User(BaseDocument):
     role: Literal["user", "partner", "owner"] = "user"
     dob: Optional[str] = None
     gender: Optional[Gender] = None
+    photo: str = ""
+    photo_visibility: Literal["all", "shared", "none"] = "all"
+    status: Literal["active", "suspended", "banned"] = "active"
+    suspended_until: Optional[str] = None
+    pledge_version: int = 0
+    pledge_accepted_at: Optional[str] = None
     created_at: str = Field(default_factory=now_iso)
 
 
@@ -147,6 +153,11 @@ class Activity(BaseDocument):
     organizer_id: str
     organizer_name: str
     participants: List[str] = []
+    status: Literal["open", "confirmed"] = "open"
+    confirmed_at: Optional[str] = None
+    booking_id: Optional[str] = None
+    cost_total: Optional[float] = None
+    share_amount: Optional[float] = None
     seed: bool = False
     created_at: str = Field(default_factory=now_iso)
 
@@ -186,6 +197,7 @@ class ProfileIn(BaseModel):
 class RegisterIn(ProfileIn):
     email: EmailStr
     password: str = Field(min_length=6)
+    pledge_accepted: bool = False
 
 
 class LoginIn(BaseModel):
@@ -207,6 +219,32 @@ class ActivityIn(BaseModel):
     starts_at: datetime
     max_participants: int = Field(ge=2, le=100)
     audience: Optional[Literal["men", "women"]] = None
+    booking_id: Optional[str] = None
+
+
+OLD_PLEDGE = "أتعهد بالالتزام بالمواعيد واحترام جميع المشاركين والحضور عند تأكيد مشاركتي، وأتحمّل إيقاف أو شطب حسابي عند تكرار المخالفات."
+DEFAULT_PLEDGE = OLD_PLEDGE + " وأتعهد بسداد رسوم تأكيد الحجز المستحقة عليّ داخل التطبيق."
+
+
+async def app_settings() -> dict:
+    doc = await db.settings.find_one({"key": "app"})
+    if not doc:
+        doc = {"key": "app", "pledge_text": DEFAULT_PLEDGE, "pledge_version": 1, "complaint_threshold": 3, "confirm_fee": 0.5, "debt_limit": 5}
+        await db.settings.update_one({"key": "app"}, {"$setOnInsert": doc}, upsert=True)
+    elif doc.get("pledge_text") == OLD_PLEDGE:  # one-time upgrade: pledge now covers confirmation fees → new version
+        doc.update(pledge_text=DEFAULT_PLEDGE, pledge_version=doc["pledge_version"] + 1, confirm_fee=doc.get("confirm_fee", 0.5), debt_limit=doc.get("debt_limit", 5))
+        await db.settings.update_one({"key": "app"}, {"$set": {k: doc[k] for k in ("pledge_text", "pledge_version", "confirm_fee", "debt_limit")}})
+    return doc
+
+
+def check_status(doc: dict):
+    """Banned / suspended accounts are blocked at login and on every authenticated request."""
+    st = doc.get("status", "active")
+    if st == "banned":
+        raise HTTPException(403, "تم شطب حسابك نهائياً بسبب مخالفات متكررة")
+    if st == "suspended" and (doc.get("suspended_until") or "") > now_iso():
+        until = (doc["suspended_until"] or "")[:10]
+        raise HTTPException(403, f"حسابك موقوف مؤقتاً حتى {until}")
 
 
 # ---------- Auth helpers ----------
@@ -234,6 +272,7 @@ async def get_current_user(request: Request) -> User:
     doc = await db.users.find_one({"_id": ObjectId(payload["sub"])})
     if not doc:
         raise HTTPException(401, "المستخدم غير موجود")
+    check_status(doc)
     return User.from_mongo(doc)
 
 
@@ -272,13 +311,39 @@ async def root():
 @api.post("/auth/register")
 async def register(body: RegisterIn):
     email = body.email.lower()
+    if not body.pledge_accepted:
+        raise HTTPException(400, "يجب الموافقة على التعهد لإنشاء الحساب")
+    if await db.banned_emails.find_one({"email": email}):
+        raise HTTPException(403, "لا يمكن التسجيل بهذا البريد الإلكتروني")
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "البريد الإلكتروني مستخدم مسبقاً")
+    cfg = await app_settings()
     user = User(name=body.name.strip(), email=email, password_hash=hash_password(body.password),
-                dob=body.dob.isoformat(), gender=body.gender)
+                dob=body.dob.isoformat(), gender=body.gender, pledge_version=cfg["pledge_version"], pledge_accepted_at=now_iso())
     res = await db.users.insert_one(user.to_mongo())
     user.id = str(res.inserted_id)
-    return {"token": create_token(user.id), "user": user.out()}
+    return {"token": create_token(user.id), "user": await me_out(user)}
+
+
+async def me_out(user: User) -> dict:
+    cfg = await app_settings()
+    d = user.out()
+    d["pledge_required"] = user.pledge_version < cfg["pledge_version"]
+    d["pledge_text"] = cfg["pledge_text"]
+    return d
+
+
+@api.get("/pledge")
+async def get_pledge():
+    cfg = await app_settings()
+    return {"text": cfg["pledge_text"], "version": cfg["pledge_version"]}
+
+
+@api.post("/auth/pledge")
+async def accept_pledge(user: CurrentUser):
+    cfg = await app_settings()
+    await db.users.update_one({"_id": ObjectId(user.id)}, {"$set": {"pledge_version": cfg["pledge_version"], "pledge_accepted_at": now_iso()}})
+    return {"ok": True}
 
 
 @api.post("/auth/login")
@@ -286,13 +351,14 @@ async def login(body: LoginIn):
     doc = await db.users.find_one({"email": body.email.lower()})
     if not doc or not verify_password(body.password, doc["password_hash"]):
         raise HTTPException(401, "البريد الإلكتروني أو كلمة المرور غير صحيحة")
+    check_status(doc)
     user = User.from_mongo(doc)
-    return {"token": create_token(user.id), "user": user.out()}
+    return {"token": create_token(user.id), "user": await me_out(user)}
 
 
 @api.get("/auth/me")
 async def me(user: CurrentUser):
-    return user.out()
+    return await me_out(user)
 
 
 @api.patch("/auth/me")
@@ -300,7 +366,7 @@ async def update_me(body: ProfileIn, user: CurrentUser):
     if user.gender and body.gender != user.gender:  # gender is locked once set (activities are gender-restricted)
         raise HTTPException(400, "لا يمكن تغيير الجنس بعد تحديده، تواصل مع الدعم")
     await db.users.update_one({"_id": ObjectId(user.id)}, {"$set": {"name": body.name.strip(), "dob": body.dob.isoformat(), "gender": body.gender}})
-    return User.from_mongo(await db.users.find_one({"_id": ObjectId(user.id)})).out()
+    return await me_out(User.from_mongo(await db.users.find_one({"_id": ObjectId(user.id)})))
 
 
 class GamePolicyIn(BaseModel):
@@ -367,6 +433,13 @@ async def create_activity(body: ActivityIn, user: CurrentUser):
     data["audience"] = audience
     if body.mode == "remote":
         data.update(lat=None, lng=None, district="")
+    if body.booking_id:  # cost split for a pay-at-venue booking owned by the organizer
+        b = await db.bookings.find_one({"_id": oid(body.booking_id), "user_id": user.id, "status": "confirmed"})
+        if not b or b["payment_status"] == "paid":
+            raise HTTPException(400, "الحجز غير صالح لتقسيم التكلفة")
+        if await db.activities.find_one({"booking_id": body.booking_id}):
+            raise HTTPException(400, "يوجد نشاط مرتبط بهذا الحجز")
+        data.update(cost_total=b["price"], share_amount=round(b["price"] / body.max_participants, 2))
     act = Activity(**data, starts_at=starts.astimezone(timezone.utc).isoformat(),
                    organizer_id=user.id, organizer_name=user.name, participants=[user.id])
     res = await db.activities.insert_one(act.to_mongo())
@@ -409,6 +482,9 @@ async def request_join(activity_id: str, user: CurrentUser):
             raise HTTPException(400, f"هذه الفعالية مخصصة {'للرجال' if act.audience == 'men' else 'للنساء'} فقط")
     if act.starts_at < datetime.now(timezone.utc).isoformat():
         raise HTTPException(400, "انتهى موعد الفعالية")
+    if act.booking_id:  # venue-linked activities need dues under the limit
+        import fees  # noqa: PLC0415
+        await fees.check_debt(user.id)
     existing = await db.join_requests.find_one({"activity_id": act.id, "user_id": user.id})
     if existing and existing["status"] != "rejected":
         raise HTTPException(400, "أرسلت طلباً مسبقاً")
@@ -441,6 +517,11 @@ async def incoming_requests(user: CurrentUser, activity_id: Optional[str] = None
         r["user_age"] = age_of(u.get("dob"))
         r["user_gender"] = u.get("gender")
         out.append(r)
+    import social  # noqa: PLC0415  (module imports server)
+    ppl = await social.people(user, [r["user_id"] for r in out])
+    for r in out:
+        r["user_photo"] = ppl.get(r["user_id"], {}).get("photo", "")
+        r["user_rating"] = ppl.get(r["user_id"], {}).get("rating")
     return out
 
 
@@ -467,6 +548,13 @@ async def decide(request_id: str, user: User, accept: bool):
         await db.join_requests.update_one({"_id": doc["_id"]}, {"$set": {"status": "accepted"}})
         await notify(jr.user_id, "request_accepted", "تم قبول طلبك",
                      f"تم قبولك في «{jr.activity_title}»", jr.activity_id)
+        if res.get("booking_id"):  # confirmation fee for venue-linked activities
+            import fees  # noqa: PLC0415
+            f = await fees.charge_fee(jr.user_id, f"تأكيد مشاركة «{jr.activity_title}»", jr.activity_id)
+            if f["added_to_dues"]:
+                await notify(jr.user_id, "dues", "أكّد حجزك — رسوم جدية", f"أُضيفت {f['added_to_dues']:g} ريال لمستحقاتك (ادفع الآن أو لاحقاً)", jr.activity_id)
+        if len(res["participants"]) >= res["max_participants"] and res.get("status", "open") != "confirmed":
+            await notify(user.id, "activity_full", "اكتمل العدد — أكّد المباراة", f"اكتمل عدد «{jr.activity_title}»، أكّد موعد اللعب", jr.activity_id)
         return {"status": "accepted", "participants_count": len(res["participants"])}
     await db.join_requests.update_one({"_id": doc["_id"]}, {"$set": {"status": "rejected"}})
     await notify(jr.user_id, "request_rejected", "تم رفض طلبك",
@@ -517,10 +605,14 @@ async def read_all(user: CurrentUser):
 
 import store  # noqa: E402  (imports names defined above)
 import venues  # noqa: E402
+import social  # noqa: E402
+import fees  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
 app.include_router(venues.router)
+app.include_router(social.router)
+app.include_router(fees.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,

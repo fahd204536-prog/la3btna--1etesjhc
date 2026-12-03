@@ -1,0 +1,54 @@
+{
+  "summary": "Phase 4 wrap-up tested end to end, using 5 real Stripe test-card (4242) dues checkouts: 3 through the API URLs and 1 through the UI; 1 earlier UI attempt failed because the test script left the ZIP field empty. Backend: the new fee suites passed 24/24 (setup 14, verify 10). Regression (phase4_social + phase3) passed 34 with 3 skipped after updating the tests. Working: card venue booking returns 400 «نقداً»; /pay-share is no longer routed; subscriptions, negotiations, plans and the manage plans/subs/negs endpoints return 404; venues show plans []. Fee 0.5 per booking goes to dues. 4 bookings bring dues to 2.0; paying charges 2.0, leaves dues 0 and sends a 'dues' notification. Paying 2.0 on 0.5 of dues leaves credit 1.5; the next 3 bookings use from_credit 0.5 each with no dues added; the 4th booking adds to dues again. Polling the status twice is idempotent. Ten bookings reach dues 5 (blocked); the 11th booking and a join request to a booking-linked activity return 402 «عليك مستحقات…»; after paying 5.0 the user is unblocked. Accepting a participant into a booking-linked activity adds 0.5 to their dues and sends a 'dues' notification. Share edits are capped at cost_total (400) and only the organizer can edit (403). A user can cancel their own cash booking. When the venue cancels, linked participants are notified and booking_cancelled is true. /admin/fees gives the totals and the per-user list and is limited to the owner (403 for others). Fee and limit settings save without bumping the pledge version. The pledge text ends with the new sentence and seed users are not prompted. UI at 390x844 works: the venue page has no plans section and shows the cash note; after confirming, the «أكّد حجزك — رسوم جدية 0.5 ريال» modal opens and pay later goes to /bookings. A booking paid from credit shows no modal. مستحقاتي shows 0.50 with «ادفع 2 ر.س»; Stripe returns to payment-result «تم سداد مستحقاتك»; the screen then shows dues 0, credit 1.50 and history «أُضيف للرصيد 1.5». A blocked user gets the 402 toast and is sent to /dues with the blocked banner, both when booking and when tapping activity-join-button. The cost card shows total, share and cash note, has no pay button, enforces the share cap toast, and saves the share. The profile has no اشتراكاتي link. Admin الرسوم shows the totals and user rows; settings has fee and limit fields; the admin الملاعب tab has no subscription or negotiation text. The venue dashboard tabs are only bookings, courts and profile.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/admin/settings", "issue": "confirm_fee and debt_limit are required fields with Pydantic defaults (0.5 and 5). A client that sends only {complaint_threshold, pledge_text} (as the phase4 test and any older client do) silently resets an owner-customised fee and limit to the defaults. Make them Optional and keep the stored value when they are omitted."},
+      {"endpoint": "POST /api/bookings/{id}/cancel and venue cancel", "issue": "The confirmation fee charged for a booking stays in dues or is not refunded to credit when the booking is cancelled. This is also true when the venue cancels, which is not the player's fault. Confirm this is the intended business rule; at least a venue cancel should probably refund the fee to credit."},
+      {"endpoint": "decide() accept (server.py:551)", "issue": "The fee is charged on every accept. A player who leaves or is removed and is accepted again pays 0.5 again for the same activity. Consider making it idempotent per (user, activity) using fee_ledger ref_id."},
+      {"endpoint": "POST /api/me/dues/pay", "issue": "Several pending checkouts can be opened. If two are paid, the second settles 0 and the whole amount becomes credit. No money is lost, but consider expiring or reusing an existing pending dues payment."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Venue dashboard tab chips (/venue/manage)", "issue": "At 390x844 the tab chip row (الحجوزات/الملاعب/ملف) looks partly clipped under the header (only the bottom half of the chips is visible in the screenshot). Please check it visually.", "testID": "admin-tabs", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "dues / FeePrompt", "issues": ["The currency format is inconsistent: the modal says «0.5 ريال», the dues screen shows «0.50 ر.س», and the pay button shows «ادفع 2 ر.س» with no decimals.", "The booking toast «خُصمت رسوم الجدية من رصيدك» could not be captured because the screen navigates straight to /bookings; the credit deduction was verified in the DB."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_fees_setup.py",
+    "/app/backend/tests/test_fees_verify.py",
+    "/app/backend/tests/fees_ui_seed.py",
+    "/app/backend/tests/fees_ui_seed2.py",
+    "/app/backend/tests/fees_cleanup.py",
+    "/app/test_reports/pytest/fees_setup.xml",
+    "/app/test_reports/pytest/fees_verify.xml",
+    "/app/test_reports/pytest/regression_iter9.xml"
+  ],
+  "action_items": [
+    "Make AdminSettingsIn.confirm_fee and debt_limit Optional and keep the stored values when they are omitted, so they are not silently reset to defaults.",
+    "Decide the fee policy for cancelled bookings, especially venue-initiated cancels (refund to credit?), and for re-accepting a player after they leave (avoid charging twice).",
+    "Optional: unify the fee amount format (ريال vs ر.س, 0.5 vs 0.50) and check the venue-manage chip row clipping."
+  ],
+  "critical_code_review_comments": [
+    "fees.py is clean: credit is used first, the payment settles min(dues, amount), the rest goes to credit, and the handler is idempotent (find_one_and_update on status pending).",
+    "check_debt and charge_fee are not atomic. Concurrent bookings can push dues slightly above the limit; this is acceptable.",
+    "venues.py (856 lines) and store.py (973 lines) are still over 700 lines. venues.py has dead stripe-booking code paths (create_booking after the 400 guard, and on_booking_paid) that could be removed.",
+    "The phase3 test suite books with the seed player, and the phase4 suite bumps pledge_version, so both regression suites change seed state (seed dues, pledge prompt). The cleanup has to reset these."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_phase4_social_api.py (pay-share asserts replaced: not routed + dues 0.5 on accept)",
+    "/app/backend/tests/test_phase3_api.py (plans == [], card booking → 400, manage subs/negs → 404, plans CRUD → 404, TestNegotiations skipped with reason)",
+    "new: test_fees_setup.py, test_fees_verify.py, fees_ui_seed.py, fees_ui_seed2.py, fees_cleanup.py"
+  ],
+  "success_rate": {"backend": "100% (fees 24/24; regression 34 passed, 3 skipped by design)", "frontend": "100% of the requested flows (the low-priority visual notes do not block anything)"},
+  "seed_data_creation": "Created 19 TEST_ users (TEST_fx*, test_b/c/d/e/f/org from the regression runs, TEST_ui9ui, TEST_ui9blk; TEST_ui9blk's dues were set to 5 directly in the DB) together with their bookings, activities, fee_ledger, dues_payments and notifications. All of it was deleted by user id with fees_cleanup.py. The regression suites added fee dues to the seed player (3.5) and player2 (1.0), notifications for seed accounts, and 10 complaints between deleted test users; I removed these by time window (since 09:44 UTC) and reset the seed player/player2 dues and credit to 0. The regression also bumped pledge_version to 14, so the 6 seed users were re-synced to 14. I did NOT run cleanup_keep_seed.py, because it wipes whole collections, including products, orders and all bookings. Final state: 6 users, all active, pledge_version 14 (matches settings), dues 0; settings fee 0.5, limit 5, threshold 3, default pledge text; 15 seed activities; 4 courts and 2 plans; 0 bookings, fee_ledger and dues_payments.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Load env with set -a; . backend/.env; . mobile/.env; set +a. Run the suites with -n 0, because pytest.ini uses xdist and parallel workers break the shared state files. Fee flow: run pytest tests/test_fees_setup.py -n 0 (writes /tmp/fees_state.json; user ids go to /tmp/fees_all_users.txt). Then pay ST['pay'] URLs p1, p2, r with the browser tool: fill #payment-postalCodeInput too, because ZIP is required. Then run pytest tests/test_fees_verify.py -n 0, then python tests/fees_cleanup.py. Stripe return goes to /payment-result. On activity pages, use a normal click (not force) after scroll_into_view for cost-share-save, because the sticky footer overlaps it.",
+  "rca_of_issue": "No functional bugs found. The 8 regression failures seen at first were outdated tests (pay-share, card bookings, plans, subscriptions) and were updated as requested."
+}

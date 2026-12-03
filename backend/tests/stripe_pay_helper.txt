@@ -1,0 +1,4 @@
+Stripe hosted checkout (Dec 2026): all inputs live inside iframe whose url contains "elements-inner-habanero".
+fr = [f for f in page.frames if "elements-inner-habanero" in f.url][0]
+ids: #paymentForm-emailInput #payment-numberInput #payment-expiryInput #payment-cvcInput #payment-nameInput #payment-postalCodeInput
+submit: [data-testid="payment-form-submit-button"] (inside same frame)
