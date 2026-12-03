@@ -726,11 +726,34 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 logger = logging.getLogger(__name__)
 
 
-async def seed():
+SEED_DEMO = os.environ.get("SEED_DEMO", "false").strip().lower() == "true"  # demo accounts/activities: development only
+
+
+async def seed_games():
     for g in GAMES:  # games are owner-editable (name/icon/image/order/policy), so only set them on first insert
         await db.games.update_one({"key": g["key"]}, {"$setOnInsert": g}, upsert=True)
         await db.games.update_one({"key": g["key"], "gender_policy": {"$exists": False}}, {"$set": {"gender_policy": g["gender_policy"]}})
     await db.games.update_many({"allow_unlimited": {"$exists": False}}, [{"$set": {"allow_unlimited": {"$in": ["$key", ["hiking", "running"]]}}}])
+
+
+async def ensure_owner():
+    """Real owner account from env (OTP applies: it is NOT otp_exempt). Created once, never overwritten."""
+    email, pwd = (os.environ.get("OWNER_EMAIL") or "").strip().lower(), os.environ.get("OWNER_PASSWORD") or ""
+    if not email or not pwd or await db.users.find_one({"email": email}):
+        return
+    import security  # noqa: PLC0415
+    try:
+        security.check_strength(pwd)
+    except ValueError as exc:
+        logger.error("OWNER_PASSWORD rejected: %s", exc)
+        return
+    cfg = await app_settings()
+    await db.users.insert_one(User(name=os.environ.get("OWNER_NAME", "المالك"), email=email, password_hash=hash_password(pwd), role="owner",
+                                   email_verified=True, pledge_version=cfg["pledge_version"], pledge_accepted_at=now_iso()).to_mongo())
+    logger.info("owner account created for %s", email)
+
+
+async def seed_demo():
     ids = {}
     for u in SEED_USERS:
         doc = await db.users.find_one({"email": u["email"]})
@@ -759,13 +782,17 @@ async def seed():
 @app.on_event("startup")
 async def startup():
     app.state.index_task = asyncio.create_task(ensure_indexes())
-    await seed()
+    await seed_games()
     await store.seed_categories()
-    await venues.seed_demo_venue()
-    await featured.seed_featured()
-    await academies.seed_demo_academy()
-    await security.seed_exempt()
     await p7.seed_packages()
+    await ensure_owner()
+    if SEED_DEMO:  # demo users have public passwords (see seed_data.py) — never enable in production
+        logger.warning("SEED_DEMO=true: creating demo accounts with known passwords")
+        await seed_demo()
+        await venues.seed_demo_venue()
+        await featured.seed_featured()
+        await academies.seed_demo_academy()
+        await security.seed_exempt()
     app.state.reminder_task = asyncio.create_task(featured.reminder_loop())
     try:
         store.init_storage()

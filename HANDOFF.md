@@ -47,7 +47,7 @@ A Saudi sports & games community app. Players discover, create and join activiti
 - `src/utils/storage`: the only local key-value storage to use.
 
 ## Environment variables (names only)
-- **Backend (`backend/.env`):** `MONGO_URL`, `DB_NAME`, `CORS_ORIGINS`, `JWT_SECRET`, `STRIPE_API_KEY`, `EMERGENT_EMAIL_KEY`, `EMAIL_FROM_NAME`, `EMERGENT_LLM_KEY`, `TIGRIS_ENDPOINT`, `TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`, `TIGRIS_BUCKET`, `SUBSCRIPTIONS_ENABLED`.
+- **Backend (`backend/.env`):** `MONGO_URL`, `DB_NAME`, `CORS_ORIGINS`, `JWT_SECRET`, `STRIPE_API_KEY`, `EMERGENT_EMAIL_KEY`, `EMAIL_FROM_NAME`, `EMERGENT_LLM_KEY`, `TIGRIS_ENDPOINT`, `TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`, `TIGRIS_BUCKET`, `SUBSCRIPTIONS_ENABLED`, `SEED_DEMO` (default false), `PUBLIC_BASE_URL`, `OWNER_EMAIL`, `OWNER_PASSWORD` (optional `OWNER_NAME`).
 - **Mobile (`mobile/.env`):** `EXPO_PUBLIC_BACKEND_URL`, `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED`. The `EXPO_PACKAGER_*`, `EXPO_TUNNEL_SUBDOMAIN`, `EXPO_USE_FAST_RESOLVER` and `METRO_CACHE_ROOT` variables are specific to the Emergent preview and can be dropped elsewhere.
 
 ## Emergent-specific services to replace outside Emergent
@@ -116,6 +116,12 @@ A Saudi sports & games community app. Players discover, create and join activiti
 - **Rate limit:** the ad-request limit trusts the last `X-Forwarded-For` hop, so it depends on your proxy setup.
 - **Web preview:** the app is mobile-first. The web preview uses fallbacks (download instead of share, no native tabs).
 - **Untested drafts:** the ad-slot and credit-bundle drafts are not wired to the UI and not covered by tests.
+
+## Production safety
+- `SEED_DEMO=false` (default) skips every demo account (owner/organizer/player/partner/venue/academy, all with public passwords), demo venue/academy and demo activities. Games, categories and ad packages are always seeded. Use `SEED_DEMO=true` in development only, and the demo tests (`test_phase*.py`, `test_security_fixes.py`) need it.
+- In production set `OWNER_EMAIL` + `OWNER_PASSWORD` once: the owner is created with email OTP (not `otp_exempt`).
+- Set `PUBLIC_BASE_URL` (the backend's public https URL): Stripe webhook/return URLs are built from it instead of the request `Host` header.
+- Uploads accept JPG/PNG/WebP only (checked by file content), served with `nosniff`.
 
 ## Test accounts
 See `/app/memory/test_credentials.md`: owner, organizer, player, player2 (female), partner, venue and academy demo accounts. All demo accounts are `otp_exempt`. Stripe test card: 4242 4242 4242 4242.
