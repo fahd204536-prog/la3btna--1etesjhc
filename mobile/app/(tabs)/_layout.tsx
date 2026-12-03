@@ -1,4 +1,5 @@
-import { Redirect, Tabs } from "expo-router";
+import { Redirect, router, Tabs } from "expo-router";
+import { useEffect } from "react";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { I18nManager, Platform } from "react-native";
 
@@ -8,6 +9,8 @@ import { colors } from "@/src/theme";
 import { FONT, Icon, IconName, Loader } from "@/src/ui";
 
 export const unstable_settings = { initialRouteName: "index" };
+
+let promptedOnce = false;
 
 const isIOS26 = Platform.OS === "ios" && parseInt(String(Platform.Version), 10) >= 26;
 
@@ -23,6 +26,15 @@ export default function TabsLayout() {
   const { user } = useAuth();
   const { data } = useUnread();
   const badge = data?.count ?? 0;
+
+  const incomplete = !!user && (!user.dob || !user.gender);
+  useEffect(() => {
+    // one-time (per app session) prompt for accounts created before DOB/gender existed
+    if (incomplete && !promptedOnce) {
+      promptedOnce = true;
+      setTimeout(() => router.push("/profile-edit?complete=1"), 300);
+    }
+  }, [incomplete]);
 
   if (user === null) return <Loader />;
   if (!user) return <Redirect href="/auth" />;

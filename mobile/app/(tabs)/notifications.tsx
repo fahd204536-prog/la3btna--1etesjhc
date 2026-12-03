@@ -5,6 +5,7 @@ import { FlatList, Pressable, RefreshControl, View } from "react-native";
 
 import { api, JoinRequest, Notification } from "@/src/api";
 import { useAuth } from "@/src/auth";
+import { GENDER_AR } from "@/src/components/ProfileFields";
 import { formatAgo, useUnread } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
@@ -51,6 +52,9 @@ export function RequestRow({ r }: { r: JoinRequest }) {
           <Pressable onPress={() => router.push(`/activity/${r.activity_id}`)} testID={`request-activity-link-${r.id}`}>
             <Txt size={12} color={colors.onSurfaceSecondary} numberOfLines={1}>
               يريد الانضمام إلى «{r.activity_title}» • {formatAgo(r.created_at)}
+            </Txt>
+            <Txt size={12} color={colors.brand} testID={`request-age-gender-${r.id}`}>
+              {r.user_age != null ? `${r.user_age} سنة` : "العمر غير محدد"} • {r.user_gender ? GENDER_AR[r.user_gender] : "الجنس غير محدد"}
             </Txt>
           </Pressable>
         </View>

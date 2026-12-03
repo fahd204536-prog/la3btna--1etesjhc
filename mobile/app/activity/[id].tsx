@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActivityDetail, api, JoinRequest } from "@/src/api";
 import { useAuth } from "@/src/auth";
+import { AudienceBadge } from "@/src/components/ActivityCard";
 import LeafletMap from "@/src/components/LeafletMap";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -95,6 +96,10 @@ export default function ActivityScreen() {
   else if (a.is_participant) cta = { title: "أنت مشارك ✓", disabled: true, icon: "check-circle", variant: "secondary" };
   else if (a.my_request_status === "pending") cta = { title: "طلبك قيد المراجعة", disabled: true, icon: "clock-outline", variant: "secondary" };
   else if (new Date(a.starts_at).getTime() < Date.now()) cta = { title: "انتهى موعد الفعالية", disabled: true, icon: "calendar-remove", variant: "secondary" };
+  else if (a.audience !== "open" && user && !user.gender)
+    cta = { title: "أكمل ملفك للانضمام", disabled: false, icon: "account-edit-outline" };
+  else if (a.audience !== "open" && user && user.gender && (a.audience === "men") !== (user.gender === "male"))
+    cta = { title: a.audience === "men" ? "مخصصة للرجال فقط" : "مخصصة للنساء فقط", disabled: true, icon: "gender-male-female", variant: "secondary" };
   else if (a.is_full) cta = { title: "الفعالية مكتملة", disabled: true, icon: "lock", variant: "secondary" };
   else if (a.my_request_status === "rejected") cta = { title: "تم رفض طلبك — أعد الطلب", disabled: false, icon: "refresh" };
 
@@ -119,6 +124,7 @@ export default function ActivityScreen() {
                     {game?.name}
                   </Txt>
                 </View>
+                <AudienceBadge audience={a.audience} testID="activity-audience" />
                 <View style={[s.tag, remote && { borderColor: colors.info }]}>
                   <Txt weight="semi" size={11} color={remote ? colors.info : colors.brand}>
                     {remote ? "عن بُعد" : "حضوري"}
@@ -215,7 +221,7 @@ export default function ActivityScreen() {
           variant={cta.variant}
           disabled={cta.disabled}
           loading={join.isPending}
-          onPress={() => join.mutate()}
+          onPress={() => (a.audience !== "open" && user && !user.gender ? router.push("/profile-edit?complete=1") : join.mutate())}
         />
       </View>
     </View>

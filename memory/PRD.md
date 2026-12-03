@@ -31,12 +31,20 @@ Expo (React Native) app + FastAPI + MongoDB. Users pick a game and city, find an
 - 2026-12-03 P1: full activity loop, 13 regions / 151 governorates, Leaflet OSM map (dark-filtered), notifications.
 - 2026-12-03 P2: premium redesign (hero, photo game cards, photo activity cards, luxury backgrounds, new logo/icon/splash), time chips 44pt, games هايكنق & جري, partner application/approval with contract + notifications, partner dashboard, owner admin (applications, partners, brand products, all orders w/ commission), product CRUD with object-storage images, store with source/category filters + empty state, cart (persisted), checkout (Stripe hosted checkout + COD), payment status polling, طلباتي, order status updates notify buyer.
 
+## Tweak 2026-12-03: DOB/gender + no-mixing rule
+- Users: dob (ISO) + gender (male/female), validated age 6–100; /auth/me returns age; PATCH /api/auth/me; signup requires both; تعديل الملف screen; one-time prompt for incomplete accounts; organizers see age + gender on join requests.
+- Games: gender_policy separate|open (default separate; هايكنق/جري open), owner-editable in إدارة المتجر › الألعاب (new activities only; seed never overwrites).
+- Activities: audience men|women|open. Separate games require رجال فقط/نساء فقط; open games = مفتوح للجميع. Badges on cards/details. Explore filters by user gender (+open). Backend blocks mismatched join requests and accepts.
+- Gender is locked once set (PATCH /auth/me refuses changes); accounts without gender get "أكمل ملفك للانضمام" on restricted activities. Tested iteration_3 (12/12 backend + UI).
+- Seeds: 15 balanced demo activities (men + women per separate game across cities, open hiking/running); female test account player2@leabatna.com.
+
 ## Testing
 - iteration_2: all store UI E2E pass (Stripe 4242 paid → مدفوع + stock drop, COD, partner apply→approve→product w/ image upload, status updates, paid-but-out-of-stock refund flag) + Phase 1 loop under new design. Fixed after: owner can progress mixed orders with a cancelled line; cancelling a paid line flags refund + notifies owner; buyer can cancel unpaid card orders (expired sessions auto-cancel); derived status = least-advanced live line; non-blocking storage I/O.
 - Hardening done: auth+ownership on /payments/status, atomic stock reserve (COD at creation, card at payment confirmation with refund flag if short), stock returned on cancel, per-partner line status, inactive products hidden, sizes/email validation.
 - Known minor (not fixed): partner product discount not enforced vs contract; some 36–40pt chips/segments; product images served full size.
 
 ## Backlog
+- Next phase: owner "الإيرادات والإحصائيات" dashboard — monthly revenue per source (commissions, brand sales, COD/card) with charts, number of users, participants/activities, partners
 - Clubs & stadiums directory with discounts + player counts
 - Step counter
 - Sponsored featured activities

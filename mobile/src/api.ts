@@ -48,8 +48,8 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   return data as T;
 }
 
-export type User = { id: string; name: string; email: string; role: "user" | "partner" | "owner" };
-export type Game = { key: string; name: string; icon: string; image: string };
+export type User = { id: string; name: string; email: string; role: "user" | "partner" | "owner"; dob: string | null; gender: "male" | "female" | null; age: number | null };
+export type Game = { key: string; name: string; icon: string; image: string; gender_policy: "separate" | "open" };
 export type City = { name: string; lat: number; lng: number; districts: string[] };
 export type Region = { name: string; cities: City[] };
 export type Activity = {
@@ -66,6 +66,7 @@ export type Activity = {
   platform: string;
   starts_at: string;
   max_participants: number;
+  audience: "men" | "women" | "open";
   organizer_id: string;
   organizer_name: string;
   participants_count: number;
@@ -84,6 +85,8 @@ export type JoinRequest = {
   activity_title: string;
   user_id: string;
   user_name: string;
+  user_age?: number | null;
+  user_gender?: "male" | "female" | null;
   status: "pending" | "accepted" | "rejected";
   created_at: string;
 };

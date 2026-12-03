@@ -6,6 +6,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/src/auth";
+import { ageFromIso, DobField, dobToIso, GenderField } from "@/src/components/ProfileFields";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Button, FONT, Icon, IconName, ROW, ScreenBackground, Segmented, Txt } from "@/src/ui";
 
@@ -30,6 +31,8 @@ export default function AuthScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
+  const [dob, setDob] = useState({ y: "", m: "", d: "" });
+  const [gender, setGender] = useState<"" | "male" | "female">("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -40,10 +43,17 @@ export default function AuthScreen() {
     if (mode === "signup" && name.trim().length < 2) return setError("أدخل اسمك");
     if (!email.includes("@")) return setError("أدخل بريداً إلكترونياً صحيحاً");
     if (password.length < 6) return setError("كلمة المرور 6 أحرف على الأقل");
+    const dobIso = dobToIso(dob);
+    if (mode === "signup") {
+      const age = ageFromIso(dobIso);
+      if (!dobIso) return setError("اختر تاريخ ميلاد صحيح");
+      if (age === null || age < 6 || age > 100) return setError("العمر يجب أن يكون بين 6 و 100 سنة");
+      if (!gender) return setError("اختر الجنس");
+    }
     setLoading(true);
     try {
       if (mode === "login") await login(email, password);
-      else await register(name.trim(), email, password);
+      else await register(name.trim(), email, password, dobIso!, gender as "male" | "female");
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -109,6 +119,12 @@ export default function AuthScreen() {
               <Icon name={showPw ? "eye-off-outline" : "eye-outline"} size={20} color={colors.muted} />
             </Pressable>
           </View>
+          {mode === "signup" && (
+            <>
+              <DobField testID="auth-dob" value={dob} onChange={setDob} />
+              <GenderField testID="auth-gender" value={gender} onChange={setGender} />
+            </>
+          )}
           {error ? (
             <Txt testID="auth-error" size={13} color={colors.error}>
               {error}

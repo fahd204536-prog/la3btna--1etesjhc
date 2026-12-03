@@ -8,7 +8,7 @@ import asyncio
 import logging
 import os
 from contextlib import suppress
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from typing import Annotated, Any, List, Literal, Optional
 
 import bcrypt
@@ -16,12 +16,12 @@ import jwt
 from bson import ObjectId
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from motor.motor_asyncio import AsyncIOMotorClient
-from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field, field_validator
 from pymongo import ASCENDING, IndexModel
 from pymongo.errors import DuplicateKeyError
 from starlette.middleware.cors import CORSMiddleware
 
-from seed_data import GAMES, REGIONS, SEED_USERS, seed_activities
+from seed_data import GAMES, REGIONS, SEED_AUDIENCE, SEED_PROFILES, SEED_USERS, extra_seed_activities, seed_activities
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -80,7 +80,31 @@ class BaseDocument(BaseModel):
         return data
 
     def out(self) -> dict:
-        return self.model_dump(exclude={"password_hash"})
+        d = self.model_dump(exclude={"password_hash"})
+        if "dob" in d:
+            d["age"] = age_of(d.get("dob"))
+        return d
+
+
+def age_of(dob: Optional[str]) -> Optional[int]:
+    if not dob:
+        return None
+    b = date.fromisoformat(dob)
+    t = date.today()
+    return t.year - b.year - ((t.month, t.day) < (b.month, b.day))
+
+
+def validate_dob(d: date) -> str:
+    a = age_of(d.isoformat())
+    if a is None or a < 6 or a > 100:
+        raise ValueError("العمر يجب أن يكون بين 6 و 100 سنة")
+    return d.isoformat()
+
+
+Gender = Literal["male", "female"]
+GENDER_AR = {"male": "ذكر", "female": "أنثى"}
+AUDIENCE_FOR = {"male": "men", "female": "women"}
+AUDIENCE_AR = {"men": "رجال فقط", "women": "نساء فقط", "open": "مفتوح للجميع"}
 
 
 def now_iso() -> str:
@@ -92,6 +116,8 @@ class User(BaseDocument):
     email: str
     password_hash: str = ""
     role: Literal["user", "partner", "owner"] = "user"
+    dob: Optional[str] = None
+    gender: Optional[Gender] = None
     created_at: str = Field(default_factory=now_iso)
 
 
@@ -101,6 +127,7 @@ class Game(BaseDocument):
     icon: str
     image: str = ""
     order: int = 0
+    gender_policy: Literal["separate", "open"] = "separate"
 
 
 class Activity(BaseDocument):
@@ -116,6 +143,7 @@ class Activity(BaseDocument):
     platform: str = ""
     starts_at: str
     max_participants: int
+    audience: Literal["men", "women", "open"] = "open"
     organizer_id: str
     organizer_name: str
     participants: List[str] = []
@@ -143,8 +171,19 @@ class Notification(BaseDocument):
     created_at: str = Field(default_factory=now_iso)
 
 
-class RegisterIn(BaseModel):
+class ProfileIn(BaseModel):
     name: str = Field(min_length=2, max_length=60)
+    dob: date
+    gender: Gender
+
+    @field_validator("dob")
+    @classmethod
+    def check_dob(cls, v: date) -> date:
+        validate_dob(v)
+        return v
+
+
+class RegisterIn(ProfileIn):
     email: EmailStr
     password: str = Field(min_length=6)
 
@@ -167,6 +206,7 @@ class ActivityIn(BaseModel):
     platform: str = ""
     starts_at: datetime
     max_participants: int = Field(ge=2, le=100)
+    audience: Optional[Literal["men", "women"]] = None
 
 
 # ---------- Auth helpers ----------
@@ -234,7 +274,8 @@ async def register(body: RegisterIn):
     email = body.email.lower()
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "البريد الإلكتروني مستخدم مسبقاً")
-    user = User(name=body.name.strip(), email=email, password_hash=hash_password(body.password))
+    user = User(name=body.name.strip(), email=email, password_hash=hash_password(body.password),
+                dob=body.dob.isoformat(), gender=body.gender)
     res = await db.users.insert_one(user.to_mongo())
     user.id = str(res.inserted_id)
     return {"token": create_token(user.id), "user": user.out()}
@@ -254,6 +295,28 @@ async def me(user: CurrentUser):
     return user.out()
 
 
+@api.patch("/auth/me")
+async def update_me(body: ProfileIn, user: CurrentUser):
+    if user.gender and body.gender != user.gender:  # gender is locked once set (activities are gender-restricted)
+        raise HTTPException(400, "لا يمكن تغيير الجنس بعد تحديده، تواصل مع الدعم")
+    await db.users.update_one({"_id": ObjectId(user.id)}, {"$set": {"name": body.name.strip(), "dob": body.dob.isoformat(), "gender": body.gender}})
+    return User.from_mongo(await db.users.find_one({"_id": ObjectId(user.id)})).out()
+
+
+class GamePolicyIn(BaseModel):
+    gender_policy: Literal["separate", "open"]
+
+
+@api.patch("/admin/games/{key}")
+async def set_game_policy(key: str, body: GamePolicyIn, user: CurrentUser):
+    if user.role != "owner":
+        raise HTTPException(403, "هذه الصفحة للمالك فقط")
+    res = await db.games.find_one_and_update({"key": key}, {"$set": {"gender_policy": body.gender_policy}}, return_document=True)
+    if not res:
+        raise HTTPException(404, "اللعبة غير موجودة")
+    return Game.from_mongo(res).model_dump()
+
+
 @api.get("/games")
 async def list_games():
     docs = await db.games.find().sort("order", 1).to_list(100)
@@ -266,7 +329,8 @@ async def list_regions():
 
 
 @api.get("/activities")
-async def list_activities(game: Optional[str] = None, region: Optional[str] = None, city: Optional[str] = None, mode: Optional[str] = None):
+async def list_activities(game: Optional[str] = None, region: Optional[str] = None, city: Optional[str] = None, mode: Optional[str] = None,
+                          for_gender: Optional[str] = None):
     q: dict[str, Any] = {"starts_at": {"$gte": (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()}}
     if game:
         q["game_key"] = game
@@ -276,21 +340,31 @@ async def list_activities(game: Optional[str] = None, region: Optional[str] = No
         q["city"] = city
     if mode:
         q["mode"] = mode
+    if for_gender in AUDIENCE_FOR:
+        q["audience"] = {"$in": [AUDIENCE_FOR[for_gender], "open"]}
     docs = await db.activities.find(q).sort("starts_at", 1).to_list(200)
     return [activity_out(Activity.from_mongo(d)) for d in docs]
 
 
 @api.post("/activities")
 async def create_activity(body: ActivityIn, user: CurrentUser):
-    if not await db.games.find_one({"key": body.game_key}):
+    gdoc = await db.games.find_one({"key": body.game_key})
+    if not gdoc:
         raise HTTPException(400, "اللعبة غير موجودة")
+    if Game.from_mongo(gdoc).gender_policy == "separate":
+        if body.audience not in ("men", "women"):
+            raise HTTPException(400, "اختر الفئة: رجال فقط أو نساء فقط")
+        audience = body.audience
+    else:
+        audience = "open"
     if body.mode == "in_person":
         if not (body.region and body.city):
             raise HTTPException(400, "اختر المنطقة والمدينة")
         if body.lat is None or body.lng is None:
             raise HTTPException(400, "حدد موقع الملعب على الخريطة")
     starts = body.starts_at if body.starts_at.tzinfo else body.starts_at.replace(tzinfo=timezone.utc)
-    data = body.model_dump(exclude={"starts_at"})
+    data = body.model_dump(exclude={"starts_at", "audience"})
+    data["audience"] = audience
     if body.mode == "remote":
         data.update(lat=None, lng=None, district="")
     act = Activity(**data, starts_at=starts.astimezone(timezone.utc).isoformat(),
@@ -328,6 +402,11 @@ async def request_join(activity_id: str, user: CurrentUser):
         raise HTTPException(400, "أنت مشارك في هذه الفعالية")
     if len(act.participants) >= act.max_participants:
         raise HTTPException(400, "الفعالية مكتملة")
+    if act.audience != "open":
+        if not user.gender:
+            raise HTTPException(400, "أكمل بيانات ملفك (الجنس وتاريخ الميلاد) أولاً")
+        if AUDIENCE_FOR[user.gender] != act.audience:
+            raise HTTPException(400, f"هذه الفعالية مخصصة {'للرجال' if act.audience == 'men' else 'للنساء'} فقط")
     if act.starts_at < datetime.now(timezone.utc).isoformat():
         raise HTTPException(400, "انتهى موعد الفعالية")
     existing = await db.join_requests.find_one({"activity_id": act.id, "user_id": user.id})
@@ -353,7 +432,16 @@ async def incoming_requests(user: CurrentUser, activity_id: Optional[str] = None
     if activity_id:
         q["activity_id"] = activity_id
     docs = await db.join_requests.find(q).sort("created_at", -1).to_list(200)
-    return [JoinRequest.from_mongo(d).model_dump() for d in docs]
+    users = await db.users.find({"_id": {"$in": [ObjectId(d["user_id"]) for d in docs]}}).to_list(200)
+    by_id = {str(u["_id"]): u for u in users}
+    out = []
+    for d in docs:
+        r = JoinRequest.from_mongo(d).model_dump()
+        u = by_id.get(r["user_id"], {})
+        r["user_age"] = age_of(u.get("dob"))
+        r["user_gender"] = u.get("gender")
+        out.append(r)
+    return out
 
 
 async def decide(request_id: str, user: User, accept: bool):
@@ -364,6 +452,10 @@ async def decide(request_id: str, user: User, accept: bool):
     if jr.status != "pending":
         raise HTTPException(400, "تمت معالجة الطلب مسبقاً")
     if accept:
+        adoc = await db.activities.find_one({"_id": ObjectId(jr.activity_id)})
+        udoc = await db.users.find_one({"_id": ObjectId(jr.user_id)})
+        if adoc and adoc.get("audience", "open") != "open" and AUDIENCE_FOR.get((udoc or {}).get("gender")) != adoc["audience"]:
+            raise HTTPException(400, f"لا يمكن القبول: الفعالية {'للرجال' if adoc['audience'] == 'men' else 'للنساء'} فقط")
         res = await db.activities.find_one_and_update(
             {"_id": ObjectId(jr.activity_id),
              "$expr": {"$lt": [{"$size": "$participants"}, "$max_participants"]}},
@@ -440,19 +532,30 @@ logger = logging.getLogger(__name__)
 
 
 async def seed():
-    for g in GAMES:
-        await db.games.update_one({"key": g["key"]}, {"$set": g}, upsert=True)
+    for g in GAMES:  # gender_policy is owner-editable, so only set it on first insert
+        base = {k: v for k, v in g.items() if k != "gender_policy"}
+        await db.games.update_one({"key": g["key"]}, {"$set": base, "$setOnInsert": {"gender_policy": g["gender_policy"]}}, upsert=True)
+        await db.games.update_one({"key": g["key"], "gender_policy": {"$exists": False}}, {"$set": {"gender_policy": g["gender_policy"]}})
     ids = {}
     for u in SEED_USERS:
         doc = await db.users.find_one({"email": u["email"]})
         if not doc:
             res = await db.users.insert_one(User(name=u["name"], email=u["email"], password_hash=hash_password(u["password"]),
-                                                 role="owner" if u["role"] == "owner" else "user").to_mongo())
+                                                 role="owner" if u["role"] == "owner" else "user", dob=u["dob"], gender=u["gender"]).to_mongo())
             ids[u["role"]] = (str(res.inserted_id), u["name"])
         else:
             ids[u["role"]] = (str(doc["_id"]), doc["name"])
-    if await db.activities.count_documents({"seed": True}) == 0:
-        org_id, org_name = ids["organizer"]
+    for email, dob, gender in SEED_PROFILES:
+        await db.users.update_one({"email": email, "dob": None}, {"$set": {"dob": dob, "gender": gender}})
+        await db.users.update_one({"email": email, "dob": {"$exists": False}}, {"$set": {"dob": dob, "gender": gender}})
+    for title, aud in SEED_AUDIENCE.items():
+        await db.activities.update_one({"seed": True, "title": title}, {"$set": {"audience": aud}})
+    await db.activities.update_many({"audience": {"$exists": False}}, {"$set": {"audience": "open"}})
+    org_id, org_name = ids["organizer"]
+    for a in extra_seed_activities(datetime.now(timezone.utc)):  # hiking/running demo (open to all)
+        if not await db.activities.find_one({"seed": True, "title": a["title"]}):
+            await db.activities.insert_one(Activity(**a, organizer_id=org_id, organizer_name=org_name, participants=[org_id], seed=True).to_mongo())
+    if await db.activities.count_documents({"seed": True, "game_key": {"$nin": ["hiking", "running"]}}) == 0:
         for a in seed_activities(datetime.now(timezone.utc)):
             await db.activities.insert_one(Activity(**a, organizer_id=org_id, organizer_name=org_name,
                                                     participants=[org_id], seed=True).to_mongo())

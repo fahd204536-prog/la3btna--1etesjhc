@@ -6,6 +6,7 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Activity, api, JoinRequest } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { ActivityCard } from "@/src/components/ActivityCard";
+import { GENDER_AR } from "@/src/components/ProfileFields";
 import { formatAgo } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Button, EmptyState, Icon, IconName, Loader, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
@@ -58,11 +59,15 @@ export default function Profile() {
             <Txt size={13} color={colors.onSurfaceSecondary} testID="profile-email">
               {user.email}
             </Txt>
+            <Txt size={13} color={colors.brand} testID="profile-age-gender">
+              {user.age != null ? `${user.age} سنة` : "العمر غير محدد"} • {user.gender ? GENDER_AR[user.gender] : "الجنس غير محدد"}
+            </Txt>
           </View>
         </View>
 
         <View style={{ gap: 8 }}>
           {[
+            { id: "profile-edit-link", icon: "account-edit-outline" as IconName, label: "تعديل الملف", href: "/profile-edit" as const },
             { id: "profile-orders-link", icon: "package-variant" as IconName, label: "طلباتي", href: "/orders" as const },
             user.role === "owner"
               ? { id: "profile-admin-link", icon: "shield-crown-outline" as IconName, label: "إدارة المتجر", href: "/admin" as const }

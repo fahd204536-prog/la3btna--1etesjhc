@@ -11,6 +11,7 @@ import { Activity, api } from "@/src/api";
 import { ActivityCard } from "@/src/components/ActivityCard";
 import LeafletMap from "@/src/components/LeafletMap";
 import { SelectField } from "@/src/components/SelectField";
+import { useAuth } from "@/src/auth";
 import { GameCard } from "@/src/components/GameCard";
 import { RIYADH, useGames, useRegions, useUnread } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -35,10 +36,13 @@ export default function Explore() {
 
   const { data: games } = useGames();
   const unread = useUnread();
+  const { user } = useAuth();
+  const gender = user && user.gender ? user.gender : "";
   const { data: regions } = useRegions();
   const q = useQuery({
-    queryKey: ["activities", game, region, city],
-    queryFn: () => api<Activity[]>(`/activities?${new URLSearchParams({ ...(game && { game }), ...(region && { region }), ...(city && { city }) })}`),
+    queryKey: ["activities", game, region, city, gender],
+    queryFn: () =>
+      api<Activity[]>(`/activities?${new URLSearchParams({ ...(game && { game }), ...(region && { region }), ...(city && { city }), ...(gender && { for_gender: gender }) })}`),
   });
 
   const selRegion = regions?.find((r) => r.name === region);

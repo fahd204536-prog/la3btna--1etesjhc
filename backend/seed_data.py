@@ -3,21 +3,32 @@ from datetime import timedelta
 IMG = "https://static.prod-images.emergentagent.com/jobs/7bd86eab-e6cb-4c81-80fb-5fe6b2359c26/images/"
 
 GAMES = [
-    {"key": "football", "name": "كرة القدم", "icon": "soccer", "image": IMG + "4f65596de17f6e4d8fc7c5edb6a09d5059d9c6a211ca653b28bb7d48204b5071.jpeg", "order": 1},
-    {"key": "volleyball", "name": "الكرة الطائرة", "icon": "volleyball", "image": IMG + "24f200db09f25c6188f76406750e1141c06a5e18b66f2a16c9c20b7eff226df2.jpeg", "order": 2},
-    {"key": "padel", "name": "البادل", "icon": "tennis", "image": IMG + "3b6c6901d845111940c0efa5b2b173c8dc4fa8b888492dccaae45fb368347130.jpeg", "order": 3},
-    {"key": "chess", "name": "الشطرنج", "icon": "chess-knight", "image": IMG + "f58bd9bf6991c5dcb06e863c5252e547b78e37e3e04cbdba63d2f30338bed593.jpeg", "order": 4},
-    {"key": "baloot", "name": "البلوت", "icon": "cards-playing-outline", "image": IMG + "d76304bc5e8a4844021ed3cb4532d9a55f9947f7188c5ce463f9c64bc1370c73.jpeg", "order": 5},
-    {"key": "gaming", "name": "بلايستيشن / ألعاب أونلاين", "icon": "gamepad-variant", "image": IMG + "c69f590ef29fc7e3d3fe4293567f8173cf9b814d3ffb24aea88d4ecd6777c2d3.jpeg", "order": 6},
-    {"key": "hiking", "name": "هايكنق", "icon": "hiking", "image": IMG + "30ef419bf20fa5568ce7ff529eb8884fc279579b442c32f935e063e09ac9bca5.jpeg", "order": 7},
-    {"key": "running", "name": "جري", "icon": "run", "image": IMG + "6866baf2916ba8f1ab34aa626e38ba70a25970aa0a25213bcb412c48daa49856.jpeg", "order": 8},
+    {"key": "football", "name": "كرة القدم", "icon": "soccer", "image": IMG + "4f65596de17f6e4d8fc7c5edb6a09d5059d9c6a211ca653b28bb7d48204b5071.jpeg", "order": 1, "gender_policy": "separate"},
+    {"key": "volleyball", "name": "الكرة الطائرة", "icon": "volleyball", "image": IMG + "24f200db09f25c6188f76406750e1141c06a5e18b66f2a16c9c20b7eff226df2.jpeg", "order": 2, "gender_policy": "separate"},
+    {"key": "padel", "name": "البادل", "icon": "tennis", "image": IMG + "3b6c6901d845111940c0efa5b2b173c8dc4fa8b888492dccaae45fb368347130.jpeg", "order": 3, "gender_policy": "separate"},
+    {"key": "chess", "name": "الشطرنج", "icon": "chess-knight", "image": IMG + "f58bd9bf6991c5dcb06e863c5252e547b78e37e3e04cbdba63d2f30338bed593.jpeg", "order": 4, "gender_policy": "separate"},
+    {"key": "baloot", "name": "البلوت", "icon": "cards-playing-outline", "image": IMG + "d76304bc5e8a4844021ed3cb4532d9a55f9947f7188c5ce463f9c64bc1370c73.jpeg", "order": 5, "gender_policy": "separate"},
+    {"key": "gaming", "name": "بلايستيشن / ألعاب أونلاين", "icon": "gamepad-variant", "image": IMG + "c69f590ef29fc7e3d3fe4293567f8173cf9b814d3ffb24aea88d4ecd6777c2d3.jpeg", "order": 6, "gender_policy": "separate"},
+    {"key": "hiking", "name": "هايكنق", "icon": "hiking", "image": IMG + "30ef419bf20fa5568ce7ff529eb8884fc279579b442c32f935e063e09ac9bca5.jpeg", "order": 7, "gender_policy": "open"},
+    {"key": "running", "name": "جري", "icon": "run", "image": IMG + "6866baf2916ba8f1ab34aa626e38ba70a25970aa0a25213bcb412c48daa49856.jpeg", "order": 8, "gender_policy": "open"},
 ]
 
 SEED_USERS = [
-    {"role": "organizer", "name": "فيصل المنظم", "email": "organizer@leabatna.com", "password": "Organizer123"},
-    {"role": "player", "name": "سعد اللاعب", "email": "player@leabatna.com", "password": "Player123"},
-    {"role": "owner", "name": "مالك لعبتنا", "email": "owner@leabatna.com", "password": "Owner123"},
+    {"role": "organizer", "name": "فيصل المنظم", "email": "organizer@leabatna.com", "password": "Organizer123", "dob": "1994-03-15", "gender": "male"},
+    {"role": "player", "name": "سعد اللاعب", "email": "player@leabatna.com", "password": "Player123", "dob": "1999-08-02", "gender": "male"},
+    {"role": "player2", "name": "نورة اللاعبة", "email": "player2@leabatna.com", "password": "Player123", "dob": "2000-05-10", "gender": "female"},
+    {"role": "owner", "name": "مالك لعبتنا", "email": "owner@leabatna.com", "password": "Owner123", "dob": "1988-01-20", "gender": "male"},
 ]
+
+SEED_PROFILES = [(u["email"], u["dob"], u["gender"]) for u in SEED_USERS] + [("partner@leabatna.com", "1990-06-15", "male")]
+
+# audience per seed activity title (separate games → men/women, open games → open)
+SEED_AUDIENCE = {
+    "مباراة خماسي مسائية": "men", "بادل زوجي - مستوى متوسط": "women", "جلسة بلوت ودية": "men",
+    "طائرة شاطئية على الكورنيش": "women", "دوري الحواري - جدة": "women", "أمسية شطرنج في الكافيه": "men",
+    "بادل صباحي - الدمام": "men", "كورة الجمعة - الدمام": "men", "بطولة فيفا أونلاين": "men",
+    "سكواد كول أوف ديوتي وورزون": "women",
+}
 
 
 def c(name, lat, lng, districts=None):
@@ -93,7 +104,7 @@ def seed_activities(now):
         d = (now + timedelta(days=days)).replace(hour=hour, minute=0, second=0, microsecond=0)
         return d.isoformat()
 
-    return [
+    acts = [
         dict(game_key="football", title="مباراة خماسي مسائية", description="نبي ٤ لاعبين لإكمال الفريق، ملعب عشب صناعي.", mode="in_person",
              region="منطقة الرياض", city="الرياض", district="الملقا", lat=24.8106, lng=46.6128, starts_at=at(1, 17), max_participants=10),
         dict(game_key="padel", title="بادل زوجي - مستوى متوسط", description="ملعب داخلي مكيف، نقسم الحساب.", mode="in_person",
@@ -114,4 +125,25 @@ def seed_activities(now):
              platform="PlayStation Network - رسالة للمنظم بالـ ID", starts_at=at(1, 22), max_participants=8),
         dict(game_key="gaming", title="سكواد كول أوف ديوتي وورزون", description="نبي ٣ لاعبين جادين، مايك ضروري.", mode="remote",
              platform="Discord + Battle.net", starts_at=at(2, 23), max_participants=4),
+    ]
+    for a in acts:
+        a["audience"] = SEED_AUDIENCE.get(a["title"], "open")
+    return acts
+
+
+def extra_seed_activities(now):
+    def at(days, hour):
+        return (now + timedelta(days=days)).replace(hour=hour, minute=0, second=0, microsecond=0).isoformat()
+
+    return [
+        dict(game_key="hiking", title="هايكنق حافة العالم", description="مسار متوسط الصعوبة، أحضر ماء وحذاء مناسب.", mode="in_person",
+             region="منطقة الرياض", city="الرياض", district="", lat=24.9530, lng=45.9900, starts_at=at(3, 6), max_participants=15, audience="open"),
+        dict(game_key="running", title="جري الصباح على الكورنيش", description="5 كم بوتيرة مريحة.", mode="in_person",
+             region="منطقة مكة المكرمة", city="جدة", district="الشاطئ", lat=21.5900, lng=39.1050, starts_at=at(2, 6), max_participants=20, audience="open"),
+        dict(game_key="baloot", title="بلوت البنات - جدة", description="جلسة ودية مع قهوة وحلا.", mode="in_person",
+             region="منطقة مكة المكرمة", city="جدة", district="الزهراء", lat=21.5700, lng=39.1300, starts_at=at(2, 20), max_participants=4, audience="women"),
+        dict(game_key="chess", title="شطرنج سريع للسيدات", description="جولات 10 دقائق، كل المستويات.", mode="in_person",
+             region="منطقة الرياض", city="الرياض", district="الياسمين", lat=24.8250, lng=46.6400, starts_at=at(4, 19), max_participants=8, audience="women"),
+        dict(game_key="volleyball", title="طائرة صالات - الخبر", description="صالة مغلقة، نكمل فريقين.", mode="in_person",
+             region="المنطقة الشرقية", city="الخبر", district="الثقبة", lat=26.2700, lng=50.2000, starts_at=at(3, 20), max_participants=12, audience="men"),
     ]

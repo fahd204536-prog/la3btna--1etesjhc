@@ -2,14 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { View } from "react-native";
+import { Switch, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, Partner } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { OrdersManager, ProductsManager } from "@/src/components/StoreManagers";
-import { formatAgo } from "@/src/hooks";
+import { formatAgo, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
 import { Badge, Button, EmptyState, Input, Loader, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
@@ -113,17 +113,62 @@ function PartnersList({ status }: { status: "pending" | "approved" }) {
   );
 }
 
+function GamesSettings() {
+  const { colors } = useTheme();
+  const s = useStyles();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { data: games, isLoading } = useGames();
+  const m = useMutation({
+    mutationFn: (v: { key: string; policy: "separate" | "open" }) => api(`/admin/games/${v.key}`, { method: "PATCH", body: { gender_policy: v.policy } }),
+    onSuccess: () => toast("تم حفظ إعداد اللعبة (يطبق على الفعاليات الجديدة)"),
+    onError: (e: Error) => toast(e.message, "error"),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["games"] }),
+  });
+  if (isLoading) return <Loader />;
+  return (
+    <View style={{ gap: 10 }}>
+      <Txt size={12} color={colors.muted}>
+        فصل حسب الجنس: المنظم يختار رجال فقط أو نساء فقط. مفتوح: الفعالية للجميع. التغيير يطبق على الفعاليات الجديدة فقط.
+      </Txt>
+      {(games ?? []).map((g) => {
+        const sep = g.gender_policy === "separate";
+        return (
+          <View key={g.key} style={[s.card, { flexDirection: ROW, alignItems: "center", gap: 12 }]} testID={`game-setting-${g.key}`}>
+            <View style={{ flex: 1 }}>
+              <Txt weight="bold" size={15}>
+                {g.name}
+              </Txt>
+              <Txt size={12} color={sep ? colors.brand : colors.success} testID={`game-policy-label-${g.key}`}>
+                {sep ? "فصل حسب الجنس" : "مفتوح للجميع"}
+              </Txt>
+            </View>
+            <Switch
+              testID={`game-policy-toggle-${g.key}`}
+              value={sep}
+              disabled={m.isPending}
+              onValueChange={(v) => m.mutate({ key: g.key, policy: v ? "separate" : "open" })}
+              trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }}
+              thumbColor={colors.brand}
+            />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function Admin() {
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const [tab, setTab] = useState<"applications" | "partners" | "products" | "orders">("applications");
+  const [tab, setTab] = useState<"applications" | "partners" | "products" | "orders" | "games">("applications");
   if (!user) return <Redirect href="/auth" />;
   if (user.role !== "owner") return <Redirect href="/(tabs)/store" />;
   return (
     <View style={s.root}>
       <ScreenBackground variant="silk" />
-      <ScreenHeader title="إدارة المتجر" subtitle="الشراكات، منتجات البراند والطلبات" onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/store"))} />
+      <ScreenHeader title="إدارة المتجر" subtitle="الشراكات، البراند، الطلبات وإعدادات الألعاب" onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/store"))} />
       <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}>
         <View>
           <Segmented
@@ -135,6 +180,7 @@ export default function Admin() {
               { key: "partners", label: "الشركاء" },
               { key: "products", label: "البراند" },
               { key: "orders", label: "المبيعات" },
+              { key: "games", label: "الألعاب" },
             ]}
           />
         </View>
@@ -144,6 +190,7 @@ export default function Admin() {
         {tab === "partners" && <PartnersList status="approved" />}
         {tab === "products" && <ProductsManager emptyTitle="لا توجد منتجات براند بعد" />}
         {tab === "orders" && <OrdersManager showCommission />}
+        {tab === "games" && <GamesSettings />}
       </KeyboardAwareScrollView>
     </View>
   );

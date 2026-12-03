@@ -3,9 +3,24 @@ import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 
 import { Activity } from "@/src/api";
+import { AUDIENCE_AR } from "@/src/components/ProfileFields";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Icon, ROW, Txt } from "@/src/ui";
+
+export function AudienceBadge({ audience, testID }: { audience: Activity["audience"]; testID?: string }) {
+  const { colors } = useTheme();
+  const color = audience === "men" ? colors.info : audience === "women" ? colors.onBrandTertiary : colors.success;
+  const icon = audience === "men" ? "gender-male" : audience === "women" ? "gender-female" : "account-multiple";
+  return (
+    <View testID={testID} style={{ flexDirection: ROW, alignItems: "center", gap: 2, borderWidth: 1, borderColor: color, borderRadius: 999, paddingHorizontal: 6, height: 20 }}>
+      <Icon name={icon} size={11} color={color} />
+      <Txt weight="bold" size={10} color={color}>
+        {AUDIENCE_AR[audience ?? "open"]}
+      </Txt>
+    </View>
+  );
+}
 
 export function ActivityCard({ a, testID }: { a: Activity; testID?: string }) {
   const { colors } = useTheme();
@@ -22,9 +37,12 @@ export function ActivityCard({ a, testID }: { a: Activity; testID?: string }) {
         <Txt weight="bold" size={16} numberOfLines={1}>
           {a.title}
         </Txt>
-        <Txt weight="semi" size={11} color={colors.brand} numberOfLines={1}>
-          {game?.name ?? ""} • {remote ? "عن بُعد" : "حضوري"}
-        </Txt>
+        <View style={{ flexDirection: ROW, alignItems: "center", gap: 6 }}>
+          <AudienceBadge audience={a.audience} testID={`${id}-audience`} />
+          <Txt weight="semi" size={11} color={colors.brand} numberOfLines={1} style={{ flex: 1 }}>
+            {game?.name ?? ""} • {remote ? "عن بُعد" : "حضوري"}
+          </Txt>
+        </View>
         <View style={s.meta}>
           <Icon name={remote ? "monitor" : "map-marker"} size={15} color={colors.brand} />
           <Txt size={12} color={colors.onSurfaceSecondary} numberOfLines={1} style={{ flex: 1 }}>

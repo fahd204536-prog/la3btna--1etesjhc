@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
@@ -30,6 +30,7 @@ const initial = {
   day: 0,
   time: -1,
   max: 4,
+  audience: "" as "" | "men" | "women",
 };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -48,14 +49,19 @@ export default function Create() {
   const s = useStyles();
   const toast = useToast();
   const qc = useQueryClient();
-  const { data: games } = useGames();
+  const { data: games, refetch: refetchGames } = useGames();
+  useFocusEffect(
+    useCallback(() => {
+      refetchGames();
+    }, [refetchGames]),
+  );
   const { data: regions } = useRegions();
   const [f, setF] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof typeof initial>(k: K, v: (typeof initial)[K]) => {
     setF((p) => ({ ...p, [k]: v }));
-    const ek = k === "day" ? "time" : k === "game" || k === "title" || k === "pin" || k === "platform" || k === "time" ? k : null;
+    const ek = k === "day" ? "time" : k === "game" || k === "title" || k === "pin" || k === "platform" || k === "time" || k === "audience" ? k : null;
     if (ek && errors[ek]) setErrors(({ [ek]: _, ...rest }) => rest);
   };
 
@@ -63,9 +69,13 @@ export default function Create() {
   const city = region?.cities.find((c) => c.name === f.city);
   const mapCenter = useMemo(() => (city ? { lat: city.lat, lng: city.lng } : RIYADH), [city]);
 
+  const selGame = games?.find((g) => g.key === f.game);
+  const separate = selGame?.gender_policy === "separate";
+
   const validate = () => {
     const e: Record<string, string> = {};
     if (!f.game) e.game = "اختر اللعبة";
+    if (separate && !f.audience) e.audience = "اختر الفئة: رجال فقط أو نساء فقط";
     if (f.title.trim().length < 3) e.title = "العنوان 3 أحرف على الأقل";
     if (f.mode === "in_person") {
       if (!f.region) e.region = "اختر المنطقة";
@@ -101,6 +111,7 @@ export default function Create() {
           platform: f.platform.trim(),
           starts_at: DAYS[f.day].hour(t.h).minute(t.m).toISOString(),
           max_participants: f.max,
+          audience: separate ? f.audience : null,
         },
       });
       qc.invalidateQueries({ queryKey: ["activities"] });
@@ -136,6 +147,32 @@ export default function Create() {
           </View>
           <Err k="game" />
         </Section>
+
+        {selGame && (
+          <Section title="الفئة">
+            {separate ? (
+              <>
+                <Segmented
+                  testID="create-audience"
+                  value={f.audience}
+                  onChange={(v) => set("audience", v)}
+                  options={[
+                    { key: "men", label: "رجال فقط" },
+                    { key: "women", label: "نساء فقط" },
+                  ]}
+                />
+                <Err k="audience" />
+              </>
+            ) : (
+              <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }} testID="create-audience-open">
+                <Icon name="account-multiple" size={20} color={colors.success} />
+                <Txt weight="semi" size={14} color={colors.success}>
+                  مفتوح للجميع — هذه اللعبة لا تتطلب فصلاً حسب الجنس
+                </Txt>
+              </View>
+            )}
+          </Section>
+        )}
 
         <Section title="التفاصيل">
           <TextInput

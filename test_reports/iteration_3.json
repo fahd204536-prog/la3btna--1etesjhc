@@ -1,0 +1,48 @@
+{
+  "summary": "Tested the DOB/gender profile and the no-mixing (gender_policy) feature on the backend and the UI (Expo web, 375x667). Backend: 12 of 12 pytest pass. Covered register/PATCH /auth/me validation (age 6-100, male/female, name length), /auth/me age, for_gender filter, create audience rules, join and accept mismatch blocks (400 Arabic), requests/incoming user_age/user_gender, admin game policy (403/401/404/422 and toggle), and seed policies. UI: every requested flow passes. Signup: missing DOB error, age 5 rejected, then profile shows '31 سنة • ذكر'. Profile edit changes name, DOB and gender and the profile updates. player2 Explore shows only نساء and مفتوح badges (0 رجال). The men-only activity shows a disabled 'مخصصة للرجال فقط' button. The hiking join works for both player2 and player. The organizer requests tab shows age and gender. Accepting a mismatched request shows the toast 'لا يمكن القبول: الفعالية رجال فقط'. Accepting a matching request works. In the create form, football needs a الفئة choice (error shown) and the created activity shows the نساء badge; hiking shows مفتوح للجميع. Owner toggled chess to open in /admin › الألعاب, the organizer's chess form then showed مفتوح للجميع, and chess was restored to separate (verified via /api/games). A legacy account with no DOB/gender gets the /profile-edit?complete=1 prompt and the لاحقاً button works. Regression: login works for all accounts, Explore loads, and the store tab loads. The products collection is empty, so the store shows 'المتجر قريباً'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/auth/me", "issue": "Gender can be changed freely at any time, which bypasses the no-mixing rule. A user can switch gender, join an opposite-gender activity and switch back. Users already accepted are not re-checked. Consider locking gender once set (or allowing changes only via owner/support)."},
+      {"endpoint": "startup seed()", "issue": "update_many({audience missing} -> 'open') marks every legacy activity as open, even for separate games (football, padel and others). Those become mixed. Derive audience from the game policy and the organizer's gender instead."},
+      {"endpoint": "POST /api/activities/{id}/join", "issue": "Error text 'هذه الفعالية مخصصة لـالرجال فقط' is awkward Arabic. Should be 'مخصصة للرجال فقط' / 'للنساء فقط'. The accept error 'الفعالية رجال فقط' could read 'الفعالية للرجال فقط'."},
+      {"endpoint": "Join requests", "issue": "A mismatched pending request (e.g. the user changed gender after requesting) stays pending forever. Accept always fails, so the organizer can only reject. Consider auto-rejecting it or flagging it in the UI."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Owner policy change -> organizer create form", "issue": "The games query uses staleTime: Infinity (src/hooks.ts). An organizer whose app is already open keeps the old policy. If a game switches open -> separate, the form hides the الفئة segment, the backend returns 400 'اختر الفئة', and the user cannot fix it until the app restarts. Refetch games when the create screen gets focus, or use a finite staleTime.", "affected_testIDs": ["create-audience", "create-audience-open"]},
+      {"flow": "Legacy user (no gender) on a gender-restricted activity", "issue": "The join button shows as an enabled 'طلب انضمام'. The backend then returns 400 'أكمل بيانات ملفك'. Explore also shows all men and women activities to these users. The CTA should route to /profile-edit?complete=1 instead.", "affected_testIDs": ["activity-join-button"]}
+    ],
+    "design_issues": [
+      {"screen": "auth.tsx signup (DOB row)", "issues": ["At 375px the day select placeholder is truncated to 'الي...' because the day column (flex 1) is too narrow. Profile-edit renders it fine."]},
+      {"screen": "profile-edit?complete=1", "issues": ["The ghost button 'لاحقاً' is dark red text on a dark background, which is low contrast."]},
+      {"screen": "admin/index.tsx tabs", "issues": ["Five tabs (الشراكات…الألعاب) are crammed at 375px. 'الشراكات' touches the container edge."]},
+      {"screen": "create.tsx", "issues": ["After a failed submit with الفئة missing, the screen shows only the 'أكمل الحقول المطلوبة' toast near the bottom. The audience error is offscreen and the screen does not scroll to it."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_gender_profile.py", "/app/test_reports/pytest/pytest_iter3.xml"],
+  "action_items": [
+    "Decide on locking gender after it is first set, or re-validating it, to prevent bypassing the no-mixing rule.",
+    "Fix the legacy-activity migration so separate-game activities do not default to 'open'.",
+    "Refetch games (gender_policy) when the create screen gets focus instead of staleTime: Infinity.",
+    "For users without gender: route the join CTA to profile completion instead of an enabled join button.",
+    "Polish the Arabic error copy ('للرجال/للنساء فقط').",
+    "Minor UI: DOB day placeholder truncation on signup, لاحقاً contrast, admin tabs overflow.",
+    "FYI: the products collection is currently empty (0 docs), so the store shows 'المتجر قريباً'. Confirm this was an intentional cleanup."
+  ],
+  "critical_code_review_comments": [
+    "server.py: for_gender filtering is only a client param. GET /activities is public, so it does not enforce visibility (joins are enforced, which is acceptable).",
+    "server.py seed(): line 551 update_many audience -> 'open' for all legacy docs regardless of game policy.",
+    "src/hooks.ts useGames staleTime: Infinity makes owner policy changes invisible to running clients."
+  ],
+  "updated_files": ["/app/backend/tests/test_gender_profile.py (new)"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100% of requested flows pass; minor UX/design issues only"},
+  "seed_data_creation": "Not cleaned up (main agent cleans). Users: test_ui_1796284069@example.com / Test12345 (now TEST_معدلة, female, 2000-01-01); test_legacy_1796284251@example.com / Test12345 (dob/gender unset in DB to simulate legacy); pytest users test_*@example.com, test_patch_*, test_sw_*. Activities: TEST_women_fb, TEST_hike_open, TEST_men_fb, TEST_hike_join, TEST_men_padel, TEST_vb_open (volleyball, open), TEST_UI كرة نسائية (football, women). Requests: player2 accepted into seed هايكنق حافة العالم; player pending on it and pending on TEST_men_fb; TEST_sw mismatched pending on TEST_men_padel. Game policies restored (chess and volleyball are separate).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "SelectField options use testID `${testID}-option-${index}`. DOB year index 0 = currentYear-6, day idx = day-1, month idx = month-1. Segmented options use `${testID}-${key}` (auth-gender-male, create-audience-women, admin-tabs-games). Tab bar testIDs: tab-index, tab-create, tab-store, tab-notifications, tab-profile. Logout via localStorage.clear() then goto '/'. Men-only seed football: 6b1104053e7c24b5b7def789. Women seed football: 6b1104053e7c24b5b7def78d. Open seed hiking: 6b111cfb021e8377b9cbb554.",
+  "rca_of_issue": ""
+}
