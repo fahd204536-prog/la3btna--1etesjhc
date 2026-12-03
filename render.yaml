@@ -7,7 +7,8 @@ services:
     rootDir: backend
     dockerfilePath: ./Dockerfile
     region: frankfurt
-    plan: starter
+    # free = testing only (sleeps after 15 min idle, the reminder loop stops); switch to starter before launch.
+    plan: free
     healthCheckPath: /api/
     autoDeploy: false
     envVars:
@@ -29,14 +30,14 @@ services:
         value: "false"
       - key: SUBSCRIPTIONS_ENABLED
         value: "false"
-      - key: STRIPE_API_KEY
-        sync: false
-      - key: STRIPE_WEBHOOK_SECRET
-        sync: false
+      # Card payments are postponed (Stripe does not onboard Saudi businesses; Moyasar/Tap planned).
+      # Without STRIPE_API_KEY checkout returns a friendly 400 and webhooks are rejected.
+      # To enable later, add STRIPE_API_KEY and STRIPE_WEBHOOK_SECRET in the dashboard.
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
-        sync: false
+        # Resend's shared test sender: only delivers to the Resend account's own email. Replace once a domain is verified.
+        value: onboarding@resend.dev
       - key: EMAIL_FROM_NAME
         value: لعبتنا
       - key: S3_ENDPOINT_URL
@@ -44,7 +45,7 @@ services:
       - key: S3_REGION
         value: auto
       - key: S3_BUCKET
-        sync: false
+        value: leabatna-uploads
       - key: S3_ACCESS_KEY_ID
         sync: false
       - key: S3_SECRET_ACCESS_KEY
