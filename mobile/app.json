@@ -69,6 +69,11 @@
     "experiments": {
       "typedRoutes": true
     },
-    "backgroundColor": "#22292F"
+    "backgroundColor": "#22292F",
+    "extra": {
+      "eas": {
+        "projectId": "5571a285-6604-4593-8306-cca825151146"
+      }
+    }
   }
 }

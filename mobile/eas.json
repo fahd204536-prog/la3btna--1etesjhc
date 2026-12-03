@@ -6,6 +6,7 @@
   "build": {
     "preview": {
       "distribution": "internal",
+      "node": "24.11.1",
       "android": {
         "buildType": "apk"
       },
