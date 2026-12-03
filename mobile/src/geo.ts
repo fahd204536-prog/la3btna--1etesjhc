@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { tr } from "@/src/i18n";
 import * as Location from "expo-location";
 import { Linking, Platform } from "react-native";
 
@@ -11,7 +12,11 @@ export function distanceKm(a: LatLng, b: LatLng) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
-export const kmLabel = (km: number) => (km < 1 ? `${Math.max(50, Math.round(km * 1000 / 50) * 50)} م منك` : `${km < 10 ? km.toFixed(1) : Math.round(km)} كم منك`);
+export const kmLabel = (km: number) => {
+  const m = Math.max(50, Math.round((km * 1000) / 50) * 50);
+  const k = km < 10 ? km.toFixed(1) : String(Math.round(km));
+  return km < 1 ? tr(`${m} م منك`, `${m} m away`) : tr(`${k} كم منك`, `${k} km away`);
+};
 
 // Distance from origin to an item with optional coordinates.
 export const kmTo = (origin: LatLng | null, p: { lat?: number | null; lng?: number | null }) =>

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fileUrl } from "@/src/api";
 import { sar, useCart } from "@/src/cart";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Button, EmptyState, Icon, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, EmptyState, Icon, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 export default function CartScreen() {
   const { colors } = useTheme();
@@ -47,7 +47,7 @@ export default function CartScreen() {
               <Txt weight="bold" size={14}>
                 {sar(item.unit_price * item.qty)}
               </Txt>
-              <View style={{ flexDirection: ROW, alignItems: "center", gap: 8, marginTop: 4 }}>
+              <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8, marginTop: 4 }}>
                 <Pressable testID={`cart-dec-${item.key}`} onPress={() => setQty(item.key, item.qty - 1)} style={s.stepBtn}>
                   <Icon name="minus" size={18} color={colors.onSurface} />
                 </Pressable>
@@ -68,7 +68,7 @@ export default function CartScreen() {
       />
       {items.length > 0 && (
         <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
-          <View style={{ flexDirection: ROW, justifyContent: "space-between", marginBottom: 10 }}>
+          <View style={{ flexDirection: L.ROW, justifyContent: "space-between", marginBottom: 10 }}>
             <Txt weight="semi" size={15}>
               الإجمالي
             </Txt>
@@ -85,7 +85,7 @@ export default function CartScreen() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  row: { flexDirection: ROW, gap: 12, backgroundColor: c.surfaceSecondary, borderRadius: 16, borderWidth: 1, borderColor: c.border, padding: 10 },
+  row: { flexDirection: L.ROW, gap: 12, backgroundColor: c.surfaceSecondary, borderRadius: 16, borderWidth: 1, borderColor: c.border, padding: 10 },
   img: { width: 92, height: 92, borderRadius: 12, backgroundColor: c.surfaceTertiary },
   stepBtn: { width: 44, height: 44, borderRadius: 10, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
   footer: { position: "absolute", bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.header, borderTopWidth: 1, borderTopColor: c.border },

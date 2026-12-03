@@ -16,7 +16,7 @@ import { payByCard } from "@/src/payments";
 import { usePickImage } from "@/src/pickImage";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, Chip, EmptyState, HScroll, Icon, Input, Loader, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
+import { Badge, Button, Chip, EmptyState, HScroll, Icon, Input, Loader, ScreenBackground, ScreenHeader, Segmented, Txt, L } from "@/src/ui";
 
 type Data = { week_price?: number; academy: Academy | null; partner: { company_name: string; city: string; phone: string }; programs?: Program[]; announcements?: Announcement[] };
 type Tab = "registrations" | "profile" | "programs" | "announcements";
@@ -93,7 +93,7 @@ function ProfileForm({ data }: { data: Data }) {
   );
   return (
     <View style={{ gap: 12 }} testID="academy-profile-form">
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         {imgBtn("logo", "الشعار", [1, 1])}
         <View style={{ flex: 1 }}>{imgBtn("cover", "صورة الغلاف", [16, 9])}</View>
       </View>
@@ -106,7 +106,7 @@ function ProfileForm({ data }: { data: Data }) {
         ))}
       </HScroll>
       <Segmented testID="academy-gender-input" value={f.gender} onChange={(v) => set("gender", v)} options={[{ key: "boys", label: "بنين" }, { key: "girls", label: "بنات" }]} />
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Input testID="academy-age-min" label="العمر من" keyboardType="number-pad" value={f.age_min} onChangeText={(v) => set("age_min", v)} />
         </View>
@@ -143,7 +143,7 @@ function ProgramForm({ p, onDone }: { p?: Program; onDone: () => void }) {
           <Chip key={g.key} testID={`program-sport-${tid}-${g.key}`} label={g.name} selected={f.sport === g.key} onPress={() => setF({ ...f, sport: g.key })} />
         ))}
       </HScroll>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Input testID={`program-age-min-${tid}`} label="العمر من" keyboardType="number-pad" value={f.age_min} onChangeText={(v) => setF({ ...f, age_min: v })} />
         </View>
@@ -202,7 +202,7 @@ function FeatureAnnouncement({ x, price }: { x: Announcement; price: number }) {
       <Txt size={12} color={paidUntil ? colors.success : colors.muted}>
         {paidUntil ? `مميز حتى ${paidUntil} — الشراء يمدّد المدة` : "تمييز الإعلان يظهره بشارة «مميز» في الاستكشاف لمستخدمي منطقتك"}
       </Txt>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         {[1, 2, 3, 4].map((w) => (
           <Chip key={w} testID={`ann-weeks-${x.id}-${w}`} label={w === 1 ? "أسبوع" : w === 2 ? "أسبوعان" : `${w} أسابيع`} selected={weeks === w} onPress={() => setWeeks(w)} />
         ))}
@@ -223,7 +223,7 @@ function Registrations() {
     <View style={{ gap: 10 }}>
       {q.data.map((r) => (
         <View key={r.id} style={s.card} testID={`registration-${r.id}`}>
-          <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Txt weight="bold" size={15}>{r.player_name} • {r.player_age} سنة</Txt>
               <Txt size={11} color={colors.muted}>{r.program_title || "تسجيل عام"} • ولي الأمر/المسجّل: {r.user_name} • {formatAgo(r.created_at)}</Txt>
@@ -232,7 +232,7 @@ function Registrations() {
           </View>
           <Txt size={13} color={colors.onSurfaceSecondary}>جوال: {r.phone}{r.note ? ` • ${r.note}` : ""}</Txt>
           {r.status === "pending" && (
-            <View style={{ flexDirection: ROW, gap: 8 }}>
+            <View style={{ flexDirection: L.ROW, gap: 8 }}>
               <Button testID={`registration-accept-${r.id}`} title="قبول" small icon="check" style={{ flex: 1 }} onPress={() => save(`/manage/academy/registrations/${r.id}/decide`, "POST", { accept: true }, "تم القبول وإشعار المسجّل")} />
               <Button testID={`registration-reject-${r.id}`} title="رفض" small variant="danger" icon="close" style={{ flex: 1 }} onPress={() => save(`/manage/academy/registrations/${r.id}/decide`, "POST", { accept: false }, "تم الرفض وإشعار المسجّل")} />
             </View>
@@ -297,7 +297,7 @@ export default function ManageAcademy() {
                 )}
                 {d.programs?.map((p) => (
                   <View key={p.id} style={s.card} testID={`manage-program-${p.id}`}>
-                    <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+                    <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
                       <View style={{ flex: 1 }}>
                         <Txt weight="bold">{p.title}</Txt>
                         <Txt size={11} color={colors.muted}>{p.age_min}-{p.age_max} سنة • {p.schedule}</Txt>
@@ -325,9 +325,9 @@ export default function ManageAcademy() {
                 )}
                 {d.announcements?.map((x) => (
                   <View key={x.id} style={s.card} testID={`manage-ann-${x.id}`}>
-                    <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+                    <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
                       <View style={{ flex: 1 }}>
-                        <View style={{ flexDirection: ROW, gap: 6 }}>
+                        <View style={{ flexDirection: L.ROW, gap: 6 }}>
                           <Badge label={x.kind_label} color={colors.brand} />
                           {x.is_featured && <Badge label="مميز على الاستكشاف" color={colors.success} />}
                         </View>
@@ -358,6 +358,6 @@ const useStyles = makeStyles((c) => ({
   card: { gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
   iconBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
   imgPick: { height: 110, borderRadius: 14, overflow: "hidden", borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surfaceTertiary, justifyContent: "flex-end" },
-  imgOverlay: { flexDirection: ROW, alignItems: "center", justifyContent: "center", gap: 4, padding: 6, backgroundColor: c.scrim },
+  imgOverlay: { flexDirection: L.ROW, alignItems: "center", justifyContent: "center", gap: 4, padding: 6, backgroundColor: c.scrim },
   map: { height: 260, borderRadius: 16, overflow: "hidden" },
 }));

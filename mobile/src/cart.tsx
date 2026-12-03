@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 
 import { Product } from "@/src/api";
+import { tr } from "@/src/i18n";
 import { storage } from "@/src/utils/storage";
 
 export type CartItem = {
@@ -81,4 +82,4 @@ export const ORDER_STATUS: Record<string, string> = {
 export const AUDIENCE_LABEL: Record<string, string> = { men: "رجال", women: "نساء", open: "مفتوح" };
 export const durationLabel = (v: number, unit: "days" | "months") => (unit === "days" ? `${v} يوم` : v === 1 ? "شهر" : `${v} أشهر`);
 
-export const sar = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2)} ر.س`;
+export const sar = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2)} ${tr("ر.س", "SAR")}`;

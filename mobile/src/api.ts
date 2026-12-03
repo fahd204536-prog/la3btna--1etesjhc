@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 
+import { getLang } from "@/src/i18n";
 import { storage } from "@/src/utils/storage";
 
 const BASE = `${process.env.EXPO_PUBLIC_BACKEND_URL}/api`;
@@ -33,6 +34,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
       method: opts.method ?? "GET",
       headers: {
         "Content-Type": "application/json",
+        "Accept-Language": getLang(),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
@@ -61,6 +63,8 @@ export type User = {
   pledge_required: boolean;
   pledge_text: string;
   levels?: Record<string, string>;
+  pledge_text_en?: string;
+  lang?: "ar" | "en";
   ref_code?: string;
 };
 export type Person = { id: string; name: string; photo: string; rating: { avg: number | null; count: number } };

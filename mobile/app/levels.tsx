@@ -9,7 +9,7 @@ import { useGames } from "@/src/hooks";
 import { LEVELS } from "@/src/levels";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Chip, GameIcon, HScroll, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, Chip, GameIcon, HScroll, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 // «مستوياتي»: optional level per game (shown to organizers on join requests)
 export default function Levels() {
@@ -40,7 +40,7 @@ export default function Levels() {
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 24 }}>
         {(games ?? []).map((g) => (
           <View key={g.key} style={s.card} testID={`level-row-${g.key}`}>
-            <View style={{ flexDirection: ROW, alignItems: "center", gap: 10 }}>
+            <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 10 }}>
               <GameIcon icon={g.icon} size={36} />
               <Txt weight="bold" size={15} style={{ flex: 1 }}>{g.name}</Txt>
             </View>

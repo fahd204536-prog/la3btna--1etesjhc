@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="1.580" timestamp="2026-12-03T13:06:25.132864+00:00" hostname="agent-env-d6b1e15e-de86-45b1-9ec0-a5dee1bad1f1"><testcase classname="tests.test_phase7a_ratelimit" name="test_rate_limit_429" time="1.252" /></testsuite></testsuites>

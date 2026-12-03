@@ -4,7 +4,7 @@ import { DimensionValue, Pressable, StyleSheet, View } from "react-native";
 
 import { fileUrl, Storefront } from "@/src/api";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Icon, ROW, Txt } from "@/src/ui";
+import { Icon, Txt, L } from "@/src/ui";
 
 export function PartnerCard({ p, width = 220 }: { p: Storefront; width?: DimensionValue }) {
   const { colors } = useTheme();
@@ -42,6 +42,6 @@ const useStyles = makeStyles((c) => ({
   card: { borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surfaceSecondary },
   cover: { height: 96, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
   discount: { position: "absolute", top: 8, right: 8, backgroundColor: c.brandPrimary, borderRadius: 999, paddingHorizontal: 8, height: 24, justifyContent: "center", borderWidth: 1, borderColor: c.brand },
-  body: { flexDirection: ROW, alignItems: "center", gap: 10, padding: 10 },
+  body: { flexDirection: L.ROW, alignItems: "center", gap: 10, padding: 10 },
   logo: { width: 40, height: 40, borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: c.brand, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
 }));

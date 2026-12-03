@@ -7,7 +7,7 @@ import { sar } from "@/src/cart";
 import { payByCard } from "@/src/payments";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Icon, ROW, Txt } from "@/src/ui";
+import { Button, Icon, Txt, L } from "@/src/ui";
 
 type Data = { packages: { days: number; price: number }[]; is_featured: boolean; featured_until: string | null; history: { days: number; price: number; paid_at: string }[] };
 
@@ -33,7 +33,7 @@ export function FeaturedPackages() {
   };
   return (
     <View style={s.box} testID="featured-packages-buy">
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 6 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 6 }}>
         <Icon name="crown" size={20} color={colors.brand} />
         <Txt weight="bold" size={16} color={colors.brand}>
           باقات التمييز
@@ -42,7 +42,7 @@ export function FeaturedPackages() {
       <Txt size={12} color={colors.onSurfaceSecondary}>
         ملعبك يظهر أعلى قائمة الملاعب بشارة «مميز». {q.data.is_featured ? `مميز حالياً حتى ${(q.data.featured_until ?? "").slice(0, 10)} — الشراء يمدّد المدة.` : "يبدأ التمييز فور الدفع."} تبقى رسوم التمييز لكل لاعب سارية أثناء التمييز.
       </Txt>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         {q.data.packages.map((p) => {
           const sel = days === p.days;
           return (

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isEn } from "@/src/i18n";
 import dayjs from "dayjs";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -13,7 +14,7 @@ import { draftFrom, parseTerms, TermsDraft, TermsForm } from "@/src/components/T
 import { payByCard } from "@/src/payments";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, EmptyState, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Badge, Button, EmptyState, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 export default function NegotiationThread() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -72,7 +73,7 @@ export default function NegotiationThread() {
       <ScreenBackground variant="silk" />
       <ScreenHeader title={n.plan_title} subtitle={role === "venue" ? `مع ${n.user_name}` : n.venue_name} onBack={() => (router.canGoBack() ? router.back() : router.replace("/subscriptions"))} />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 24 }}>
-        <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
           <Badge label={NEG_STATUS[n.status]} color={n.status === "open" ? colors.brand : n.status === "agreed" || n.status === "paid" ? colors.success : colors.error} testID="negotiation-status" />
           {n.plan && (
             <Txt size={12} color={colors.muted}>
@@ -112,7 +113,7 @@ export default function NegotiationThread() {
         {myTurn && !counter && (
           <View style={{ gap: 8 }}>
             <Button testID="negotiation-accept" title={`قبول ${sar(last.price)}`} icon="check" loading={busy === "accept"} onPress={() => respond("accept")} />
-            <View style={{ flexDirection: ROW, gap: 8 }}>
+            <View style={{ flexDirection: L.ROW, gap: 8 }}>
               <Button testID="negotiation-counter" title="عرض مقابل" icon="swap-horizontal" variant="secondary" style={{ flex: 1 }} onPress={() => setCounter(draftFrom(last))} />
               {role === "venue" && <Button testID="negotiation-reject" title="رفض" icon="close" variant="danger" style={{ flex: 1 }} loading={busy === "reject"} onPress={() => respond("reject")} />}
             </View>
@@ -125,7 +126,7 @@ export default function NegotiationThread() {
               عرضك المقابل
             </Txt>
             <TermsForm d={counter} onChange={setCounter} prefix="negotiation-counter" />
-            <View style={{ flexDirection: ROW, gap: 8 }}>
+            <View style={{ flexDirection: L.ROW, gap: 8 }}>
               <Button testID="negotiation-counter-send" title="إرسال" icon="send-outline" style={{ flex: 1 }} loading={busy === "counter"} onPress={() => respond("counter")} />
               <Button testID="negotiation-counter-cancel" title="إلغاء" variant="ghost" onPress={() => setCounter(null)} />
             </View>
@@ -162,7 +163,7 @@ export default function NegotiationThread() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   bubble: { maxWidth: "85%", gap: 2, padding: 12, borderRadius: 16, borderWidth: 1 },
-  mine: { alignSelf: I18nManager.isRTL ? "flex-start" : "flex-end", backgroundColor: c.brandTertiary, borderColor: c.brand },
-  theirs: { alignSelf: I18nManager.isRTL ? "flex-end" : "flex-start", backgroundColor: c.surfaceSecondary, borderColor: c.border },
+  mine: { alignSelf: (!!I18nManager.isRTL !== isEn()) ? "flex-start" : "flex-end", backgroundColor: c.brandTertiary, borderColor: c.brand },
+  theirs: { alignSelf: (!!I18nManager.isRTL !== isEn()) ? "flex-end" : "flex-start", backgroundColor: c.surfaceSecondary, borderColor: c.border },
   card: { gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surfaceSecondary },
 }));

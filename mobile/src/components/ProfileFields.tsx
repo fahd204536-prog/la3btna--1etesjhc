@@ -4,7 +4,7 @@ import { View } from "react-native";
 
 import { SelectField } from "@/src/components/SelectField";
 import { useTheme } from "@/src/theme";
-import { ROW, Segmented, Txt } from "@/src/ui";
+import { Segmented, Txt, L } from "@/src/ui";
 
 const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 
@@ -37,7 +37,7 @@ export function DobField({ value, onChange, error, testID }: { value: { y: strin
       <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
         تاريخ الميلاد
       </Txt>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 1 }}>
           <SelectField compact testID={`${testID}-day`} label="اليوم" placeholder="يوم" value={value.d} options={days} onChange={(d) => onChange({ ...value, d })} />
         </View>

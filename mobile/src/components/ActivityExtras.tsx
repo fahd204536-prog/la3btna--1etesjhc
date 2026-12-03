@@ -10,7 +10,7 @@ import { sar } from "@/src/cart";
 import { Avatar } from "@/src/components/Avatar";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, Chip, HScroll, Icon, Input, ROW, Txt } from "@/src/ui";
+import { Badge, Button, Chip, HScroll, Icon, Input, Txt, L } from "@/src/ui";
 
 type A = Activity & { is_organizer: boolean; players: { id: string; name: string; is_organizer: boolean }[] };
 const DAYS = Array.from({ length: 14 }, (_, i) => dayjs().startOf("day").add(i, "day"));
@@ -44,13 +44,13 @@ function ConfirmBox({ a, onDone }: { a: A; onDone: () => void }) {
   };
   return (
     <View style={[s.card, { borderColor: colors.warning }]} testID="activity-confirm-banner">
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <Icon name="account-check" size={22} color={colors.warning} />
         <Txt weight="bold" size={15} style={{ flex: 1 }}>
           اكتمل العدد — أكّد المباراة
         </Txt>
       </View>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <Chip tall testID="confirm-keep-time" label="نفس الموعد" selected={!edit} onPress={() => setEdit(false)} />
         <Chip tall testID="confirm-edit-time" label="تعديل الموعد" selected={edit} onPress={() => setEdit(true)} />
       </View>
@@ -98,7 +98,7 @@ function CostSplit({ a, ex, refetch }: { a: A; ex: Extras; refetch: () => void }
   };
   return (
     <View style={s.card} testID="activity-cost-split">
-      <View style={{ flexDirection: ROW, justifyContent: "space-between", alignItems: "center" }}>
+      <View style={{ flexDirection: L.ROW, justifyContent: "space-between", alignItems: "center" }}>
         <Txt weight="bold" size={16}>
           تكلفة الحجز
         </Txt>
@@ -109,7 +109,7 @@ function CostSplit({ a, ex, refetch }: { a: A; ex: Extras; refetch: () => void }
       <Txt size={14} testID="cost-share">
         نصيب كل لاعب: {sar(c.share)}
       </Txt>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 6 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 6 }}>
         <Icon name="cash" size={18} color={colors.brand} />
         <Txt size={12} color={colors.onSurfaceSecondary} testID="cost-cash-note">
           يُدفع نقداً لصاحب الملعب
@@ -121,7 +121,7 @@ function CostSplit({ a, ex, refetch }: { a: A; ex: Extras; refetch: () => void }
         </Txt>
       )}
       {a.is_organizer && !c.booking_cancelled && (
-        <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>
+        <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "flex-end" }}>
           <View style={{ flex: 1 }}>
             <Input testID="cost-share-input" label="تعديل نصيب اللاعب (ر.س)" keyboardType="decimal-pad" value={share} onChangeText={setShare} placeholder={String(c.share)} />
           </View>
@@ -129,7 +129,7 @@ function CostSplit({ a, ex, refetch }: { a: A; ex: Extras; refetch: () => void }
         </View>
       )}
       {ex.is_member && (
-        <Pressable testID="cost-dues-link" onPress={() => router.push("/dues")} style={{ flexDirection: ROW, alignItems: "center", gap: 6, minHeight: 44 }}>
+        <Pressable testID="cost-dues-link" onPress={() => router.push("/dues")} style={{ flexDirection: L.ROW, alignItems: "center", gap: 6, minHeight: 44 }}>
           <Icon name="check-decagram" size={18} color={colors.success} />
           <Txt size={12} color={colors.onSurfaceSecondary} style={{ flex: 1 }}>
             مشاركتك مؤكدة ✓ — رسوم الجدية تُضاف إلى «مستحقاتي»
@@ -158,7 +158,7 @@ export function ActivityTop({ a }: { a: A }) {
   return (
     <View style={{ gap: 12 }}>
       {a.status === "confirmed" && (
-        <View style={[s.card, { borderColor: colors.success, flexDirection: ROW, alignItems: "center" }]} testID="activity-confirmed">
+        <View style={[s.card, { borderColor: colors.success, flexDirection: L.ROW, alignItems: "center" }]} testID="activity-confirmed">
           <Icon name="check-decagram" size={22} color={colors.success} />
           <Txt weight="bold" size={15} color={colors.success}>
             المباراة مؤكدة ✓
@@ -167,7 +167,7 @@ export function ActivityTop({ a }: { a: A }) {
       )}
       {a.is_organizer && d.is_full && a.status !== "confirmed" && !d.ended && <ConfirmBox a={a} onDone={refresh} />}
       {d.is_member ? (
-        <Pressable testID="activity-chat-button" onPress={() => router.push(`/chat/${a.id}`)} style={[s.card, { flexDirection: ROW, alignItems: "center" }]}>
+        <Pressable testID="activity-chat-button" onPress={() => router.push(`/chat/${a.id}`)} style={[s.card, { flexDirection: L.ROW, alignItems: "center" }]}>
           <Icon name="chat-processing-outline" size={24} color={colors.brand} />
           <Txt weight="bold" size={15} style={{ flex: 1 }}>
             دردشة الفعالية
@@ -176,7 +176,7 @@ export function ActivityTop({ a }: { a: A }) {
           <Icon name="chevron-left" size={20} color={colors.muted} />
         </Pressable>
       ) : (
-        <View style={[s.card, { flexDirection: ROW, alignItems: "center" }]} testID="activity-chat-locked">
+        <View style={[s.card, { flexDirection: L.ROW, alignItems: "center" }]} testID="activity-chat-locked">
           <Icon name="lock-outline" size={22} color={colors.muted} />
           <Txt size={14} color={colors.muted}>
             انضم لتشارك في الدردشة
@@ -233,6 +233,6 @@ const useStyles = makeStyles((c) => ({
   card: { gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
   track: { height: 8, borderRadius: 4, backgroundColor: c.surfaceTertiary, overflow: "hidden" },
   fill: { height: "100%", backgroundColor: c.success },
-  player: { flexDirection: ROW, alignItems: "center", gap: 10, minHeight: 44 },
+  player: { flexDirection: L.ROW, alignItems: "center", gap: 10, minHeight: 44 },
   iconBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
 }));

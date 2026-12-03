@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Chip, Input, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, Chip, Input, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 const REASONS = [
   { key: "no_show", label: "لم يحضر" },
@@ -46,7 +46,7 @@ export default function Report() {
         <Txt weight="semi" size={14}>
           سبب الشكوى
         </Txt>
-        <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
           {REASONS.map((r) => (
             <Chip key={r.key} tall testID={`report-reason-${r.key}`} label={r.label} selected={reason === r.key} onPress={() => setReason(r.key)} />
           ))}

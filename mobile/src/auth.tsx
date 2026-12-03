@@ -1,4 +1,5 @@
 import * as Linking from "expo-linking";
+import { getLang } from "@/src/i18n";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
 import { api, loadToken, setAuthToken, setUnauthorizedHandler, TOKEN_KEY, User } from "@/src/api";
@@ -83,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return r;
   };
   const register = async (name: string, email: string, password: string, dob: string, gender: "male" | "female", pledge: boolean, ref_code?: string) =>
-    handle(await api("/auth/register", { method: "POST", body: { name, email: email.trim(), password, dob, gender, pledge_accepted: pledge, ref_code: ref_code || null } }));
+    handle(await api("/auth/register", { method: "POST", body: { name, email: email.trim(), password, dob, gender, pledge_accepted: pledge, ref_code: ref_code || null, lang: getLang() } }));
   const verifyOtp = async (email: string, purpose: "signup" | "login", code: string, remember: boolean) =>
     finish(await api("/auth/otp/verify", { method: "POST", body: { email, purpose, code, remember_device: remember } })).then(() => {
       if (purpose === "signup") storage.removeItem(REF_KEY);

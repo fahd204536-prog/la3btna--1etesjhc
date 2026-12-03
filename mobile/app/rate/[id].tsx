@@ -11,7 +11,7 @@ import { useExtras } from "@/src/components/ActivityExtras";
 import { Avatar } from "@/src/components/Avatar";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, EmptyState, Icon, Input, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, EmptyState, Icon, Input, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 function RateRow({ aid, p, photo, done }: { aid: string; p: { id: string; name: string; is_organizer: boolean }; photo?: string; done: boolean }) {
   const { colors } = useTheme();
@@ -36,7 +36,7 @@ function RateRow({ aid, p, photo, done }: { aid: string; p: { id: string; name: 
   };
   return (
     <View style={s.card} testID={`rate-row-${p.id}`}>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 10 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 10 }}>
         <Avatar name={p.name} photo={photo} size={40} />
         <Txt weight="bold" size={15} style={{ flex: 1 }}>
           {p.name}
@@ -46,7 +46,7 @@ function RateRow({ aid, p, photo, done }: { aid: string; p: { id: string; name: 
       </View>
       {!done && (
         <>
-          <View style={{ flexDirection: ROW, gap: 4, justifyContent: "center" }}>
+          <View style={{ flexDirection: L.ROW, gap: 4, justifyContent: "center" }}>
             {[1, 2, 3, 4, 5].map((n) => (
               <Pressable key={n} testID={`rate-star-${p.id}-${n}`} onPress={() => setStars(n)} hitSlop={4} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
                 <Icon name={n <= stars ? "star" : "star-outline"} size={32} color={colors.brand} />

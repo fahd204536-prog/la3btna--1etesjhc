@@ -13,7 +13,7 @@ import { RIYADH, useGames, useRegions } from "@/src/hooks";
 import { LEVELS } from "@/src/levels";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Chip, FONT, HScroll, Icon, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
+import { Button, Chip, FONT, HScroll, Icon, ScreenBackground, ScreenHeader, Segmented, Txt, L } from "@/src/ui";
 
 const DAYS = Array.from({ length: 21 }, (_, i) => dayjs().startOf("day").add(i, "day"));
 // Activity times are Saudi local time (UTC+3) regardless of the device timezone.
@@ -305,7 +305,7 @@ export default function Create() {
                 <Err k="audience" />
               </>
             ) : (
-              <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }} testID="create-audience-open">
+              <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }} testID="create-audience-open">
                 <Icon name="account-multiple" size={20} color={colors.success} />
                 <Txt weight="semi" size={14} color={colors.success}>
                   مفتوح للجميع — هذه اللعبة لا تتطلب فصلاً حسب الجنس
@@ -404,7 +404,7 @@ export default function Create() {
               </View>
             )}
             <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: ROW, alignItems: "center", gap: 6 }}>
+              <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 6 }}>
                 <Icon name="map-marker-radius" size={18} color={colors.brand} />
                 <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
                   {f.pin ? "تم تحديد الموقع — اضغط لتغييره" : "اضغط على الخريطة لتحديد موقع الملعب"}
@@ -479,7 +479,7 @@ export default function Create() {
         </Section>
 
         <Section title="الفئة العمرية (اختياري)">
-          <View style={{ flexDirection: ROW, gap: 8, alignItems: "center" }}>
+          <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "center" }}>
             <TextInput testID="create-age-min" placeholder="من عمر" placeholderTextColor={colors.muted} keyboardType="number-pad" value={f.age_min} onChangeText={(v) => set("age_min", v.replace(/\D/g, "").slice(0, 2))} style={[s.input, { flex: 1 }]} />
             <Txt color={colors.muted}>—</Txt>
             <TextInput testID="create-age-max" placeholder="إلى عمر" placeholderTextColor={colors.muted} keyboardType="number-pad" value={f.age_max} onChangeText={(v) => set("age_max", v.replace(/\D/g, "").slice(0, 2))} style={[s.input, { flex: 1 }]} />
@@ -490,7 +490,7 @@ export default function Create() {
 
         <Section title="عدد اللاعبين (يشمل المنظم)">
           {selGame?.allow_unlimited && (
-            <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+            <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
               <Txt weight="semi" style={{ flex: 1 }}>عدد مفتوح بلا حد</Txt>
               <Switch testID="create-unlimited" value={f.unlimited} onValueChange={(v) => set("unlimited", v)} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
             </View>
@@ -549,7 +549,7 @@ export default function Create() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   content: { padding: 16, gap: 24, paddingBottom: 32 },
-  gameGrid: { flexDirection: ROW, flexWrap: "wrap", gap: 8 },
+  gameGrid: { flexDirection: L.ROW, flexWrap: "wrap", gap: 8 },
   gameTile: {
     width: "31.5%",
     minHeight: 104,
@@ -572,10 +572,10 @@ const useStyles = makeStyles((c) => ({
     color: c.onSurface,
     fontFamily: FONT.regular,
     fontSize: 15,
-    textAlign: "right",
+    textAlign: L.ALIGN,
   },
   map: { height: 260, borderRadius: 12, borderWidth: 1, borderColor: c.border },
-  hRow: { gap: 8, flexDirection: ROW, paddingVertical: 2 },
+  hRow: { gap: 8, flexDirection: L.ROW, paddingVertical: 2 },
   dayTile: {
     width: 64,
     height: 76,
@@ -589,7 +589,7 @@ const useStyles = makeStyles((c) => ({
   },
   tileActive: { borderColor: c.brandPrimary, backgroundColor: c.brandTertiary },
   stepper: {
-    flexDirection: ROW,
+    flexDirection: L.ROW,
     alignItems: "center",
     justifyContent: "center",
     gap: 24,

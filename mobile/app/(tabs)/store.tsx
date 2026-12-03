@@ -12,19 +12,19 @@ import { PartnerCard } from "@/src/components/PartnerCard";
 import { ProductCard } from "@/src/components/ProductCard";
 import { ProductGrid, SportChips } from "@/src/components/StoreBits";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Button, EmptyState, HScroll, Icon, IconName, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, EmptyState, HScroll, Icon, IconName, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 type Home = { categories: Category[]; partners: Storefront[]; brand: Product[]; latest: Product[] };
 
 function SectionTitle({ title, onAll, testID }: { title: string; onAll?: () => void; testID: string }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: ROW, alignItems: "center", justifyContent: "space-between" }}>
+    <View style={{ flexDirection: L.ROW, alignItems: "center", justifyContent: "space-between" }}>
       <Txt weight="bold" size={18} color={colors.brand}>
         {title}
       </Txt>
       {onAll && (
-        <Pressable testID={testID} onPress={onAll} hitSlop={8} style={{ flexDirection: ROW, alignItems: "center", minHeight: 44 }}>
+        <Pressable testID={testID} onPress={onAll} hitSlop={8} style={{ flexDirection: L.ROW, alignItems: "center", minHeight: 44 }}>
           <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
             عرض الكل
           </Txt>
@@ -190,11 +190,11 @@ const useStyles = makeStyles((c) => ({
   chrome: { gap: 4, paddingTop: 4, backgroundColor: c.header, borderBottomWidth: 1, borderBottomColor: c.border },
   iconBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
   badge: { position: "absolute", top: -4, left: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: c.brandPrimary, borderWidth: 1, borderColor: c.brand, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  roleBar: { flexDirection: ROW, alignItems: "center", gap: 10, marginHorizontal: 16, paddingHorizontal: 14, height: 48, borderRadius: 12, backgroundColor: c.brandTertiary, borderWidth: 1, borderColor: c.border },
-  catGrid: { flexDirection: ROW, flexWrap: "wrap", gap: 8 },
+  roleBar: { flexDirection: L.ROW, alignItems: "center", gap: 10, marginHorizontal: 16, paddingHorizontal: 14, height: 48, borderRadius: 12, backgroundColor: c.brandTertiary, borderWidth: 1, borderColor: c.border },
+  catGrid: { flexDirection: L.ROW, flexWrap: "wrap", gap: 8 },
   cat: { width: "23.5%", alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary, minHeight: 104 },
   catIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: c.brandTertiary, borderWidth: 1, borderColor: c.borderStrong, alignItems: "center", justifyContent: "center" },
   catImg: { width: 48, height: 48, borderRadius: 14 },
-  brandSoon: { flexDirection: ROW, alignItems: "center", gap: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.brandTertiary },
+  brandSoon: { flexDirection: L.ROW, alignItems: "center", gap: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.brandTertiary },
   soon: { padding: 24, gap: 8, alignItems: "center", backgroundColor: c.surfaceSecondary, borderRadius: 20, borderWidth: 1, borderColor: c.borderStrong },
 }));

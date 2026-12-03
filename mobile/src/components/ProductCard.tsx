@@ -5,7 +5,7 @@ import { Pressable, View } from "react-native";
 import { fileUrl, Product } from "@/src/api";
 import { sar } from "@/src/cart";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Icon, ROW, Txt } from "@/src/ui";
+import { Icon, Txt, L } from "@/src/ui";
 
 export function ProductCard({ p }: { p: Product }) {
   const { colors } = useTheme();
@@ -31,7 +31,7 @@ export function ProductCard({ p }: { p: Product }) {
         )}
       </View>
       <View style={{ padding: 10, gap: 2 }}>
-        <View style={{ flexDirection: ROW, alignItems: "center", gap: 4 }}>
+        <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 4 }}>
           <Icon name={brand ? "crown" : "storefront-outline"} size={12} color={colors.brand} />
           <Txt weight="semi" size={11} color={colors.brand} numberOfLines={1} style={{ flex: 1 }}>
             {p.partner_name}
@@ -40,7 +40,7 @@ export function ProductCard({ p }: { p: Product }) {
         <Txt weight="bold" size={14} numberOfLines={2} style={{ minHeight: 44 }}>
           {p.name}
         </Txt>
-        <View style={{ flexDirection: ROW, alignItems: "baseline", gap: 6 }}>
+        <View style={{ flexDirection: L.ROW, alignItems: "baseline", gap: 6 }}>
           <Txt weight="bold" size={15} color={colors.onSurface}>
             {sar(p.final_price)}
           </Txt>

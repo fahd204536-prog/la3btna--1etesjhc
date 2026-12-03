@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, fileUrl, Product, Storefront } from "@/src/api";
 import { ProductCard } from "@/src/components/ProductCard";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Badge, EmptyState, Icon, Loader, ROW, Txt } from "@/src/ui";
+import { Badge, EmptyState, Icon, Loader, Txt, L } from "@/src/ui";
 
 export default function PartnerStorefront() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,7 +27,7 @@ export default function PartnerStorefront() {
         data={products.data ?? []}
         keyExtractor={(x) => x.id}
         numColumns={2}
-        columnWrapperStyle={{ gap: 12, flexDirection: ROW, paddingHorizontal: 16 }}
+        columnWrapperStyle={{ gap: 12, flexDirection: L.ROW, paddingHorizontal: 16 }}
         contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 24 }}
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
@@ -45,7 +45,7 @@ export default function PartnerStorefront() {
                   <Txt weight="bold" size={22} testID="storefront-name">
                     {sf.company_name}
                   </Txt>
-                  <View style={{ flexDirection: ROW, gap: 6 }}>
+                  <View style={{ flexDirection: L.ROW, gap: 6 }}>
                     <Badge label={sf.business_type} color={colors.brand} />
                     {sf.discount_percent > 0 && <Badge label={`خصومات الشراكة حتى ${sf.discount_percent}%`} color={colors.success} testID="storefront-discount" />}
                   </View>
@@ -77,6 +77,6 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   cover: { height: 240, justifyContent: "flex-end", backgroundColor: c.brandTertiary },
   back: { position: "absolute", right: 16, width: 44, height: 44, borderRadius: 12, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" },
-  coverRow: { flexDirection: ROW, alignItems: "center", gap: 12, padding: 16 },
+  coverRow: { flexDirection: L.ROW, alignItems: "center", gap: 12, padding: 16 },
   logo: { width: 64, height: 64, borderRadius: 32, overflow: "hidden", borderWidth: 2, borderColor: c.brand, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
 }));

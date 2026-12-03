@@ -17,7 +17,7 @@ import { VENUE_TYPES } from "@/src/cart";
 import { formatAgo } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, EmptyState, Input, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Badge, Button, EmptyState, Input, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 function ApplicationCard({ p }: { p: Partner }) {
   const { colors } = useTheme();
@@ -42,7 +42,7 @@ function ApplicationCard({ p }: { p: Partner }) {
 
   return (
     <View style={s.card} testID={`application-${p.id}`}>
-      <View style={{ flexDirection: ROW, justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <Txt weight="bold" size={15} style={{ flex: 1 }}>
           {p.company_name}
         </Txt>
@@ -58,7 +58,7 @@ function ApplicationCard({ p }: { p: Partner }) {
       </Txt>
       {open ? (
         <View style={{ gap: 10 }}>
-          <View style={{ flexDirection: ROW, gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Input testID={`contract-commission-${p.id}`} label="العمولة %" keyboardType="numeric" value={c.commission} onChangeText={(v) => setC({ ...c, commission: v })} />
             </View>
@@ -68,7 +68,7 @@ function ApplicationCard({ p }: { p: Partner }) {
           </View>
           <Input testID={`contract-start-${p.id}`} label="تاريخ البدء (YYYY-MM-DD)" value={c.start} onChangeText={(v) => setC({ ...c, start: v })} />
           <Input testID={`contract-notes-${p.id}`} label="ملاحظات" multiline value={c.notes} onChangeText={(v) => setC({ ...c, notes: v })} />
-          <View style={{ flexDirection: ROW, gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, gap: 8 }}>
             <Button testID={`application-approve-${p.id}`} title="قبول العقد" small icon="check" style={{ flex: 1 }} disabled={!valid || m.isPending} loading={m.isPending && m.variables} onPress={() => m.mutate(true)} />
             <Button testID={`application-reject-${p.id}`} title="رفض" small icon="close" variant="danger" style={{ flex: 1 }} disabled={m.isPending} loading={m.isPending && !m.variables} onPress={() => m.mutate(false)} />
           </View>
@@ -98,7 +98,7 @@ function PartnersList({ status }: { status: "pending" | "approved" }) {
     <View style={{ gap: 12 }}>
       {q.data.map((p) => (
         <View key={p.id} style={s.card} testID={`partner-${p.id}`}>
-          <View style={{ flexDirection: ROW, justifyContent: "space-between", alignItems: "center" }}>
+          <View style={{ flexDirection: L.ROW, justifyContent: "space-between", alignItems: "center" }}>
             <Txt weight="bold" size={15}>
               {p.company_name}
             </Txt>

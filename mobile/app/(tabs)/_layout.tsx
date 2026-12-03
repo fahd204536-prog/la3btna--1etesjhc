@@ -1,4 +1,5 @@
 import { Redirect, router, Tabs } from "expo-router";
+import { isEn, tr } from "@/src/i18n";
 import { useEffect } from "react";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { I18nManager, Platform } from "react-native";
@@ -14,12 +15,12 @@ let promptedOnce = false;
 
 const isIOS26 = Platform.OS === "ios" && parseInt(String(Platform.Version), 10) >= 26;
 
-const TABS: { name: string; title: string; icon: IconName; sf: string }[] = [
-  { name: "index", title: "استكشف", icon: "compass-outline", sf: "safari" },
-  { name: "create", title: "إنشاء", icon: "plus-circle-outline", sf: "plus.circle" },
-  { name: "store", title: "المتجر", icon: "shopping-outline", sf: "bag" },
-  { name: "notifications", title: "الإشعارات", icon: "bell-outline", sf: "bell" },
-  { name: "profile", title: "حسابي", icon: "account-outline", sf: "person.crop.circle" },
+const tabs = (): { name: string; title: string; icon: IconName; sf: string }[] => [
+  { name: "index", title: tr("استكشف", "Explore"), icon: "compass-outline", sf: "safari" },
+  { name: "create", title: tr("إنشاء", "Create"), icon: "plus-circle-outline", sf: "plus.circle" },
+  { name: "store", title: tr("المتجر", "Store"), icon: "shopping-outline", sf: "bag" },
+  { name: "notifications", title: tr("الإشعارات", "Alerts"), icon: "bell-outline", sf: "bell" },
+  { name: "profile", title: tr("حسابي", "Me"), icon: "account-outline", sf: "person.crop.circle" },
 ];
 
 export default function TabsLayout() {
@@ -42,7 +43,7 @@ export default function TabsLayout() {
   if (isIOS26) {
     return (
       <NativeTabs tintColor={colors.brand}>
-        {TABS.map((t) => (
+        {tabs().map((t) => (
           <NativeTabs.Trigger key={t.name} name={t.name}>
             <NativeTabs.Trigger.Icon sf={t.sf as any} />
             <NativeTabs.Trigger.Label>{t.title}</NativeTabs.Trigger.Label>
@@ -54,7 +55,7 @@ export default function TabsLayout() {
   }
 
   // Classic tabs render left-to-right; reverse when the native layout is LTR so "استكشف" sits on the right.
-  const ordered = I18nManager.isRTL ? TABS : [...TABS].reverse();
+  const ordered = !!I18nManager.isRTL === !isEn() ? tabs() : [...tabs()].reverse();
   return (
     <Tabs
       screenOptions={{

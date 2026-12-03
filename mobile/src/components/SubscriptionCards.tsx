@@ -5,7 +5,7 @@ import { Negotiation, Subscription } from "@/src/api";
 import { durationLabel, sar } from "@/src/cart";
 import { formatAgo } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Badge, Icon, ROW, Txt } from "@/src/ui";
+import { Badge, Icon, Txt, L } from "@/src/ui";
 
 export const NEG_STATUS: Record<Negotiation["status"], string> = {
   open: "قيد التفاوض",
@@ -21,7 +21,7 @@ export function SubscriptionCard({ s: x, showUser }: { s: Subscription; showUser
   const active = x.status === "active";
   return (
     <View style={s.card} testID={`subscription-${x.id}`}>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <Icon name="card-account-details-star-outline" size={22} color={colors.brand} />
         <View style={{ flex: 1 }}>
           <Txt weight="bold" size={15} numberOfLines={1}>
@@ -58,7 +58,7 @@ export function NegotiationRow({ n, side }: { n: Negotiation; side: "user" | "ve
   const myTurn = n.status === "open" && n.awaiting === side;
   return (
     <Pressable testID={`negotiation-${n.id}`} onPress={() => router.push(`/negotiation/${n.id}`)} style={s.card}>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <Icon name="handshake-outline" size={22} color={colors.brand} />
         <View style={{ flex: 1 }}>
           <Txt weight="bold" size={15} numberOfLines={1}>
@@ -70,7 +70,7 @@ export function NegotiationRow({ n, side }: { n: Negotiation; side: "user" | "ve
         </View>
         <Icon name="chevron-left" size={20} color={colors.muted} />
       </View>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <Badge label={NEG_STATUS[n.status]} color={n.status === "paid" || n.status === "agreed" ? colors.success : n.status === "open" ? colors.brand : colors.error} />
         {myTurn && <Badge label="بانتظار ردك" color={colors.warning} testID={`negotiation-my-turn-${n.id}`} />}
         <Txt weight="bold" size={14} color={colors.brand}>

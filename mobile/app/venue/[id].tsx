@@ -20,18 +20,7 @@ import { useGames } from "@/src/hooks";
 import { payByCard } from "@/src/payments";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import {
-  Badge,
-  Button,
-  Chip,
-  EmptyState,
-  HScroll,
-  Icon,
-  IconName,
-  Loader,
-  ROW,
-  Txt,
-} from "@/src/ui";
+import { Badge, Button, Chip, EmptyState, HScroll, Icon, IconName, Loader, Txt, L } from "@/src/ui";
 
 const DAYS = Array.from({ length: 14 }, (_, i) =>
   dayjs().startOf("day").add(i, "day"),
@@ -193,7 +182,7 @@ export default function VenueDetail() {
             <Txt weight="bold" size={24} testID="venue-name">
               {v.name}
             </Txt>
-            <View style={{ flexDirection: ROW, alignItems: "center", gap: 4 }}>
+            <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 4 }}>
               <Icon name="map-marker-outline" size={16} color={colors.brand} />
               <Txt size={13} color={colors.onSurfaceSecondary}>
                 {v.region} • {v.city}
@@ -221,7 +210,7 @@ export default function VenueDetail() {
               {v.description}
             </Txt>
           ) : null}
-          <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 6 }}>
+          <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 6 }}>
             {v.sports.map((k) => (
               <Badge key={k} label={gameName(k)} color={colors.brand} />
             ))}
@@ -332,7 +321,7 @@ export default function VenueDetail() {
                   <Loader />
                 ) : slots.data?.length ? (
                   <View
-                    style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}
+                    style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}
                     testID="booking-slots"
                   >
                     {slots.data.map((x) => (
@@ -359,7 +348,7 @@ export default function VenueDetail() {
                     <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
                       المدة (ساعات متتالية بحجز واحد)
                     </Txt>
-                    <View style={{ flexDirection: ROW, gap: 8 }}>
+                    <View style={{ flexDirection: L.ROW, gap: 8 }}>
                       {[1, 2, 3, 4]
                         .filter((n) => Array.from({ length: n }, (_, i) => `${String(parseInt(slot, 10) + i).padStart(2, "0")}:00`).every((t) => slots.data?.some((x) => x.start === t)))
                         .map((n) => (
@@ -395,7 +384,7 @@ export default function VenueDetail() {
                 <View key={p.id} style={s.plan} testID={`plan-${p.id}`}>
                   <View
                     style={{
-                      flexDirection: ROW,
+                      flexDirection: L.ROW,
                       justifyContent: "space-between",
                       alignItems: "center",
                       gap: 8,
@@ -418,7 +407,7 @@ export default function VenueDetail() {
                     {p.sessions ? `${p.sessions} حصة` : "حصص غير محدودة"}
                     {p.max_people ? ` • حتى ${p.max_people} أشخاص` : ""}
                   </Txt>
-                  <View style={{ flexDirection: ROW, gap: 8 }}>
+                  <View style={{ flexDirection: L.ROW, gap: 8 }}>
                     <Button
                       testID={`plan-subscribe-${p.id}`}
                       title="اشترك الآن"
@@ -477,7 +466,7 @@ const useStyles = makeStyles((c) => ({
   },
   map: { height: 170, borderRadius: 16, borderWidth: 1, borderColor: c.border },
   court: {
-    flexDirection: ROW,
+    flexDirection: L.ROW,
     alignItems: "center",
     gap: 10,
     minHeight: 60,

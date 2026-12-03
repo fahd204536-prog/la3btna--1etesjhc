@@ -112,7 +112,23 @@ async def send_email(*, to: str, subject: str, html: str) -> None:
 TITLES = {"signup": "تأكيد بريدك الإلكتروني", "login": "رمز تسجيل الدخول", "reset": "إعادة تعيين كلمة المرور", "email": "تأكيد بريدك الإلكتروني الجديد"}
 
 
-def otp_html(name: str, code: str, purpose: str) -> str:
+TITLES_EN = {"signup": "Confirm your email", "login": "Your sign-in code", "reset": "Reset your password", "email": "Confirm your new email"}
+
+
+def otp_html(name: str, code: str, purpose: str, lang: str = "ar") -> str:
+    if lang == "en":
+        return f"""<table role="presentation" width="100%" style="background:#0E0C0D;padding:24px 0"><tr><td align="center">
+<table role="presentation" width="480" style="max-width:480px;background:#1A1517;border:1px solid #D9B46C;border-radius:16px;font-family:Arial,sans-serif;text-align:left">
+<tr><td style="background:#7D1A35;border-radius:16px 16px 0 0;padding:22px;text-align:center">
+<div style="font-size:30px;font-weight:bold;color:#D9B46C">&#9917; Leabatna</div>
+<div style="font-size:13px;color:#F5EFE6;margin-top:4px">Meet up and play</div></td></tr>
+<tr><td style="padding:24px;color:#F5EFE6;font-size:15px;line-height:1.7">
+<p style="margin:0 0 8px">Hi {escape(name)},</p>
+<p style="margin:0 0 16px">{TITLES_EN[purpose]} — use this code in the Leabatna app:</p>
+<div style="font-size:34px;letter-spacing:10px;font-weight:bold;color:#D9B46C;text-align:center;background:#0E0C0D;border:1px dashed #D9B46C;border-radius:12px;padding:14px">{code}</div>
+<p style="margin:16px 0 0;font-size:13px;color:#CFC5B8">Valid for {OTP_TTL_MIN} minutes. If you didn't request it, ignore this email.</p>
+</td></tr><tr><td style="padding:14px 24px;border-top:1px solid #3a2e31;font-size:11px;color:#A0958A">Sent by Leabatna. We will never ask for your password or code by email.</td></tr>
+</table></td></tr></table>"""
     # fixed server-side template; only the escaped name and the code are interpolated (G2/G4)
     return f"""<table role="presentation" width="100%" style="background:#0E0C0D;padding:24px 0" dir="rtl"><tr><td align="center">
 <table role="presentation" width="480" style="max-width:480px;background:#1A1517;border:1px solid #D9B46C;border-radius:16px;font-family:Tahoma,Arial,sans-serif;text-align:right">
@@ -136,7 +152,9 @@ async def start_otp(user: dict, purpose: str, force: bool = True, extra: Optiona
             raise HTTPException(429, "انتظر دقيقة قبل طلب رمز جديد")
         return {"otp_required": True, "purpose": purpose, "email": user["email"], "resend_in": RESEND_SEC}
     code = f"{secrets.randbelow(1000000):06d}"
-    await send_email(to=user["email"], subject=f"{TITLES[purpose]} — لعبتنا", html=otp_html(user["name"], code, purpose))
+    en = user.get("lang") == "en"
+    await send_email(to=user["email"], subject=f"{TITLES_EN[purpose]} — Leabatna" if en else f"{TITLES[purpose]} — لعبتنا",
+                     html=otp_html(user["name"], code, purpose, "en" if en else "ar"))
     await db.otps.update_one({"email": key, "purpose": purpose},
                              {"$set": {**(extra or {}), "code_hash": h(code), "tries": 0, "sent_at": now_iso(),
                                        "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=OTP_TTL_MIN)).isoformat()}}, upsert=True)
@@ -310,7 +328,7 @@ async def email_change(body: EmailChangeIn, user: CurrentUser):
     if prev and prev["sent_at"] > (datetime.now(timezone.utc) - timedelta(seconds=RESEND_SEC)).isoformat():
         raise HTTPException(429, "انتظر دقيقة قبل طلب رمز جديد")
     await db.otps.delete_many({"user_id": user.id, "purpose": "email"})
-    return await start_otp({"email": new, "name": doc["name"]}, "email", extra={"user_id": user.id, "new_email": new}, key=f"chg:{user.id}")
+    return await start_otp({"email": new, "name": doc["name"], "lang": doc.get("lang", "ar")}, "email", extra={"user_id": user.id, "new_email": new}, key=f"chg:{user.id}")
 
 
 class EmailVerifyIn(BaseModel):

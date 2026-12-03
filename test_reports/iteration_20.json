@@ -1,0 +1,38 @@
+{
+  "summary": "Phase 7a retest, one short pass, web 390x844. Backend: 8/8 pytest pass (7 in test_phase7a_fixes.py plus 1 rate-limit test run last). data: and http(s) images → 400; images over 300 chars → 422; a storage path is accepted. Unknown ids → 404 for DELETE ad-packages, PUT ad-requests and DELETE ad-requests; deleting a request twice → 404. Rate limit: 5×200 then 429, and data: images still get 400 when limited. UI, all 5 retest fixes verified: (1) English is LTR on auth (Sign in tab on the left), advertise (back arrow top-left, icon left, price right, Phone before City), explore header and tabs (Explore at x=0); Arabic is RTL (Explore on the right). (2) Eye icon is on the right in English and on the left in Arabic, with no text overlap. (3) Picker logo shows (natural width 544). (4) All packages show 'Expected views: No data yet'. (5) '300 SAR' in English, 'ر.س' in Arabic. Language switching in the profile works both ways and the direction flips immediately. Advertise links work from auth, profile (profile-advertise-link) and the explore footer (explore-advertise-link). Logged in, contact and email are prefilled and the image field shows. Owner Ads: creating a package with manual expected 4000 shows '4000 (يدوي)'. Clearing the override switches it to auto ('لا توجد بيانات بعد'); setting it again works. Ad requests list → «إنشاء إعلان من الطلب» prefilled advertiser, phone, title, target, price 600 and dates today→+14. Saving the ad works, and the report shows 'الباقة: TEST_باقة واجهة • المتوقع 4000 مقابل الفعلي 0'. Arabic smoke (login, explore, profile) is RTL and fine.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/ad-requests", "issue": "The rate-limit key is the first X-Forwarded-For entry, which the client controls, so it can be bypassed by spoofing the header. The counter is in memory and resets on every backend restart or reload (seen here: earlier hits were forgotten after uvicorn reloaded). Requests that then fail phone or package validation still count toward the limit."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "src/hooks.ts useGames (queryKey ['games'], staleTime Infinity)", "issue": "After switching language in the profile, game names stay in the old language until a page reload. ar→en still shows «كرة القدم»; en→ar shows 'Football', 'Volleyball' on Arabic explore. RCA: QueryClientProvider sits outside the key={lang} remount and the query key has no lang, so the cached /games response is reused. Fix: add LANG to the queryKey, or call queryClient.invalidateQueries/clear in changeLang.", "testID": "profile-lang-en / profile-lang-ar", "priority": "MEDIUM"},
+      {"component": "AdsManager RequestsSection", "issue": "After «إنشاء إعلان من الطلب», the request badge stays «جديد» even though the DB status is 'converted'. fromRequest's run(PUT) does not refetch or invalidate ['admin-ad-requests']. The request is also marked converted before the ad is saved, so cancelling the form leaves a wrong status.", "testID": "ad-request-create-{id}", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Profile language switch", "issues": ["Changing language remounts the app and drops the user on the Explore tab instead of keeping them on Profile."]},
+      {"screen": "English mode (main screens)", "issues": ["Explore game chip 'الكل' is not translated (GameCard.tsx:28).", "Profile stats labels (التقييم, عدد التقييمات, مباريات لعبتها) and the age/gender line ('27 سنة • ذكر') are Arabic.", "Activity detail: gender badge 'رجال' and 'الاتجاهات' are Arabic; the location path uses '←' separators, which point the wrong way in LTR."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase7a_fixes.py", "/app/backend/tests/test_phase7a_ratelimit.py", "/app/backend/tests/p7a_iter20_cleanup.py", "/app/test_reports/pytest/iter20.xml", "/app/test_reports/pytest/iter20_rl.xml"],
+  "action_items": [
+    "Invalidate or clear the react-query cache (at least ['games']) when the language changes, or add the language to the query key.",
+    "In AdsManager fromRequest, invalidate ['admin-ad-requests'] after the PUT, and ideally set 'converted' only after the ad is saved.",
+    "Optional: translate the remaining main-screen strings ('الكل' chip, profile stats, age/gender line, activity gender badge, 'الاتجاهات') and flip the '←' location separator in LTR.",
+    "Optional: harden the ad-request rate limit (trusted proxy IP, persistent store); count only after validation passes."
+  ],
+  "critical_code_review_comments": [
+    "p7.py: `import time` sits above the module docstring, so the docstring is no longer the module __doc__ (cosmetic).",
+    "The owner UI has no delete for ad requests or packages, although the API supports it."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase7a_fixes.py", "/app/backend/tests/test_phase7a_ratelimit.py", "/app/backend/tests/p7a_iter20_cleanup.py"],
+  "success_rate": {"backend": "100%", "frontend": "~90% (all retest items pass; 2 new minor bugs)"},
+  "seed_data_creation": "Created TEST_باقة واجهة package, 1 TEST_UI request plus TEST_fix_del and 5 TEST_rl_* requests, 1 TEST ad, and their ad_request notifications. All deleted with p7a_iter20_cleanup.py; left: the 3 seeded packages, 0 requests, 0 ads. The lang field was set to 'ar' for all @leabatna.com accounts (6 modified).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The rate limit is in memory and resets whenever uvicorn reloads (writing files under /app/backend triggers a reload). Run test_phase7a_ratelimit.py last. Fresh browser contexts show the language picker (lang-pick-en / lang-pick-ar). Owner Ads tab: tap the text «الإعلانات» in /admin."
+}

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { changeLang, isEn, getLang, tr } from "@/src/i18n";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -13,12 +14,12 @@ import { GENDER_AR } from "@/src/components/ProfileFields";
 import { formatAgo, useGames } from "@/src/hooks";
 import { LEVEL_AR } from "@/src/levels";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Button, EmptyState, Icon, IconName, Loader, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
+import { Button, EmptyState, Icon, IconName, Loader, ScreenBackground, ScreenHeader, Segmented, Txt, L } from "@/src/ui";
 
 const STATUS = {
-  pending: { label: "قيد المراجعة", icon: "clock-outline" },
-  accepted: { label: "مقبول", icon: "check-circle" },
-  rejected: { label: "مرفوض", icon: "close-circle" },
+  pending: { label: tr("قيد المراجعة", "Pending"), icon: "clock-outline" },
+  accepted: { label: tr("مقبول", "Accepted"), icon: "check-circle" },
+  rejected: { label: tr("مرفوض", "Declined"), icon: "close-circle" },
 } as const;
 
 export default function Profile() {
@@ -51,7 +52,7 @@ export default function Profile() {
   return (
     <View style={s.root}>
       <ScreenBackground variant="silk" />
-      <ScreenHeader title="حسابي" />
+      <ScreenHeader title={tr("حسابي", "My account")} />
       <ScrollView
         contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brand} />}
@@ -66,7 +67,7 @@ export default function Profile() {
               {user.email}
             </Txt>
             <Txt size={13} color={colors.brand} testID="profile-age-gender">
-              {user.age != null ? `${user.age} سنة` : "العمر غير محدد"} • {user.gender ? GENDER_AR[user.gender] : "الجنس غير محدد"}
+              {user.age != null ? tr(`${user.age} سنة`, `${user.age} yrs`) : tr("العمر غير محدد", "Age not set")} • {user.gender ? (isEn() ? (user.gender === "male" ? "Male" : "Female") : GENDER_AR[user.gender]) : tr("الجنس غير محدد", "Gender not set")}
             </Txt>
             {user.levels && Object.keys(user.levels).length > 0 && (
               <Txt size={12} color={colors.onSurfaceSecondary} testID="profile-levels" numberOfLines={2}>
@@ -91,35 +92,53 @@ export default function Profile() {
 
         <View style={{ gap: 8 }}>
           {[
-            { id: "profile-edit-link", icon: "account-edit-outline" as IconName, label: "تعديل الملف", href: "/profile-edit" as const },
-            { id: "profile-orders-link", icon: "package-variant" as IconName, label: "طلباتي", href: "/orders" as const },
-            { id: "profile-bookings-link", icon: "calendar-check" as IconName, label: "حجوزاتي", href: "/bookings" as const },
-            { id: "profile-dues-link", icon: "receipt-text-outline" as IconName, label: "مستحقاتي", href: "/dues" as const },
-            { id: "profile-levels-link", icon: "medal-outline" as IconName, label: "مستوياتي", href: "/levels" as const },
-            { id: "profile-invite-link", icon: "gift-outline" as IconName, label: "ادعُ أصدقاءك واربح", href: "/invite" as const },
-            { id: "profile-security-link", icon: "shield-lock-outline" as IconName, label: "الأمان: كلمة المرور والبريد", href: "/security" as const },
-            ...(SUBSCRIPTIONS_ENABLED ? [{ id: "profile-subscriptions-link", icon: "card-account-details-star-outline" as IconName, label: "اشتراكاتي ومفاوضاتي", href: "/subscriptions" as const }] : []),
+            { id: "profile-edit-link", icon: "account-edit-outline" as IconName, label: tr("تعديل الملف", "Edit profile"), href: "/profile-edit" as const },
+            { id: "profile-orders-link", icon: "package-variant" as IconName, label: tr("طلباتي", "My orders"), href: "/orders" as const },
+            { id: "profile-bookings-link", icon: "calendar-check" as IconName, label: tr("حجوزاتي", "My bookings"), href: "/bookings" as const },
+            { id: "profile-dues-link", icon: "receipt-text-outline" as IconName, label: tr("مستحقاتي", "My dues"), href: "/dues" as const },
+            { id: "profile-levels-link", icon: "medal-outline" as IconName, label: tr("مستوياتي", "My levels"), href: "/levels" as const },
+            { id: "profile-invite-link", icon: "gift-outline" as IconName, label: tr("ادعُ أصدقاءك واربح", "Invite friends & earn"), href: "/invite" as const },
+            { id: "profile-advertise-link", icon: "bullhorn-outline" as IconName, label: tr("أعلن معنا", "Advertise with us"), href: "/advertise" as const },
+            { id: "profile-security-link", icon: "shield-lock-outline" as IconName, label: tr("الأمان: كلمة المرور والبريد", "Security: password & email"), href: "/security" as const },
+            ...(SUBSCRIPTIONS_ENABLED ? [{ id: "profile-subscriptions-link", icon: "card-account-details-star-outline" as IconName, label: tr("اشتراكاتي ومفاوضاتي", "Subscriptions"), href: "/subscriptions" as const }] : []),
             user.role === "owner"
-              ? { id: "profile-admin-link", icon: "shield-crown-outline" as IconName, label: "إدارة المتجر", href: "/admin" as const }
+              ? { id: "profile-admin-link", icon: "shield-crown-outline" as IconName, label: tr("إدارة المتجر", "Owner admin"), href: "/admin" as const }
               : user.role === "partner"
-                ? { id: "profile-partner-dashboard-link", icon: "view-dashboard-outline" as IconName, label: "لوحة الشريك", href: "/partner/dashboard" as const }
-                : { id: "profile-apply-partner-link", icon: "handshake-outline" as IconName, label: "انضم كشريك", href: "/partner/apply" as const },
+                ? { id: "profile-partner-dashboard-link", icon: "view-dashboard-outline" as IconName, label: tr("لوحة الشريك", "Partner dashboard"), href: "/partner/dashboard" as const }
+                : { id: "profile-apply-partner-link", icon: "handshake-outline" as IconName, label: tr("انضم كشريك", "Become a partner"), href: "/partner/apply" as const },
           ].map((l) => (
             <Pressable key={l.id} testID={l.id} onPress={() => router.push(l.href)} style={s.link}>
               <Icon name={l.icon} size={22} color={colors.brand} />
               <Txt weight="semi" size={15} style={{ flex: 1 }}>
                 {l.label}
               </Txt>
-              <Icon name="chevron-left" size={20} color={colors.muted} />
+              <Icon name={isEn() ? "chevron-right" : "chevron-left"} size={20} color={colors.muted} />
             </Pressable>
           ))}
+          <View style={s.link} testID="profile-language">
+            <Icon name="translate" size={22} color={colors.brand} />
+            <Txt weight="semi" size={15} style={{ flex: 1 }}>اللغة / Language</Txt>
+            {(["ar", "en"] as const).map((l) => (
+              <Pressable
+                key={l}
+                testID={`profile-lang-${l}`}
+                onPress={() => {
+                  api("/me/lang", { method: "PUT", body: { lang: l } }).catch(() => {});
+                  changeLang(l);
+                }}
+                style={[s.langBtn, getLang() === l && { backgroundColor: colors.brandPrimary, borderColor: colors.brand }]}
+              >
+                <Txt weight="bold" size={13} color={getLang() === l ? colors.onBrandPrimary : colors.onSurface}>{l === "ar" ? "العربية" : "English"}</Txt>
+              </Pressable>
+            ))}
+          </View>
         </View>
 
         <View style={s.stats}>
           {[
-            { k: "organized", n: q.data?.organized.length ?? 0, l: "نظّمتها" },
-            { k: "joined", n: q.data?.joined.length ?? 0, l: "انضممت لها" },
-            { k: "requests", n: q.data?.requests.filter((r) => r.status === "pending").length ?? 0, l: "طلبات معلقة" },
+            { k: "organized", n: q.data?.organized.length ?? 0, l: tr("نظّمتها", "Organized") },
+            { k: "joined", n: q.data?.joined.length ?? 0, l: tr("انضممت لها", "Joined") },
+            { k: "requests", n: q.data?.requests.filter((r) => r.status === "pending").length ?? 0, l: tr("طلبات معلقة", "Pending") },
           ].map((x) => (
             <View key={x.k} style={s.stat} testID={`profile-stat-${x.k}`}>
               <Txt weight="bold" size={22} color={colors.brand} style={{ textAlign: "center" }}>
@@ -137,9 +156,9 @@ export default function Profile() {
           value={tab}
           onChange={setTab}
           options={[
-            { key: "organized", label: "نظّمتها" },
-            { key: "joined", label: "انضممت" },
-            { key: "requests", label: "طلباتي" },
+            { key: "organized", label: tr("نظّمتها", "Organized") },
+            { key: "joined", label: tr("انضممت", "Joined") },
+            { key: "requests", label: tr("طلباتي", "My requests") },
           ]}
         />
 
@@ -164,7 +183,7 @@ export default function Profile() {
               </Pressable>
             ))
           ) : (
-            <EmptyState icon="send-clock-outline" title="لم ترسل أي طلبات بعد" testID="my-requests-empty" />
+            <EmptyState icon="send-clock-outline" title={tr("لم ترسل أي طلبات بعد", "No requests yet")} testID="my-requests-empty" />
           )
         ) : (q.data?.[tab].length ?? 0) > 0 ? (
           q.data![tab].map((a) => <ActivityCard key={a.id} a={a} testID={`profile-activity-${a.id}`} />)
@@ -172,11 +191,11 @@ export default function Profile() {
           <EmptyState
             testID="my-activities-empty"
             icon={tab === "organized" ? "flag-outline" : "account-group-outline"}
-            title={tab === "organized" ? "لم تنظم أي فعالية بعد" : "لم تنضم لأي فعالية بعد"}
+            title={tab === "organized" ? tr("لم تنظم أي فعالية بعد", "You haven't organized any activity yet") : tr("لم تنضم لأي فعالية بعد", "You haven't joined any activity yet")}
           />
         )}
 
-        <Button testID="logout-button" title="تسجيل الخروج" icon="logout" variant="danger" onPress={logout} style={{ marginTop: 8 }} />
+        <Button testID="logout-button" title={tr("تسجيل الخروج", "Sign out")} icon="logout" variant="danger" onPress={logout} style={{ marginTop: 8 }} />
       </ScrollView>
     </View>
   );
@@ -185,7 +204,7 @@ export default function Profile() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   profileCard: {
-    flexDirection: ROW,
+    flexDirection: L.ROW,
     alignItems: "center",
     gap: 16,
     backgroundColor: c.surfaceSecondary,
@@ -204,11 +223,12 @@ const useStyles = makeStyles((c) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  stats: { flexDirection: ROW, gap: 8 },
-  link: { flexDirection: ROW, alignItems: "center", gap: 12, height: 52, paddingHorizontal: 14, borderRadius: 12, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
+  stats: { flexDirection: L.ROW, gap: 8 },
+  langBtn: { paddingHorizontal: 12, height: 36, borderRadius: 10, justifyContent: "center", borderWidth: 1, borderColor: c.border },
+  link: { flexDirection: L.ROW, alignItems: "center", gap: 12, height: 52, paddingHorizontal: 14, borderRadius: 12, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
   stat: { flex: 1, backgroundColor: c.surfaceSecondary, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: c.border },
   reqRow: {
-    flexDirection: ROW,
+    flexDirection: L.ROW,
     alignItems: "center",
     gap: 12,
     backgroundColor: c.surfaceSecondary,

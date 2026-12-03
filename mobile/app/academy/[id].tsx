@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { isEn } from "@/src/i18n";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
@@ -12,7 +13,7 @@ import { DirectionsButtons } from "@/src/components/MapTools";
 import { useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, Chip, HScroll, Icon, Input, Loader, ROW, ScreenBackground, Txt } from "@/src/ui";
+import { Badge, Button, Chip, HScroll, Icon, Input, Loader, ScreenBackground, Txt, L } from "@/src/ui";
 
 type Detail = Academy & { programs: Program[]; announcements: Announcement[]; my_registrations: AcademyRegistration[]; can_register: boolean };
 const REG_STATUS: Record<string, string> = { pending: "قيد المراجعة", accepted: "مقبول", rejected: "مرفوض" };
@@ -55,15 +56,15 @@ export default function AcademyDetail() {
           <Image source={{ uri: fileUrl(a.cover) }} style={StyleSheet.absoluteFill} contentFit="cover" />
           <LinearGradient colors={["rgba(14,12,13,0.3)", "rgba(14,12,13,0.95)"]} style={StyleSheet.absoluteFill} />
           <Pressable testID="header-back-button" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))} style={[s.back, { top: insets.top + 8 }]}>
-            <Icon name={I18nManager.isRTL ? "arrow-left" : "arrow-right"} size={24} color={colors.onSurface} />
+            <Icon name={(!!I18nManager.isRTL !== isEn()) ? "arrow-left" : "arrow-right"} size={24} color={colors.onSurface} />
           </Pressable>
           <View style={{ padding: 16, gap: 6 }}>
-            <View style={{ flexDirection: ROW, gap: 6 }}>
+            <View style={{ flexDirection: L.ROW, gap: 6 }}>
               <Badge label={a.gender_label} color={colors.brand} testID="academy-gender" />
               <Badge label={`${a.age_min}-${a.age_max} سنة`} color={colors.onSurfaceSecondary} />
               {a.is_demo && <Badge label="تجريبي" color={colors.warning} />}
             </View>
-            <View style={{ flexDirection: ROW, alignItems: "center", gap: 10 }}>
+            <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 10 }}>
               {a.logo ? <Image source={{ uri: fileUrl(a.logo) }} style={s.logo} contentFit="cover" /> : null}
               <Txt weight="bold" size={24} style={{ flex: 1, lineHeight: 36 }} testID="academy-name">
                 {a.name}
@@ -82,7 +83,7 @@ export default function AcademyDetail() {
               <Chip key={k} label={gname(k)} icon="trophy-outline" />
             ))}
           </HScroll>
-          <View style={{ flexDirection: ROW, gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, gap: 8 }}>
             {a.phone ? <Button testID="academy-call" title="اتصال" small icon="phone-outline" variant="secondary" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${a.phone}`)} /> : null}
           </View>
           {a.lat != null && a.lng != null && <DirectionsButtons lat={a.lat} lng={a.lng} testID="academy-directions" />}
@@ -112,7 +113,7 @@ export default function AcademyDetail() {
           {a.programs.length === 0 && <Txt color={colors.muted}>لا توجد برامج بعد</Txt>}
           {a.programs.map((p) => (
             <View key={p.id} style={s.card} testID={`academy-program-${p.id}`}>
-              <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+              <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
                 <Txt weight="bold" size={15} style={{ flex: 1 }}>{p.title}</Txt>
                 <Badge label={`${p.age_min}-${p.age_max} سنة`} color={colors.brand} />
               </View>
@@ -134,7 +135,7 @@ export default function AcademyDetail() {
               </Txt>
               <Txt size={12} color={colors.muted}>لا يوجد دفع داخل التطبيق — تتواصل معك الأكاديمية بعد القبول.</Txt>
               <Input testID="register-player-name" label="اسم اللاعب" value={form.player_name} onChangeText={(v) => setForm({ ...form, player_name: v })} />
-              <View style={{ flexDirection: ROW, gap: 8 }}>
+              <View style={{ flexDirection: L.ROW, gap: 8 }}>
                 <View style={{ flex: 1 }}>
                   <Input testID="register-player-age" label="العمر" keyboardType="number-pad" value={form.player_age} onChangeText={(v) => setForm({ ...form, player_age: v })} />
                 </View>
@@ -143,7 +144,7 @@ export default function AcademyDetail() {
                 </View>
               </View>
               <Input testID="register-note" label="ملاحظة (اختياري)" value={form.note} onChangeText={(v) => setForm({ ...form, note: v })} />
-              <View style={{ flexDirection: ROW, gap: 8 }}>
+              <View style={{ flexDirection: L.ROW, gap: 8 }}>
                 <Button testID="register-submit" title="إرسال الطلب" icon="send-outline" style={{ flex: 1 }} loading={busy} disabled={!valid} onPress={submit} />
                 <Button testID="register-cancel" title="إلغاء" variant="ghost" onPress={() => setForm(null)} />
               </View>
@@ -154,7 +155,7 @@ export default function AcademyDetail() {
             <>
               <Txt weight="bold" size={17} color={colors.brand}>طلباتي</Txt>
               {a.my_registrations.map((r) => (
-                <View key={r.id} style={[s.card, { flexDirection: ROW, alignItems: "center" }]} testID={`my-registration-${r.id}`}>
+                <View key={r.id} style={[s.card, { flexDirection: L.ROW, alignItems: "center" }]} testID={`my-registration-${r.id}`}>
                   <View style={{ flex: 1 }}>
                     <Txt weight="semi">{r.player_name} • {r.player_age} سنة</Txt>
                     <Txt size={11} color={colors.muted}>{r.program_title || "تسجيل عام"}{r.decision_note ? ` • ${r.decision_note}` : ""}</Txt>
@@ -176,5 +177,5 @@ const useStyles = makeStyles((c) => ({
   back: { position: "absolute", right: 16, width: 44, height: 44, borderRadius: 12, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" },
   logo: { width: 52, height: 52, borderRadius: 14, borderWidth: 1, borderColor: c.brand },
   card: { gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
-  note: { flexDirection: ROW, alignItems: "center", gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.warning, backgroundColor: c.surfaceSecondary },
+  note: { flexDirection: L.ROW, alignItems: "center", gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.warning, backgroundColor: c.surfaceSecondary },
 }));

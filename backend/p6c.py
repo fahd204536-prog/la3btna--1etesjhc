@@ -48,6 +48,9 @@ class Ad(BaseDocument):
     price: float = 0
     paid: bool = False
     paid_at: Optional[str] = None
+    package_id: Optional[str] = None
+    package_name: str = ""
+    expected_views: Optional[int] = None
     created_at: str = Field(default_factory=now_iso)
 
 
@@ -68,6 +71,9 @@ class AdIn(BaseModel):
     ends_on: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     price: float = Field(0, ge=0, le=1000000)
     paid: bool = False
+    package_id: Optional[str] = None
+    package_name: str = Field("", max_length=80)
+    expected_views: Optional[int] = Field(None, ge=0)
 
 
 def today() -> str:
@@ -179,7 +185,7 @@ async def ad_report(aid: str, user: CurrentUser):
     async for v in db.ad_clicks.aggregate([{"$match": {"ad_id": aid}}, {"$group": {"_id": "$day", "n": {"$sum": 1}}}]):
         days.setdefault(v["_id"], {"day": v["_id"], "impressions": 0, "clicks": 0})["clicks"] = v["n"]
     a = Ad.from_mongo(d)
-    return {"ad": a.model_dump(), "impressions": imps, "unique_users": uniq, "clicks": clicks,
+    return {"ad": a.model_dump(), "package_name": a.package_name, "expected_views": a.expected_views, "impressions": imps, "unique_users": uniq, "clicks": clicks,
             "ctr": round(clicks * 100 / imps, 1) if imps else 0, "by_day": sorted(days.values(), key=lambda x: x["day"])}
 
 

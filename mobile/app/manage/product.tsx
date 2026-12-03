@@ -11,7 +11,7 @@ import { api, fileUrl, Product, uploadImage } from "@/src/api";
 import { useCategories, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Chip, Icon, IconName, Input, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, Chip, Icon, IconName, Input, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 const SIZE_PRESETS = ["S", "M", "L", "XL", "XXL", "40", "41", "42", "43", "44"];
 
@@ -119,7 +119,7 @@ export default function ProductForm() {
         <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
           الصور (حتى 6)
         </Txt>
-        <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
           {f.images.map((img, i) => (
             <View key={img} style={s.thumb} testID={`product-form-image-${i}`}>
               <Image source={{ uri: fileUrl(img) }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
@@ -139,7 +139,7 @@ export default function ProductForm() {
 
         <Input testID="product-form-name" label="اسم المنتج" value={f.name} onChangeText={(v) => set("name", v)} error={errors.name} />
         <Input testID="product-form-description" label="الوصف" multiline value={f.description} onChangeText={(v) => set("description", v)} />
-        <View style={{ flexDirection: ROW, gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Input testID="product-form-price" label="السعر (ر.س)" keyboardType="decimal-pad" value={f.price} onChangeText={(v) => set("price", v)} error={errors.price} />
           </View>
@@ -154,7 +154,7 @@ export default function ProductForm() {
         <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
           التصنيف
         </Txt>
-        <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
           {(categories ?? []).map((c) => (
             <Chip key={c.key} tall testID={`product-form-cat-${c.key}`} label={c.name} icon={c.icon as IconName} selected={f.category === c.key} onPress={() => set("category", c.key)} />
           ))}
@@ -164,7 +164,7 @@ export default function ProductForm() {
         <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
           الرياضات المرتبطة (اختياري)
         </Txt>
-        <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
           {(games ?? []).map((g) => (
             <Chip key={g.key} tall testID={`product-form-sport-${g.key}`} label={g.name} icon={g.icon as IconName} selected={f.sports.includes(g.key)} onPress={() => set("sports", f.sports.includes(g.key) ? f.sports.filter((x) => x !== g.key) : [...f.sports, g.key])} />
           ))}
@@ -173,13 +173,13 @@ export default function ProductForm() {
         <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
           المقاسات (اختياري)
         </Txt>
-        <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
           {SIZE_PRESETS.map((sz) => (
             <Chip key={sz} tall testID={`product-form-size-${sz}`} label={sz} selected={f.sizes.includes(sz)} onPress={() => set("sizes", f.sizes.includes(sz) ? f.sizes.filter((x) => x !== sz) : [...f.sizes, sz])} />
           ))}
         </View>
 
-        <View style={{ flexDirection: ROW, alignItems: "center", justifyContent: "space-between" }}>
+        <View style={{ flexDirection: L.ROW, alignItems: "center", justifyContent: "space-between" }}>
           <Txt weight="semi" size={14}>
             ظاهر في المتجر
           </Txt>

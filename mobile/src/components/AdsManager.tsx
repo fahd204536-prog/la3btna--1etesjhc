@@ -9,7 +9,7 @@ import { ImageField } from "@/src/components/AdminControl";
 import { useGames, useRegions } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, Chip, EmptyState, HScroll, Icon, Input, Loader, ROW, Txt } from "@/src/ui";
+import { Badge, Button, Chip, EmptyState, HScroll, Icon, Input, Loader, Txt, L } from "@/src/ui";
 
 type Ad = {
   id: string;
@@ -28,11 +28,15 @@ type Ad = {
   ends_on: string;
   price: number;
   paid: boolean;
+  package_id?: string | null;
+  package_name?: string;
+  expected_views?: number | null;
   impressions?: number;
   clicks?: number;
   active?: boolean;
 };
-type Report = { impressions: number; unique_users: number; clicks: number; ctr: number; by_day: { day: string; impressions: number; clicks: number }[] };
+type Report = { package_name: string; expected_views: number | null;
+} & { impressions: number; unique_users: number; clicks: number; ctr: number; by_day: { day: string; impressions: number; clicks: number }[] };
 
 const PLACEMENTS = [
   { key: "home", label: "بانر الرئيسية" },
@@ -57,6 +61,7 @@ function useRun() {
       toast(msg);
       qc.invalidateQueries({ queryKey: ["admin-ads"] });
       qc.invalidateQueries({ queryKey: ["ads"] });
+      qc.invalidateQueries({ queryKey: ["admin-ad-requests"] });
       return r ?? true;
     } catch (e: any) {
       toast(e.message, "error");
@@ -65,16 +70,16 @@ function useRun() {
   };
 }
 
-function AdForm({ ad, onDone }: { ad?: Ad; onDone: () => void }) {
+function AdForm({ ad, prefill, onDone }: { ad?: Ad; prefill?: Partial<Ad>; onDone: () => void }) {
   const { colors } = useTheme();
   const run = useRun();
   const { data: games } = useGames();
   const { data: regions } = useRegions();
   const t = dayjs().format("YYYY-MM-DD");
   const [f, setF] = useState<Ad>(
-    ad ?? { id: "", advertiser: "", phone: "", image: "", title: "", text: "", action: "none", target: "", placement: "home", regions: [], gender: "all", games: [], starts_on: t, ends_on: dayjs().add(30, "day").format("YYYY-MM-DD"), price: 0, paid: false },
+    ad ?? { id: "", advertiser: "", phone: "", image: "", title: "", text: "", action: "none", target: "", placement: "home", regions: [], gender: "all", games: [], starts_on: t, ends_on: dayjs().add(30, "day").format("YYYY-MM-DD"), price: 0, paid: false, ...prefill },
   );
-  const [price, setPrice] = useState(String(ad?.price ?? ""));
+  const [price, setPrice] = useState(String(ad?.price ?? prefill?.price ?? ""));
   const tid = ad?.id ?? "new";
   const toggle = (k: "regions" | "games", v: string) => setF({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] });
   const save = async () => {
@@ -85,7 +90,7 @@ function AdForm({ ad, onDone }: { ad?: Ad; onDone: () => void }) {
   return (
     <View style={{ gap: 10 }}>
       <ImageField testID={`ad-image-${tid}`} value={f.image} onChange={(v) => setF({ ...f, image: v })} />
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 1 }}><Input testID={`ad-advertiser-${tid}`} label="المعلن" value={f.advertiser} onChangeText={(v) => setF({ ...f, advertiser: v })} /></View>
         <View style={{ flex: 1 }}><Input testID={`ad-phone-${tid}`} label="جوال المعلن" keyboardType="phone-pad" value={f.phone} onChangeText={(v) => setF({ ...f, phone: v })} /></View>
       </View>
@@ -114,11 +119,11 @@ function AdForm({ ad, onDone }: { ad?: Ad; onDone: () => void }) {
       <HScroll contentContainerStyle={{ gap: 8 }}>
         {(games ?? []).map((g) => <Chip key={g.key} testID={`ad-game-${tid}-${g.key}`} label={g.name} selected={f.games.includes(g.key)} onPress={() => toggle("games", g.key)} />)}
       </HScroll>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 1 }}><Input testID={`ad-start-${tid}`} label="من (YYYY-MM-DD)" value={f.starts_on} onChangeText={(v) => setF({ ...f, starts_on: v })} /></View>
         <View style={{ flex: 1 }}><Input testID={`ad-end-${tid}`} label="إلى" value={f.ends_on} onChangeText={(v) => setF({ ...f, ends_on: v })} /></View>
       </View>
-      <View style={{ flexDirection: ROW, gap: 8, alignItems: "center" }}>
+      <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "center" }}>
         <View style={{ flex: 1 }}><Input testID={`ad-price-${tid}`} label="السعر (ر.س)" keyboardType="decimal-pad" value={price} onChangeText={setPrice} /></View>
         <Txt size={13} color={f.paid ? colors.success : colors.warning}>{f.paid ? "مدفوع" : "غير مدفوع"}</Txt>
         <Switch testID={`ad-paid-${tid}`} value={f.paid} onValueChange={(v) => setF({ ...f, paid: v })} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
@@ -152,7 +157,12 @@ function AdReport({ ad }: { ad: Ad }) {
   };
   return (
     <View style={{ gap: 10 }} testID={`ad-report-${ad.id}`}>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      {d.package_name ? (
+        <Txt size={13} color={colors.onSurfaceSecondary} testID={`ad-report-package-${ad.id}`}>
+          الباقة: {d.package_name} • المتوقع {d.expected_views ?? "—"} مقابل الفعلي {d.impressions}
+        </Txt>
+      ) : null}
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         {[
           { l: "الظهور", v: d.impressions, k: "imps" },
           { l: "فريدون", v: d.unique_users, k: "uniq" },
@@ -166,7 +176,7 @@ function AdReport({ ad }: { ad: Ad }) {
         ))}
       </View>
       {d.by_day.length > 0 && (
-        <View style={{ flexDirection: ROW, alignItems: "flex-end", gap: 4, height: 90 }} testID={`ad-report-chart-${ad.id}`}>
+        <View style={{ flexDirection: L.ROW, alignItems: "flex-end", gap: 4, height: 90 }} testID={`ad-report-chart-${ad.id}`}>
           {d.by_day.slice(-14).map((x) => (
             <View key={x.day} style={{ flex: 1, alignItems: "center", gap: 2 }}>
               <View style={{ width: "80%", height: Math.max(3, (x.impressions / max) * 60), backgroundColor: colors.brandPrimary, borderTopLeftRadius: 4, borderTopRightRadius: 4, borderWidth: 1, borderColor: colors.brand }} />
@@ -180,6 +190,105 @@ function AdReport({ ad }: { ad: Ad }) {
   );
 }
 
+type Pkg = { id: string; name: string; name_en: string; placements: Ad["placement"][]; days: number; region: string; city: string; price: number; active: boolean; estimated: number; expected_views: number; expected_manual: boolean; expected_override: number | null };
+type AdReq = { id: string; business: string; contact: string; phone: string; email: string; city: string; notes: string; image: string; status: string; created_at: string; package: Pkg | null };
+
+function PackageForm({ p, onDone }: { p?: Pkg; onDone: () => void }) {
+  const { colors } = useTheme();
+  const run = useRun();
+  const { data: regions } = useRegions();
+  const [f, setF] = useState({ name: p?.name ?? "", name_en: p?.name_en ?? "", placements: p?.placements ?? (["home"] as Ad["placement"][]), days: String(p?.days ?? 30), region: p?.region ?? "", price: String(p?.price ?? ""), override: p?.expected_override != null ? String(p.expected_override) : "", active: p?.active ?? true });
+  const tid = p?.id ?? "new";
+  const save = async () => {
+    const body = { name: f.name, name_en: f.name_en, placements: f.placements, days: Number(f.days), region: f.region, city: "", price: Number(f.price) || 0, expected_override: f.override === "" ? null : Number(f.override), active: f.active };
+    if (await run(p ? `/admin/ad-packages/${p.id}` : "/admin/ad-packages", p ? "PUT" : "POST", body, "تم حفظ الباقة")) onDone();
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
+        <View style={{ flex: 1 }}><Input testID={`pkg-name-${tid}`} label="الاسم" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} /></View>
+        <View style={{ flex: 1 }}><Input testID={`pkg-name-en-${tid}`} label="Name (EN)" value={f.name_en} onChangeText={(v) => setF({ ...f, name_en: v })} /></View>
+      </View>
+      <HScroll contentContainerStyle={{ gap: 8 }}>
+        {PLACEMENTS.map((x) => (
+          <Chip key={x.key} testID={`pkg-pl-${tid}-${x.key}`} label={x.label} selected={f.placements.includes(x.key)} onPress={() => setF({ ...f, placements: f.placements.includes(x.key) ? f.placements.filter((y) => y !== x.key) : [...f.placements, x.key] })} />
+        ))}
+      </HScroll>
+      <HScroll contentContainerStyle={{ gap: 8 }}>
+        <Chip testID={`pkg-region-${tid}-all`} label="كل المملكة" selected={!f.region} onPress={() => setF({ ...f, region: "" })} />
+        {(regions ?? []).map((r) => <Chip key={r.name} testID={`pkg-region-${tid}-${r.name}`} label={r.name.replace("منطقة ", "")} selected={f.region === r.name} onPress={() => setF({ ...f, region: r.name })} />)}
+      </HScroll>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
+        <View style={{ flex: 1 }}><Input testID={`pkg-days-${tid}`} label="المدة (يوم)" keyboardType="number-pad" value={f.days} onChangeText={(v) => setF({ ...f, days: v })} /></View>
+        <View style={{ flex: 1 }}><Input testID={`pkg-price-${tid}`} label="السعر (ر.س)" keyboardType="decimal-pad" value={f.price} onChangeText={(v) => setF({ ...f, price: v })} /></View>
+        <View style={{ flex: 1 }}><Input testID={`pkg-override-${tid}`} label={`المتوقع (تلقائي ${p?.estimated ?? 0})`} keyboardType="number-pad" value={f.override} onChangeText={(v) => setF({ ...f, override: v })} /></View>
+      </View>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
+        <Txt style={{ flex: 1 }} size={13}>{f.active ? "معروضة في «أعلن معنا»" : "مخفية"}</Txt>
+        <Switch testID={`pkg-active-${tid}`} value={f.active} onValueChange={(v) => setF({ ...f, active: v })} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
+      </View>
+      <Button testID={`pkg-save-${tid}`} title="حفظ الباقة" small disabled={f.name.length < 2 || !f.placements.length || !(Number(f.days) > 0)} onPress={save} />
+    </View>
+  );
+}
+
+function PackagesSection() {
+  const { colors } = useTheme();
+  const s = useStyles();
+  const q = useQuery({ queryKey: ["admin-ad-packages"], queryFn: () => api<Pkg[]>("/admin/ad-packages") });
+  const qc = useQueryClient();
+  const [open, setOpen] = useState<string | null>(null);
+  const done = () => { setOpen(null); qc.invalidateQueries({ queryKey: ["admin-ad-packages"] }); };
+  return (
+    <View style={{ gap: 8 }} testID="ad-packages-section">
+      <Txt weight="bold" size={16} color={colors.brand}>باقات الإعلانات</Txt>
+      {open === "new" ? <View style={s.card}><PackageForm onDone={done} /></View> : <Button testID="pkg-add" title="باقة جديدة" icon="plus" small variant="secondary" onPress={() => setOpen("new")} />}
+      {q.data?.map((p) => (
+        <View key={p.id} style={s.card} testID={`pkg-row-${p.id}`}>
+          <Pressable testID={`pkg-edit-${p.id}`} onPress={() => setOpen(open === p.id ? null : p.id)} style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Txt weight="bold">{p.name}</Txt>
+              <Txt size={11} color={colors.muted}>{p.placements.map((x) => PL_AR[x]).join(" • ")} • {p.days} يوم • {p.region || "كل المملكة"} • {sar(p.price)}</Txt>
+              <Txt size={11} color={colors.success}>المشاهدات المتوقعة: {p.expected_views > 0 ? p.expected_views : "لا توجد بيانات بعد"}{p.expected_manual ? " (يدوي)" : ""}</Txt>
+            </View>
+            {!p.active && <Badge label="مخفية" color={colors.muted} />}
+          </Pressable>
+          {open === p.id && <PackageForm p={p} onDone={done} />}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function RequestsSection({ onCreate }: { onCreate: (r: AdReq) => void }) {
+  const { colors } = useTheme();
+  const s = useStyles();
+  const run = useRun();
+  const q = useQuery({ queryKey: ["admin-ad-requests"], queryFn: () => api<AdReq[]>("/admin/ad-requests") });
+  if (!q.data?.length) return null;
+  return (
+    <View style={{ gap: 8 }} testID="ad-requests-section">
+      <Txt weight="bold" size={16} color={colors.brand}>طلبات الإعلان</Txt>
+      {q.data.map((r) => (
+        <View key={r.id} style={s.card} testID={`ad-request-${r.id}`}>
+          <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Txt weight="bold">{r.business} • {r.contact}</Txt>
+              <Txt size={11} color={colors.muted}>{r.phone} • {r.email} • {r.city}{r.package ? ` • ${r.package.name}` : ""}</Txt>
+              {r.notes ? <Txt size={12} color={colors.onSurfaceSecondary}>{r.notes}</Txt> : null}
+            </View>
+            <Badge label={{ new: "جديد", contacted: "تم التواصل", converted: "تحوّل لإعلان", rejected: "مرفوض" }[r.status] ?? r.status} color={r.status === "new" ? colors.warning : colors.success} />
+          </View>
+          <View style={{ flexDirection: L.ROW, gap: 8 }}>
+            <Button testID={`ad-request-create-${r.id}`} title="إنشاء إعلان من الطلب" small icon="bullhorn-outline" style={{ flex: 1 }} onPress={() => onCreate(r)} />
+            <Button testID={`ad-request-contacted-${r.id}`} title="تم التواصل" small variant="secondary" onPress={() => run(`/admin/ad-requests/${r.id}`, "PUT", { status: "contacted" }).then(() => q.refetch())} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function AdsManager() {
   const { colors } = useTheme();
   const s = useStyles();
@@ -187,19 +296,38 @@ export function AdsManager() {
   const q = useQuery({ queryKey: ["admin-ads"], queryFn: () => api<Ad[]>("/admin/ads") });
   const [open, setOpen] = useState<string | null>(null);
   const [report, setReport] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState<Partial<Ad> | undefined>(undefined);
+  const [reqId, setReqId] = useState<string | null>(null); // marked «تحوّل لإعلان» only once the ad is saved
+  const fromRequest = (r: AdReq) => {
+    const p = r.package;
+    setPrefill({
+      advertiser: r.business, phone: r.phone, image: r.image, title: r.business, action: "call", target: r.phone,
+      placement: p?.placements[0] ?? "home", regions: p?.region ? [p.region] : [],
+      starts_on: dayjs().format("YYYY-MM-DD"), ends_on: dayjs().add(p?.days ?? 30, "day").format("YYYY-MM-DD"),
+      price: p?.price ?? 0, package_id: p?.id ?? null, package_name: p?.name ?? "", expected_views: p?.expected_views ?? null,
+    });
+    setReqId(r.id);
+    setOpen("new");
+  };
   if (!q.data) return <Loader />;
   return (
     <View style={{ gap: 10 }} testID="ads-manager">
       <Txt size={12} color={colors.muted}>إعلانات تبيعها مباشرة للمتاجر والأندية (الدفع خارج التطبيق). المبالغ المدفوعة تظهر في الإيرادات كمصدر «الإعلانات».</Txt>
+      <PackagesSection />
+      <RequestsSection onCreate={fromRequest} />
+      <Txt weight="bold" size={16} color={colors.brand}>الإعلانات</Txt>
       {open === "new" ? (
-        <View style={s.card}><AdForm onDone={() => setOpen(null)} /></View>
+        <View style={s.card}><AdForm key={prefill?.advertiser ?? "blank"} prefill={prefill} onDone={() => {
+          if (reqId) run(`/admin/ad-requests/${reqId}`, "PUT", { status: "converted" }, "تحوّل الطلب لإعلان");
+          setOpen(null); setPrefill(undefined); setReqId(null);
+        }} /></View>
       ) : (
-        <Button testID="ad-add-button" title="إعلان جديد" icon="bullhorn-outline" small onPress={() => setOpen("new")} />
+        <Button testID="ad-add-button" title="إعلان جديد" icon="bullhorn-outline" small onPress={() => { setPrefill(undefined); setReqId(null); setOpen("new"); }} />
       )}
       {q.data.length === 0 && open !== "new" && <EmptyState testID="ads-empty" icon="bullhorn-outline" title="لا توجد إعلانات بعد" />}
       {q.data.map((a) => (
         <View key={a.id} style={s.card} testID={`ad-row-${a.id}`}>
-          <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Txt weight="bold" size={14} numberOfLines={1}>{a.title}</Txt>
               <Txt size={11} color={colors.muted}>
@@ -210,7 +338,7 @@ export function AdsManager() {
             <Badge label={a.paid ? "مدفوع" : "غير مدفوع"} color={a.paid ? colors.success : colors.warning} testID={`ad-paid-badge-${a.id}`} />
             {a.active && <Badge label="نشط" color={colors.brand} />}
           </View>
-          <View style={{ flexDirection: ROW, gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, gap: 8 }}>
             <Pressable testID={`ad-report-toggle-${a.id}`} onPress={() => setReport(report === a.id ? null : a.id)} style={s.iconBtn}>
               <Icon name="chart-bar" size={18} color={colors.brand} />
             </Pressable>
@@ -239,7 +367,7 @@ export function ReferralSetting() {
   return (
     <View style={s.card} testID="referral-setting">
       <Txt weight="bold" size={14}>مكافأة «شارك واربح» لكل صديق (رصيد رسوم الجدية)</Txt>
-      <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>
+      <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "flex-end" }}>
         <View style={{ flex: 1 }}>
           <Input testID="referral-reward-input" label={`الحالية ${sar(q.data?.amount ?? 0.5)}`} keyboardType="decimal-pad" value={v} onChangeText={setV} />
         </View>

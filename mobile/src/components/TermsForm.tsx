@@ -1,7 +1,7 @@
 import { View } from "react-native";
 
 import { Terms } from "@/src/api";
-import { ROW, Input, Segmented } from "@/src/ui";
+import { Input, Segmented, L } from "@/src/ui";
 
 export type TermsDraft = { price: string; people: string; duration_value: string; duration_unit: "days" | "months"; notes: string };
 
@@ -27,7 +27,7 @@ export function TermsForm({ d, onChange, prefix }: { d: TermsDraft; onChange: (d
   const set = (k: keyof TermsDraft, v: string) => onChange({ ...d, [k]: v });
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Input testID={`${prefix}-price`} label="السعر (ر.س)" keyboardType="decimal-pad" value={d.price} onChangeText={(v) => set("price", v)} />
         </View>

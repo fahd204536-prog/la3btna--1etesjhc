@@ -8,7 +8,7 @@ import { api, Booking } from "@/src/api";
 import { AUDIENCE_LABEL, sar } from "@/src/cart";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, Icon, Input, ROW, Txt } from "@/src/ui";
+import { Badge, Button, Icon, Input, Txt, L } from "@/src/ui";
 
 const STATUS = { pending_payment: "بانتظار الدفع", confirmed: "مؤكد", cancelled: "ملغي" };
 
@@ -38,7 +38,7 @@ export function BookingCard({ b, mode }: { b: Booking; mode: "user" | "venue" | 
 
   return (
     <View style={s.card} testID={`booking-${b.id}`}>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <Icon name="stadium-variant" size={22} color={colors.brand} />
         <View style={{ flex: 1 }}>
           <Txt weight="bold" size={15} numberOfLines={1}>
@@ -51,7 +51,7 @@ export function BookingCard({ b, mode }: { b: Booking; mode: "user" | "venue" | 
         </View>
         <Badge label={STATUS[b.status]} color={color} testID={`booking-status-${b.id}`} />
       </View>
-      <View style={{ flexDirection: ROW, justifyContent: "space-between", alignItems: "center" }}>
+      <View style={{ flexDirection: L.ROW, justifyContent: "space-between", alignItems: "center" }}>
         <Txt weight="semi" size={14} testID={`booking-when-${b.id}`}>
           {dayjs(b.date).format("dddd D MMMM")} • {b.start} - {b.end}
         </Txt>
@@ -70,7 +70,7 @@ export function BookingCard({ b, mode }: { b: Booking; mode: "user" | "venue" | 
         </Txt>
       )}
       {b.status === "confirmed" && upcoming && mode !== "admin" && (
-        <View style={{ flexDirection: ROW, gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, gap: 8 }}>
           {mode === "user" && <Button testID={`booking-create-activity-${b.id}`} title="أنشئ نشاطاً لهذا الحجز" small icon="account-group-outline" style={{ flex: 1 }} onPress={createActivity} />}
           {(mode === "venue" || b.payment_status === "unpaid") && !confirming && (
             <Button testID={`booking-cancel-${b.id}`} title="إلغاء الحجز" small variant="danger" onPress={() => setConfirming(true)} />
@@ -80,7 +80,7 @@ export function BookingCard({ b, mode }: { b: Booking; mode: "user" | "venue" | 
       {confirming && b.status === "confirmed" && (
         <View style={{ gap: 8 }}>
           {mode === "venue" && <Input testID={`booking-cancel-reason-${b.id}`} label="سبب الإلغاء (يصل للاعب)" value={reason} onChangeText={setReason} />}
-          <View style={{ flexDirection: ROW, gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, gap: 8 }}>
             <Button testID={`booking-cancel-confirm-${b.id}`} title="تأكيد الإلغاء" small style={{ flex: 1 }} loading={cancel.isPending} onPress={() => cancel.mutate()} />
             <Button testID={`booking-cancel-back-${b.id}`} title="تراجع" small variant="ghost" onPress={() => setConfirming(false)} />
           </View>

@@ -1,4 +1,6 @@
 import { Image } from "expo-image";
+import { isEn } from "@/src/i18n";
+import { tr } from "@/src/i18n";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Sharing from "expo-sharing";
 import { useRef, useState } from "react";
@@ -8,7 +10,7 @@ import { captureRef } from "react-native-view-shot";
 
 import { fileUrl } from "@/src/api";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Button, Icon, IconName, ROW, Segmented, Txt } from "@/src/ui";
+import { Button, Icon, IconName, Segmented, Txt, L } from "@/src/ui";
 
 export type ShareInfo = {
   image?: string;
@@ -31,10 +33,10 @@ function Card({ info, story }: { info: ShareInfo; story: boolean }) {
     <View style={[s.card, { width: W, height: H }]} collapsable={false}>
       <Image source={BG} style={StyleSheet.absoluteFill} contentFit="cover" />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]} />
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <Image source={LOGO} style={s.logo} contentFit="cover" />
         <Txt weight="bold" size={story ? 22 : 18} color={colors.brand} style={{ lineHeight: story ? 34 : 28 }}>
-          لعبتنا
+          {tr("لعبتنا", "Leabatna")}
         </Txt>
         <View style={{ flex: 1 }} />
         {!story && info.badge ? (
@@ -59,7 +61,7 @@ function Card({ info, story }: { info: ShareInfo; story: boolean }) {
           {info.title}
         </Txt>
         {info.lines.map((l, i) => (
-          <View key={i} style={{ flexDirection: ROW, alignItems: "center", gap: 6 }}>
+          <View key={i} style={{ flexDirection: L.ROW, alignItems: "center", gap: 6 }}>
             <Icon name={l.icon} size={story ? 16 : 13} color={colors.brand} />
             <Txt size={story ? 14 : 11} color={colors.onSurfaceSecondary} numberOfLines={1} style={{ flex: 1 }}>{l.text}</Txt>
           </View>
@@ -72,8 +74,8 @@ function Card({ info, story }: { info: ShareInfo; story: boolean }) {
       </View>
       <View style={{ flex: 1 }} />
       <View style={s.footer}>
-        <Txt weight="bold" size={story ? 18 : 13} color={colors.brand}>نلقى بعض ونلعب</Txt>
-        <Txt size={story ? 12 : 10} color={colors.muted}>حمّل تطبيق لعبتنا</Txt>
+        <Txt weight="bold" size={story ? 18 : 13} color={colors.brand}>{tr("نلقى بعض ونلعب", "Meet up and play")}</Txt>
+        <Txt size={story ? 12 : 10} color={colors.muted}>{tr("حمّل تطبيق لعبتنا", "Get the Leabatna app")}</Txt>
       </View>
     </View>
   );
@@ -101,14 +103,14 @@ export function ShareButton({ info, testID = "share" }: { info: ShareInfo; testI
         a.href = uri;
         a.download = `leabatna-${fmt}.png`;
         a.click();
-        setMsg({ text: "تم تنزيل الصورة" });
+        setMsg({ text: tr("تم تنزيل الصورة", "Image downloaded") });
       } else {
         const uri = await captureRef(ref, { format: "png", result: "tmpfile", ...size });
         if (Platform.OS === "ios") await Share.share({ url: uri, message: info.text });
         else await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: info.title });
       }
     } catch {
-      setMsg({ text: "تعذر إنشاء الصورة — شارك الرابط بدلاً منها", error: true });
+      setMsg({ text: tr("تعذر إنشاء الصورة — شارك الرابط بدلاً منها", "Couldn't create the image — share the link instead"), error: true });
     } finally {
       setBusy(false);
     }
@@ -122,31 +124,31 @@ export function ShareButton({ info, testID = "share" }: { info: ShareInfo; testI
       } catch {
         return window.prompt("انسخ النص", info.text);
       }
-      return setMsg({ text: "تم نسخ الرابط — الصقه في أي تطبيق" });
+      return setMsg({ text: tr("تم نسخ الرابط — الصقه في أي تطبيق", "Link copied — paste it anywhere") });
     }
     Share.share({ message: info.text }).catch(() => {});
   };
 
   return (
     <>
-      <Button testID={`${testID}-button`} title="مشاركة" icon="share-variant-outline" variant="secondary" small onPress={() => { setMsg(null); setOpen(true); }} />
+      <Button testID={`${testID}-button`} title={tr("مشاركة", "Share")} icon="share-variant-outline" variant="secondary" small onPress={() => { setMsg(null); setOpen(true); }} />
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={[s.modal, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]} testID={`${testID}-modal`}>
-          <View style={{ flexDirection: ROW, alignItems: "center", paddingHorizontal: 16 }}>
-            <Txt weight="bold" size={20} style={{ flex: 1 }}>مشاركة</Txt>
+          <View style={{ flexDirection: L.ROW, alignItems: "center", paddingHorizontal: 16 }}>
+            <Txt weight="bold" size={20} style={{ flex: 1 }}>{tr("مشاركة", "Share")}</Txt>
             <Pressable testID={`${testID}-close`} onPress={() => setOpen(false)} style={s.close} hitSlop={8}>
               <Icon name="close" size={22} color={colors.onSurface} />
             </Pressable>
           </View>
           <View style={{ paddingHorizontal: 16 }}>
-            <Segmented testID={`${testID}-format`} value={fmt} onChange={setFmt} options={[{ key: "story", label: "ستوري" }, { key: "square", label: "مربع" }]} />
+            <Segmented testID={`${testID}-format`} value={fmt} onChange={setFmt} options={[{ key: "story", label: tr("ستوري", "Story") }, { key: "square", label: tr("مربع", "Square") }]} />
           </View>
           <ScrollView contentContainerStyle={{ alignItems: "center", padding: 16 }}>
             <View ref={ref} collapsable={false} testID={`${testID}-card`}>
               <Card info={info} story={story} />
             </View>
             <Txt size={12} color={colors.muted} style={{ marginTop: 8, textAlign: "center" }}>
-              {story ? "مقاس 1080×1920 — سناب، تيك توك، ستوري إنستغرام" : "مقاس 1080×1080 — واتساب و X"}
+              {story ? tr("مقاس 1080×1920 — سناب، تيك توك، ستوري إنستغرام", "1080×1920 — Snap, TikTok, Instagram story") : tr("مقاس 1080×1080 — واتساب و X", "1080×1080 — WhatsApp & X")}
             </Txt>
           </ScrollView>
           {msg && (
@@ -154,9 +156,9 @@ export function ShareButton({ info, testID = "share" }: { info: ShareInfo; testI
               {msg.text}
             </Txt>
           )}
-          <View style={{ flexDirection: ROW, gap: 8, paddingHorizontal: 16 }}>
-            <Button testID={`${testID}-image`} title={Platform.OS === "web" ? "تنزيل الصورة" : "مشاركة الصورة"} icon="image-outline" style={{ flex: 1 }} loading={busy} onPress={shareImage} />
-            <Button testID={`${testID}-link`} title="مشاركة الرابط" icon="link-variant" variant="secondary" style={{ flex: 1 }} onPress={shareText} />
+          <View style={{ flexDirection: L.ROW, gap: 8, paddingHorizontal: 16 }}>
+            <Button testID={`${testID}-image`} title={Platform.OS === "web" ? tr("تنزيل الصورة", "Download image") : tr("مشاركة الصورة", "Share image")} icon="image-outline" style={{ flex: 1 }} loading={busy} onPress={shareImage} />
+            <Button testID={`${testID}-link`} title={tr("مشاركة الرابط", "Share link")} icon="link-variant" variant="secondary" style={{ flex: 1 }} onPress={shareText} />
           </View>
         </View>
       </Modal>
@@ -171,6 +173,6 @@ const useStyles = makeStyles((c) => ({
   logo: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.brand, backgroundColor: c.logoSurface },
   photo: { borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: c.borderStrong },
   badge: { position: "absolute", top: 10, right: 10, paddingHorizontal: 12, height: 26, borderRadius: 999, justifyContent: "center", backgroundColor: c.brandPrimary, borderWidth: 1, borderColor: c.brand },
-  highlight: { alignSelf: I18nManager.isRTL ? "flex-start" : "flex-end", paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, backgroundColor: c.brandPrimary, borderWidth: 1, borderColor: c.brand },
+  highlight: { alignSelf: (!!I18nManager.isRTL !== isEn()) ? "flex-start" : "flex-end", paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, backgroundColor: c.brandPrimary, borderWidth: 1, borderColor: c.brand },
   footer: { alignItems: "center", gap: 2, paddingTop: 10, borderTopWidth: 1, borderTopColor: c.border },
 }));

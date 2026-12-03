@@ -9,7 +9,7 @@ import { useAuth } from "@/src/auth";
 import { ageFromIso, DobField, dobToIso, GenderField, parseDob } from "@/src/components/ProfileFields";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Icon, Input, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, Icon, Input, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 export default function ProfileEdit() {
   const { complete } = useLocalSearchParams<{ complete?: string }>();
@@ -73,5 +73,5 @@ export default function ProfileEdit() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  note: { flexDirection: ROW, gap: 10, alignItems: "center", padding: 14, borderRadius: 14, backgroundColor: c.brandTertiary, borderWidth: 1, borderColor: c.border },
+  note: { flexDirection: L.ROW, gap: 10, alignItems: "center", padding: 14, borderRadius: 14, backgroundColor: c.brandTertiary, borderWidth: 1, borderColor: c.border },
 }));

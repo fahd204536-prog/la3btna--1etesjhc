@@ -10,7 +10,7 @@ import { RIYADH, useGames, useRegions } from "@/src/hooks";
 import { usePickImage } from "@/src/pickImage";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Chip, Icon, IconName, Input, ROW, Txt } from "@/src/ui";
+import { Button, Chip, Icon, IconName, Input, Txt, L } from "@/src/ui";
 
 // keys are Python weekdays (0 = Monday); shown starting Sunday
 export const DAY_NAMES: Record<string, string> = { "6": "الأحد", "0": "الاثنين", "1": "الثلاثاء", "2": "الأربعاء", "3": "الخميس", "4": "الجمعة", "5": "السبت" };
@@ -83,7 +83,7 @@ export function VenueProfileForm({ venue, defaults, onSaved }: { venue: Venue | 
       <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
         صور إضافية (حتى 8)
       </Txt>
-      <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
         {f.photos.map((p, i) => (
           <View key={p + i} style={s.thumb}>
             <Image source={{ uri: fileUrl(p) }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
@@ -106,7 +106,7 @@ export function VenueProfileForm({ venue, defaults, onSaved }: { venue: Venue | 
       <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
         الرياضات المتاحة
       </Txt>
-      <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
         {(games ?? []).map((g) => (
           <Chip key={g.key} tall testID={`venue-form-sport-${g.key}`} label={g.name} icon={g.icon as IconName} selected={f.sports.includes(g.key)} onPress={() => toggle("sports", g.key)} />
         ))}
@@ -124,7 +124,7 @@ export function VenueProfileForm({ venue, defaults, onSaved }: { venue: Venue | 
       <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
         المرافق
       </Txt>
-      <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
         {(meta.data?.amenities ?? []).map((a) => (
           <Chip key={a} tall testID={`venue-form-amenity-${a}`} label={a} selected={f.amenities.includes(a)} onPress={() => toggle("amenities", a)} />
         ))}
@@ -162,7 +162,7 @@ export function VenueProfileForm({ venue, defaults, onSaved }: { venue: Venue | 
       <Txt weight="bold" size={15} color={colors.brand}>
         أيام مغلقة (إجازات / صيانة)
       </Txt>
-      <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>
+      <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "flex-end" }}>
         <View style={{ flex: 1 }}>
           <Input testID="venue-form-blocked-input" label="التاريخ (YYYY-MM-DD)" placeholder="2026-12-31" value={newDate} onChangeText={setNewDate} />
         </View>
@@ -178,13 +178,13 @@ export function VenueProfileForm({ venue, defaults, onSaved }: { venue: Venue | 
           }}
         />
       </View>
-      <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
         {f.blocked.map((d) => (
           <Chip key={d} testID={`venue-form-blocked-${d}`} label={`${d} ✕`} onPress={() => set("blocked", f.blocked.filter((x) => x !== d))} />
         ))}
       </View>
 
-      <View style={{ flexDirection: ROW, alignItems: "center", justifyContent: "space-between" }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", justifyContent: "space-between" }}>
         <Txt weight="semi" size={14}>
           الملعب ظاهر ومتاح للحجز
         </Txt>
@@ -201,5 +201,5 @@ const useStyles = makeStyles((c) => ({
   add: { alignItems: "center", justifyContent: "center", borderStyle: "dashed", borderColor: c.borderStrong },
   remove: { position: "absolute", top: 4, left: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" },
   map: { height: 260, borderRadius: 14, borderWidth: 1, borderColor: c.border },
-  dayRow: { flexDirection: ROW, alignItems: "center", gap: 8 },
+  dayRow: { flexDirection: L.ROW, alignItems: "center", gap: 8 },
 }));

@@ -21,16 +21,7 @@ import {
   PlansManager,
 } from "@/src/components/venue/VenueManagers";
 import { makeStyles, useTheme } from "@/src/theme";
-import {
-  Button,
-  EmptyState,
-  IconName,
-  Loader,
-  ROW,
-  ScreenBackground,
-  ScreenHeader,
-  Txt,
-} from "@/src/ui";
+import { Button, EmptyState, IconName, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 import { sar } from "@/src/cart";
 
 type Tab =
@@ -297,7 +288,7 @@ export default function ManageVenue() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   owedRow: {
-    flexDirection: ROW,
+    flexDirection: L.ROW,
     alignItems: "center",
     gap: 8,
     padding: 14,

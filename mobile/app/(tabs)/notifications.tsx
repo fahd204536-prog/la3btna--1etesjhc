@@ -11,7 +11,7 @@ import { LEVEL_AR } from "@/src/levels";
 import { formatAgo, useUnread } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, EmptyState, Icon, IconName, Loader, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
+import { Button, EmptyState, Icon, IconName, Loader, ScreenBackground, ScreenHeader, Segmented, Txt, L } from "@/src/ui";
 
 const NOTIF_ICON: Record<string, IconName> = {
   join_request: "account-plus",
@@ -64,7 +64,7 @@ export function RequestRow({ r }: { r: JoinRequest }) {
           </Pressable>
         </View>
       </View>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <Button
           testID={`request-accept-${r.id}`}
           title="قبول"
@@ -153,6 +153,7 @@ export default function Notifications() {
                 else if (item.type === "venue_booking" || item.type === "venue_subscription") router.push("/venue/manage");
                 else if (item.type === "partner_contract") router.push("/partner/dashboard");
                 else if (item.type === "academy") router.push("/academy/manage");
+                else if (item.type === "ad_request") router.push("/admin");
                 else if (item.type === "academy_registration" && item.activity_id) router.push(`/academy/${item.activity_id}`);
                 else if (item.type === "chat" && item.activity_id) router.push(`/chat/${item.activity_id}`);
                 else if (item.type === "complaint_alert") router.push("/admin?tab=complaints");
@@ -204,10 +205,10 @@ export default function Notifications() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   card: { backgroundColor: c.surfaceSecondary, borderRadius: 20, borderWidth: 1, borderColor: c.border, padding: 16, gap: 12 },
-  rowTop: { flexDirection: ROW, alignItems: "center", gap: 12 },
+  rowTop: { flexDirection: L.ROW, alignItems: "center", gap: 12 },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
   notif: {
-    flexDirection: ROW,
+    flexDirection: L.ROW,
     alignItems: "center",
     gap: 12,
     backgroundColor: c.surfaceSecondary,

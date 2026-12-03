@@ -1,19 +1,20 @@
 import dayjs from "dayjs";
+import { tr } from "@/src/i18n";
 import { View } from "react-native";
 
 import { makeStyles, useTheme } from "@/src/theme";
-import { Icon, ROW, Txt } from "@/src/ui";
+import { Icon, Txt, L } from "@/src/ui";
 
 export function RatingSummary({ rating, played }: { rating: { avg: number | null; count: number }; played: number }) {
   const { colors } = useTheme();
   const s = useStyles();
   const items = [
-    { label: "التقييم", value: rating.avg != null ? `★ ${rating.avg}` : "—", id: "rating-avg" },
-    { label: "عدد التقييمات", value: String(rating.count), id: "rating-count" },
-    { label: "مباريات لعبها", value: String(played), id: "played-count" },
+    { label: tr("التقييم", "Rating"), value: rating.avg != null ? `★ ${rating.avg}` : "—", id: "rating-avg" },
+    { label: tr("عدد التقييمات", "Ratings"), value: String(rating.count), id: "rating-count" },
+    { label: tr("مباريات لعبها", "Matches played"), value: String(played), id: "played-count" },
   ];
   return (
-    <View style={{ flexDirection: ROW, gap: 8 }}>
+    <View style={{ flexDirection: L.ROW, gap: 8 }}>
       {items.map((i) => (
         <View key={i.id} style={s.stat} testID={i.id}>
           <Txt weight="bold" size={20} color={colors.brand}>
@@ -39,7 +40,7 @@ export function UserComments({ comments }: { comments: { stars: number; comment:
       </Txt>
       {comments.map((c, i) => (
         <View key={i} style={s.comment}>
-          <View style={{ flexDirection: ROW, alignItems: "center", gap: 4 }}>
+          <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 4 }}>
             <Icon name="star" size={14} color={colors.brand} />
             <Txt weight="bold" size={13}>
               {c.stars} • {c.rater_name}

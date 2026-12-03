@@ -9,7 +9,7 @@ import { sar } from "@/src/cart";
 import { payDues } from "@/src/components/FeePrompt";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, EmptyState, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, EmptyState, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 type Dues = {
   dues: number;
@@ -60,7 +60,7 @@ export default function MyDues() {
           refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brand} />}
           ListHeaderComponent={
             <View style={{ gap: 12, marginBottom: 6 }}>
-              <View style={{ flexDirection: ROW, gap: 8 }}>
+              <View style={{ flexDirection: L.ROW, gap: 8 }}>
                 <View style={[s.stat, d.blocked && { borderColor: colors.error }]} testID="dues-amount">
                   <Txt weight="bold" size={22} color={d.dues > 0 ? colors.warning : colors.success}>
                     {sar(d.dues)}
@@ -120,5 +120,5 @@ export default function MyDues() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   stat: { flex: 1, alignItems: "center", gap: 2, paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
-  row: { flexDirection: ROW, alignItems: "center", gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
+  row: { flexDirection: L.ROW, alignItems: "center", gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
 }));

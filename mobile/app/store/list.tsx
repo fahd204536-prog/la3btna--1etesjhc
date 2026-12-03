@@ -7,7 +7,7 @@ import { api, Product } from "@/src/api";
 import { ProductCard } from "@/src/components/ProductCard";
 import { SportChips } from "@/src/components/StoreBits";
 import { makeStyles, useTheme } from "@/src/theme";
-import { EmptyState, Loader, ROW, ScreenBackground, ScreenHeader } from "@/src/ui";
+import { EmptyState, Loader, ScreenBackground, ScreenHeader, L } from "@/src/ui";
 
 export default function StoreList() {
   const { category, source, title } = useLocalSearchParams<{ category?: string; source?: string; title?: string }>();
@@ -33,7 +33,7 @@ export default function StoreList() {
           data={q.data}
           keyExtractor={(p) => p.id}
           numColumns={2}
-          columnWrapperStyle={{ gap: 12, flexDirection: ROW }}
+          columnWrapperStyle={{ gap: 12, flexDirection: L.ROW }}
           contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}
           refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brand} />}
           renderItem={({ item }) => (

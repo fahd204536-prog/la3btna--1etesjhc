@@ -11,7 +11,7 @@ import { useAuth } from "@/src/auth";
 import { Avatar } from "@/src/components/Avatar";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { EmptyState, FONT, Icon, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { EmptyState, FONT, Icon, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 export default function Chat() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -120,13 +120,13 @@ export default function Chat() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  row: { flexDirection: ROW, alignItems: "flex-end", gap: 8 },
-  rowMine: { flexDirection: ROW === "row" ? "row-reverse" : "row" },
+  row: { flexDirection: L.ROW, alignItems: "flex-end", gap: 8 },
+  rowMine: { flexDirection: L.ROW === "row" ? "row-reverse" : "row" },
   bubble: { maxWidth: "78%", gap: 2, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 1 },
   mine: { backgroundColor: c.brandPrimary, borderColor: c.brand },
   theirs: { backgroundColor: c.surfaceSecondary, borderColor: c.border },
   org: { borderColor: c.brand, backgroundColor: c.brandTertiary },
-  composer: { flexDirection: ROW, alignItems: "flex-end", gap: 8, paddingHorizontal: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.header },
-  input: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: c.surfaceTertiary, color: c.onSurface, fontFamily: FONT.regular, fontSize: 15, textAlign: "right" },
+  composer: { flexDirection: L.ROW, alignItems: "flex-end", gap: 8, paddingHorizontal: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.header },
+  input: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: c.surfaceTertiary, color: c.onSurface, fontFamily: FONT.regular, fontSize: 15, textAlign: L.ALIGN },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.brandPrimary, borderWidth: 1, borderColor: c.brand, alignItems: "center", justifyContent: "center" },
 }));

@@ -3,11 +3,11 @@ import { View } from "react-native";
 import { Product } from "@/src/api";
 import { ProductCard } from "@/src/components/ProductCard";
 import { useGames } from "@/src/hooks";
-import { Chip, HScroll, IconName, ROW } from "@/src/ui";
+import { Chip, HScroll, IconName, L } from "@/src/ui";
 
 export function ProductGrid({ items, testID }: { items: Product[]; testID: string }) {
   return (
-    <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 12 }} testID={testID}>
+    <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 12 }} testID={testID}>
       {items.map((p) => (
         <View key={p.id} style={{ width: "47.8%" }}>
           <ProductCard p={p} />

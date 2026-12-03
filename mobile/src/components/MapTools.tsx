@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
+import { tr } from "@/src/i18n";
 import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { api } from "@/src/api";
@@ -7,7 +8,7 @@ import { LatLng, LeafletMapProps } from "@/src/components/leaflet";
 import { openDirections, useUserLocation } from "@/src/geo";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, FONT, Icon, ROW, Txt } from "@/src/ui";
+import { Button, FONT, Icon, Txt, L } from "@/src/ui";
 
 type Place = { name: string; lat: number; lng: number };
 
@@ -129,7 +130,7 @@ export function PinPaste({ onPin, testID }: { onPin: (p: LatLng) => void; testID
     }
   };
   return (
-    <View style={{ flexDirection: ROW, gap: 8, alignItems: "center" }}>
+    <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "center" }}>
       <TextInput
         testID={`${testID}-input`}
         value={text}
@@ -147,8 +148,8 @@ export function PinPaste({ onPin, testID }: { onPin: (p: LatLng) => void; testID
 export function DirectionsButtons({ lat, lng, testID = "directions" }: { lat: number; lng: number; testID?: string }) {
   return (
     <View style={{ gap: 6 }}>
-      <Txt weight="bold" size={14}>الاتجاهات</Txt>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <Txt weight="bold" size={14}>{tr("الاتجاهات", "Directions")}</Txt>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <Button testID={`${testID}-google`} title="Google Maps" small icon="google-maps" variant="secondary" style={{ flex: 1 }} onPress={() => openDirections({ lat, lng }, "google")} />
         <Button testID={`${testID}-apple`} title="Apple Maps" small icon="apple" variant="secondary" style={{ flex: 1 }} onPress={() => openDirections({ lat, lng }, "apple")} />
       </View>
@@ -158,11 +159,11 @@ export function DirectionsButtons({ lat, lng, testID = "directions" }: { lat: nu
 
 const useStyles = makeStyles((c) => ({
   searchWrap: { position: "absolute", top: 10, left: 10, right: 10, gap: 6 },
-  searchBar: { flexDirection: ROW, alignItems: "center", gap: 8, height: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: c.header, borderWidth: 1, borderColor: c.border },
-  searchInput: { flex: 1, color: c.onSurface, fontFamily: FONT.regular, fontSize: 14, textAlign: "right", height: 44 },
+  searchBar: { flexDirection: L.ROW, alignItems: "center", gap: 8, height: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: c.header, borderWidth: 1, borderColor: c.border },
+  searchInput: { flex: 1, color: c.onSurface, fontFamily: FONT.regular, fontSize: 14, textAlign: L.ALIGN, height: 44 },
   results: { borderRadius: 12, backgroundColor: c.header, borderWidth: 1, borderColor: c.border, overflow: "hidden" },
-  result: { flexDirection: ROW, alignItems: "center", gap: 8, padding: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.divider },
+  result: { flexDirection: L.ROW, alignItems: "center", gap: 8, padding: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.divider },
   tools: { position: "absolute", bottom: 24, left: 10, gap: 8 },
   tool: { width: 64, height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center", gap: 2, backgroundColor: c.header, borderWidth: 1, borderColor: c.border },
-  pasteInput: { minHeight: 44, borderRadius: 12, backgroundColor: c.surfaceTertiary, borderWidth: 1, borderColor: c.border, paddingHorizontal: 12, color: c.onSurface, fontFamily: FONT.regular, fontSize: 13, textAlign: "right" },
+  pasteInput: { minHeight: 44, borderRadius: 12, backgroundColor: c.surfaceTertiary, borderWidth: 1, borderColor: c.border, paddingHorizontal: 12, color: c.onSurface, fontFamily: FONT.regular, fontSize: 13, textAlign: L.ALIGN },
 }));

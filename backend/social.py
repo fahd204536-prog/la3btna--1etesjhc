@@ -475,19 +475,25 @@ async def admin_user_action(uid: str, body: ActionIn, user: CurrentUser):
     return {"ok": True}
 
 
+def pledge_en(cfg: dict) -> str:
+    from server import DEFAULT_PLEDGE_EN  # noqa: PLC0415
+    return cfg.get("pledge_text_en") or DEFAULT_PLEDGE_EN
+
+
 class SettingsIn(BaseModel):
     # every field is optional: omitted fields keep their stored value
     complaint_threshold: Optional[int] = Field(None, ge=1, le=50)
     confirm_fee: Optional[float] = Field(None, ge=0, le=100)
     debt_limit: Optional[float] = Field(None, ge=0.5, le=1000)
     pledge_text: Optional[str] = Field(None, min_length=10, max_length=2000)
+    pledge_text_en: Optional[str] = Field(None, min_length=10, max_length=2000)  # English version (no re-accept needed)
 
 
 @router.get("/admin/settings")
 async def get_settings(user: CurrentUser):
     store.require_owner(user)
     cfg = await app_settings()
-    return {"complaint_threshold": cfg["complaint_threshold"], "pledge_text": cfg["pledge_text"], "pledge_version": cfg["pledge_version"],
+    return {"complaint_threshold": cfg["complaint_threshold"], "pledge_text": cfg["pledge_text"], "pledge_text_en": pledge_en(cfg), "pledge_version": cfg["pledge_version"],
             "confirm_fee": cfg.get("confirm_fee", 0.5), "debt_limit": cfg.get("debt_limit", 5)}
 
 

@@ -9,7 +9,7 @@ import { ORDER_STATUS, sar } from "@/src/cart";
 import { formatAgo } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, FONT, Icon, ROW, Txt } from "@/src/ui";
+import { Badge, Button, FONT, Icon, Txt, L } from "@/src/ui";
 
 type Role = "buyer" | "partner" | "owner";
 const STEPS = [
@@ -29,7 +29,7 @@ function Timeline({ o }: { o: Order }) {
   const brandOnly = o.items.every((i) => !i.partner_id);
   return (
     <View style={{ gap: 8 }} testID={`order-timeline-${o.id}`}>
-      <View style={{ flexDirection: ROW, alignItems: "flex-start" }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "flex-start" }}>
         {STEPS.map((st, i) => {
           if (brandOnly && st.key === "sent") return null;
           const done = i <= cur;
@@ -96,7 +96,7 @@ function ItemRow({ o, i, role, onDone }: { o: Order; i: OrderItem; role: Role; o
     );
   return (
     <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 10 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 10 }}>
         <Image source={{ uri: fileUrl(i.image) }} style={s.img} contentFit="cover" />
         <View style={{ flex: 1 }}>
           <Txt weight="semi" size={13} numberOfLines={1}>
@@ -113,7 +113,7 @@ function ItemRow({ o, i, role, onDone }: { o: Order; i: OrderItem; role: Role; o
       </View>
       {role !== "buyer" ? result : i.refund_amount > 0 ? <Txt size={12} color={colors.warning}>توفر {i.received_qty} من {i.qty} • {o.payment_status === "paid" ? `يُسترد ${sar(i.refund_amount)}` : `خُصم ${sar(i.refund_amount)} من المبلغ`}</Txt> : null}
       {role === "owner" && awaiting && (
-        <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
           <Txt size={12} color={colors.onSurfaceSecondary}>
             الكمية المستلمة
           </Txt>
@@ -124,7 +124,7 @@ function ItemRow({ o, i, role, onDone }: { o: Order; i: OrderItem; role: Role; o
       {role === "owner" && i.status === "shortage" && (
         <View style={{ gap: 4 }}>
           {confirmProceed ? (
-            <View style={{ flexDirection: ROW, gap: 8 }}>
+            <View style={{ flexDirection: L.ROW, gap: 8 }}>
               <Button testID={`order-proceed-confirm-${o.id}-${i.index}`} title={`تأكيد: ${i.received_qty} فقط و${o.payment_status === "paid" ? "استرداد" : "خصم"} ${sar(i.unit_price * i.shortage_qty)}`} small style={{ flex: 1 }} loading={proceed.isPending} onPress={() => proceed.mutate()} />
               <Button testID={`order-proceed-cancel-${o.id}-${i.index}`} title="تراجع" small variant="ghost" onPress={() => setConfirmProceed(false)} />
             </View>
@@ -159,7 +159,7 @@ export function OrderCard({ o, role = "buyer" }: { o: Order; role?: Role }) {
 
   return (
     <View style={s.card} testID={`order-${o.id}`}>
-      <View style={{ flexDirection: ROW, alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <Txt weight="bold" size={15}>
           طلب #{o.id.slice(-6)}
         </Txt>
@@ -173,7 +173,7 @@ export function OrderCard({ o, role = "buyer" }: { o: Order; role?: Role }) {
       {items.map((i) => (
         <ItemRow key={`${i.index}-${i.product_id}`} o={o} i={i} role={role} onDone={refresh} />
       ))}
-      <View style={{ flexDirection: ROW, justifyContent: "space-between" }}>
+      <View style={{ flexDirection: L.ROW, justifyContent: "space-between" }}>
         <Txt weight="bold" size={14}>
           الإجمالي
         </Txt>
@@ -202,7 +202,7 @@ export function OrderCard({ o, role = "buyer" }: { o: Order; role?: Role }) {
           <Txt size={12} color={colors.onSurfaceSecondary}>
             الشحن: {o.shipping.name} • {o.shipping.phone} • {o.shipping.city}، {o.shipping.address}
           </Txt>
-          <View style={{ flexDirection: ROW, gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, gap: 8 }}>
             {o.status === "verified" && (
               <Button testID={`order-ship-${o.id}`} title="شُحن للمشتري" icon="truck-delivery-outline" small style={{ flex: 1 }} loading={act.isPending} onPress={() => act.mutate({ path: `/admin/orders/${o.id}/status`, body: { status: "shipped" } })} />
             )}

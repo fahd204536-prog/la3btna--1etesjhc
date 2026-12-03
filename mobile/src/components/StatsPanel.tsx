@@ -8,7 +8,7 @@ import { api } from "@/src/api";
 import { sar } from "@/src/cart";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, Chip, HScroll, Icon, IconName, Input, Loader, ROW, Txt } from "@/src/ui";
+import { Badge, Button, Chip, HScroll, Icon, IconName, Input, Loader, Txt, L } from "@/src/ui";
 
 type Count = { key: string; count: number; name?: string };
 type Stats = {
@@ -38,7 +38,7 @@ function Section({ title, icon, children, testID }: { title: string; icon: IconN
   const s = useStyles();
   return (
     <View style={s.card} testID={testID}>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <Icon name={icon} size={20} color={colors.brand} />
         <Txt weight="bold" size={16} color={colors.brand}>{title}</Txt>
       </View>
@@ -66,11 +66,11 @@ function Bars({ rows, money, testID }: { rows: { label: string; value: number }[
     <View style={{ gap: 8 }} testID={testID}>
       {rows.map((r) => (
         <View key={r.label} style={{ gap: 4 }}>
-          <View style={{ flexDirection: ROW, justifyContent: "space-between" }}>
+          <View style={{ flexDirection: L.ROW, justifyContent: "space-between" }}>
             <Txt size={12} color={colors.onSurfaceSecondary}>{r.label}</Txt>
             <Txt weight="bold" size={12}>{money ? sar(r.value) : r.value}</Txt>
           </View>
-          <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.surfaceTertiary, overflow: "hidden", flexDirection: ROW }}>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.surfaceTertiary, overflow: "hidden", flexDirection: L.ROW }}>
             <View style={{ width: `${(Math.abs(r.value) / max) * 100}%`, backgroundColor: r.value < 0 ? colors.error : colors.brand, borderRadius: 4 }} />
           </View>
         </View>
@@ -84,7 +84,7 @@ function Columns({ rows, testID }: { rows: { label: string; value: number }[]; t
   const { colors } = useTheme();
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <View style={{ flexDirection: ROW, alignItems: "flex-end", gap: 8, height: 130 }} testID={testID}>
+    <View style={{ flexDirection: L.ROW, alignItems: "flex-end", gap: 8, height: 130 }} testID={testID}>
       {rows.map((r) => (
         <View key={r.label} style={{ flex: 1, alignItems: "center", gap: 4 }}>
           <Txt weight="bold" size={11}>{r.value}</Txt>
@@ -103,7 +103,7 @@ function Donut({ male, female }: { male: number; female: number }) {
   const c = 2 * Math.PI * r;
   const fem = (female / total) * c;
   return (
-    <View style={{ flexDirection: ROW, alignItems: "center", gap: 16 }} testID="stats-gender-pie">
+    <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 16 }} testID="stats-gender-pie">
       <Svg width={110} height={110} viewBox="0 0 110 110">
         <Circle cx={55} cy={55} r={r} stroke={colors.brandPrimary} strokeWidth={16} fill="none" />
         <Circle cx={55} cy={55} r={r} stroke={colors.brand} strokeWidth={16} fill="none" strokeDasharray={`${fem} ${c - fem}`} transform="rotate(-90 55 55)" />
@@ -118,7 +118,7 @@ function Donut({ male, female }: { male: number; female: number }) {
 
 function Legend({ color, label }: { color: string; label: string }) {
   return (
-    <View style={{ flexDirection: ROW, alignItems: "center", gap: 6 }}>
+    <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 6 }}>
       <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: color }} />
       <Txt size={13}>{label}</Txt>
     </View>
@@ -186,7 +186,7 @@ export function StatsPanel() {
           <View style={s.hero} testID="stats-revenue-total">
             <Txt size={13} color={colors.onBrandTertiary}>إجمالي إيرادات الشهر</Txt>
             <Txt weight="bold" size={32} color={colors.brand}>{sar(d.revenue.total)}</Txt>
-            <View style={{ flexDirection: ROW, gap: 16 }}>
+            <View style={{ flexDirection: L.ROW, gap: 16 }}>
               <Txt size={12} color={colors.onSurfaceSecondary} testID="stats-collected">محصّل من المستحقات: {sar(d.revenue.collected_dues)}</Txt>
               <Txt size={12} color={colors.warning} testID="stats-outstanding">مستحقات معلّقة: {sar(d.revenue.outstanding_dues)}</Txt>
             </View>
@@ -236,7 +236,7 @@ export function StatsPanel() {
           </Section>
           <Section title="قيود يدوية وتصحيحات" icon="pencil-box-multiple-outline" testID="stats-manual">
             {d.manual_entries.map((e) => (
-              <View key={e.id} style={{ flexDirection: ROW, alignItems: "center", gap: 8 }} testID={`manual-entry-${e.id}`}>
+              <View key={e.id} style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }} testID={`manual-entry-${e.id}`}>
                 <Badge label="يدوي" color={colors.warning} />
                 <View style={{ flex: 1 }}>
                   <Txt size={13}>{e.label} • {e.reason}</Txt>
@@ -256,8 +256,8 @@ export function StatsPanel() {
 const useStyles = makeStyles((c) => ({
   card: { gap: 12, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
   hero: { gap: 6, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.brandTertiary },
-  kpiRow: { flexDirection: ROW, gap: 8 },
+  kpiRow: { flexDirection: L.ROW, gap: 8 },
   kpi: { flex: 1, padding: 10, borderRadius: 12, backgroundColor: c.surfaceTertiary, borderWidth: 1, borderColor: c.border, gap: 2 },
-  monthBar: { flexDirection: ROW, alignItems: "center", gap: 8, padding: 6, borderRadius: 14, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
+  monthBar: { flexDirection: L.ROW, alignItems: "center", gap: 8, padding: 6, borderRadius: 14, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
   navBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
 }));

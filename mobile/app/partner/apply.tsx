@@ -11,7 +11,7 @@ import { BUSINESS_TYPES } from "@/src/cart";
 import { formatAgo } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, Chip, Icon, Input, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Badge, Button, Chip, Icon, Input, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 const empty = { company_name: "", contact_name: "", phone: "", email: "", city: "", business_type: "", offering: "", proposed_discount: "", notes: "" };
 
@@ -72,7 +72,7 @@ export default function PartnerApply() {
         <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }}>
           {app && (
             <View style={s.status} testID="partner-application-status">
-              <View style={{ flexDirection: ROW, alignItems: "center", justifyContent: "space-between" }}>
+              <View style={{ flexDirection: L.ROW, alignItems: "center", justifyContent: "space-between" }}>
                 <Txt weight="bold" size={16}>
                   {app.company_name}
                 </Txt>
@@ -112,7 +112,7 @@ export default function PartnerApply() {
                 <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
                   نوع النشاط
                 </Txt>
-                <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+                <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
                   {BUSINESS_TYPES.map((t, i) => (
                     <Chip key={t} tall testID={`partner-type-${i}`} label={t} selected={f.business_type === t} onPress={() => set("business_type", t)} />
                   ))}
@@ -134,5 +134,5 @@ export default function PartnerApply() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   status: { gap: 8, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surfaceSecondary },
-  intro: { flexDirection: ROW, gap: 12, alignItems: "center", padding: 14, borderRadius: 14, backgroundColor: c.brandTertiary, borderWidth: 1, borderColor: c.border },
+  intro: { flexDirection: L.ROW, gap: 12, alignItems: "center", padding: 14, borderRadius: 14, backgroundColor: c.brandTertiary, borderWidth: 1, borderColor: c.border },
 }));

@@ -6,7 +6,7 @@ import { Avatar } from "@/src/components/Avatar";
 import { usePickImage } from "@/src/pickImage";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Icon, ROW, Segmented, Txt } from "@/src/ui";
+import { Button, Icon, Segmented, Txt, L } from "@/src/ui";
 
 const VIS = [
   { key: "all", label: "الجميع" },
@@ -73,7 +73,7 @@ export function ProfilePhotoPanel({ onClose }: { onClose: () => void }) {
   };
   return (
     <View style={s.panel} testID="profile-photo-panel">
-      <View style={{ flexDirection: ROW, gap: 8, flexWrap: "wrap" }}>
+      <View style={{ flexDirection: L.ROW, gap: 8, flexWrap: "wrap" }}>
         {Platform.OS !== "web" && (
           <Button
             testID="profile-photo-camera"

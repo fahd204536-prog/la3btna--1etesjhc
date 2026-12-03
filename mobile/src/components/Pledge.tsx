@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { tr } from "@/src/i18n";
 import { useState } from "react";
 import { Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,7 +8,7 @@ import { api } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Icon, ROW, Txt } from "@/src/ui";
+import { Button, Icon, Txt, L } from "@/src/ui";
 
 export function PledgeCheckbox({ checked, onChange, text }: { checked: boolean; onChange: (v: boolean) => void; text?: string }) {
   const { colors } = useTheme();
@@ -60,7 +61,7 @@ export function PledgeGate() {
           <Txt size={13} color={colors.onSurfaceSecondary}>
             للمتابعة، اقرأ التعهد ووافق عليه.
           </Txt>
-          <PledgeCheckbox checked={checked} onChange={setChecked} text={user.pledge_text} />
+          <PledgeCheckbox checked={checked} onChange={setChecked} text={tr(user.pledge_text, user.pledge_text_en || user.pledge_text)} />
           <Button testID="pledge-accept" title="أوافق وأتابع" icon="check" disabled={!checked} loading={busy} onPress={accept} style={{ alignSelf: "stretch" }} />
           <Button testID="pledge-logout" title="تسجيل الخروج" variant="ghost" small onPress={logout} />
         </View>
@@ -70,7 +71,7 @@ export function PledgeGate() {
 }
 
 const useStyles = makeStyles((c) => ({
-  box: { flexDirection: ROW, gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary, alignItems: "flex-start" },
+  box: { flexDirection: L.ROW, gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary, alignItems: "flex-start" },
   scrim: { flex: 1, backgroundColor: c.scrim, justifyContent: "center", paddingHorizontal: 20 },
   sheet: { gap: 12, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface, alignItems: "center" },
 }));

@@ -124,6 +124,7 @@ class User(BaseDocument):
     suspended_until: Optional[str] = None
     pledge_version: int = 0
     pledge_accepted_at: Optional[str] = None
+    lang: Literal["ar", "en"] = "ar"
     levels: dict = {}  # game_key -> beginner|amateur|intermediate|advanced|pro
     ref_code: Optional[str] = None
     referred_by: Optional[str] = None
@@ -213,6 +214,7 @@ class RegisterIn(ProfileIn):
     password: str
     pledge_accepted: bool = False
     ref_code: Optional[str] = Field(None, max_length=20)
+    lang: Literal["ar", "en"] = "ar"
 
     @field_validator("password")
     @classmethod
@@ -266,6 +268,9 @@ class ActivityIn(BaseModel):
 OLD_PLEDGE = "أتعهد بالالتزام بالمواعيد واحترام جميع المشاركين والحضور عند تأكيد مشاركتي، وأتحمّل إيقاف أو شطب حسابي عند تكرار المخالفات."
 DEFAULT_PLEDGE = OLD_PLEDGE + " وأتعهد بسداد رسوم تأكيد الحجز المستحقة عليّ داخل التطبيق."
 
+
+DEFAULT_PLEDGE_EN = ("I pledge to show up on time, respect all players and the rules of the game, keep the gender rules of each activity, "
+                     "pay my commitment fees, and accept that repeated no-shows or bad behaviour may lead to suspension.")
 
 async def app_settings() -> dict:
     doc = await db.settings.find_one({"key": "app"})
@@ -327,6 +332,8 @@ def oid(value: str) -> ObjectId:
 
 
 async def notify(user_id: str, type_: str, title: str, body: str, activity_id: str):
+    import p7  # noqa: PLC0415
+    title = await p7.localized_title(user_id, title)  # recipient's language
     await db.notifications.insert_one(
         Notification(user_id=user_id, type=type_, title=title, body=body, activity_id=activity_id).to_mongo()
     )
@@ -361,12 +368,12 @@ async def register(body: RegisterIn):
     cfg = await app_settings()
     ref = await db.users.find_one({"ref_code": body.ref_code.strip().upper()}, {"_id": 1}) if body.ref_code and body.ref_code.strip() else None
     user = User(name=body.name.strip(), email=email, password_hash=hash_password(body.password), email_verified=False,
-                referred_by=str(ref["_id"]) if ref else None,
+                referred_by=str(ref["_id"]) if ref else None, lang=body.lang,
                 dob=body.dob.isoformat(), gender=body.gender, pledge_version=cfg["pledge_version"], pledge_accepted_at=now_iso())
     res = await db.users.insert_one(user.to_mongo())
     import security  # noqa: PLC0415
     try:  # email must be verified before the first token
-        return await security.start_otp({"_id": res.inserted_id, "email": email, "name": user.name}, "signup")
+        return await security.start_otp({"_id": res.inserted_id, "email": email, "name": user.name, "lang": body.lang}, "signup")
     except HTTPException:
         await db.users.delete_one({"_id": res.inserted_id})  # let the user retry signup
         raise
@@ -381,6 +388,7 @@ async def me_out(user: User) -> dict:
     d = user.out()
     d["pledge_required"] = user.pledge_version < cfg["pledge_version"]
     d["pledge_text"] = cfg["pledge_text"]
+    d["pledge_text_en"] = cfg.get("pledge_text_en") or DEFAULT_PLEDGE_EN
     return d
 
 
@@ -425,9 +433,11 @@ async def set_game_policy(key: str, body: GamePolicyIn, user: CurrentUser):
 
 
 @api.get("/games")
-async def list_games():
+async def list_games(request: Request):
+    import p7  # noqa: PLC0415
     docs = await db.games.find({"hidden": {"$ne": True}}).sort("order", 1).to_list(100)
-    return [Game.from_mongo(d).model_dump() for d in docs]
+    en = p7.lang_of(request) == "en"
+    return [{**Game.from_mongo(d).model_dump(), **({"name": d.get("name_en") or p7.GAME_EN.get(d["key"], d["name"])} if en else {})} for d in docs]
 
 
 @api.get("/regions")
@@ -672,6 +682,7 @@ import geo  # noqa: E402
 import security  # noqa: E402
 import organizer  # noqa: E402
 import p6c  # noqa: E402
+import p7  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
@@ -686,6 +697,7 @@ app.include_router(geo.router)
 app.include_router(security.router)
 app.include_router(organizer.router)
 app.include_router(p6c.router)
+app.include_router(p7.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,
@@ -737,6 +749,7 @@ async def startup():
     await featured.seed_featured()
     await academies.seed_demo_academy()
     await security.seed_exempt()
+    await p7.seed_packages()
     app.state.reminder_task = asyncio.create_task(featured.reminder_loop())
     try:
         store.init_storage()

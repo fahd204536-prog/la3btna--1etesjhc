@@ -7,7 +7,7 @@ import { Activity, api, fileUrl } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { ActivityCard } from "@/src/components/ActivityCard";
 import { makeStyles, useTheme } from "@/src/theme";
-import { HScroll, Icon, ROW, Txt } from "@/src/ui";
+import { HScroll, Icon, Txt, L } from "@/src/ui";
 
 type Data = { activities: Activity[]; venues: { id: string; name: string; city: string; image: string }[] };
 
@@ -21,7 +21,7 @@ export function WomenFeatured() {
   if (!female || !q.data || (!q.data.activities.length && !q.data.venues.length)) return null;
   return (
     <View style={s.box} testID="women-featured">
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 6 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 6 }}>
         <Icon name="crown" size={20} color={colors.brand} />
         <Txt weight="bold" size={17} color={colors.brand}>
           فعاليات نسائية مميزة

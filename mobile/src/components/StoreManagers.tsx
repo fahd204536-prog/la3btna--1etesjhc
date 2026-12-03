@@ -8,7 +8,7 @@ import { api, fileUrl, Order, Product } from "@/src/api";
 import { sar } from "@/src/cart";
 import { OrderCard } from "@/src/components/OrderCard";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Badge, Button, EmptyState, Icon, Loader, ROW, Txt } from "@/src/ui";
+import { Badge, Button, EmptyState, Icon, Loader, Txt, L } from "@/src/ui";
 
 export function ProductsManager({ emptyTitle }: { emptyTitle: string }) {
   const { colors } = useTheme();
@@ -39,7 +39,7 @@ export function ProductsManager({ emptyTitle }: { emptyTitle: string }) {
                 {sar(p.final_price)}
                 {p.discount_percent ? ` (خصم ${p.discount_percent}%)` : ""} • المخزون {p.stock}
               </Txt>
-              <View style={{ flexDirection: ROW, gap: 6 }}>
+              <View style={{ flexDirection: L.ROW, gap: 6 }}>
                 <Badge label={p.category_name} color={colors.brand} />
                 {!p.active && <Badge label="مخفي" color={colors.muted} />}
               </View>
@@ -72,6 +72,6 @@ export function OrdersManager({ role }: { role: "partner" | "owner" }) {
 }
 
 const useStyles = makeStyles((c) => ({
-  row: { flexDirection: ROW, alignItems: "center", gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
+  row: { flexDirection: L.ROW, alignItems: "center", gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
   img: { width: 64, height: 64, borderRadius: 10, backgroundColor: c.surfaceTertiary },
 }));

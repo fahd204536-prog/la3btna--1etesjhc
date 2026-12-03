@@ -9,7 +9,7 @@ import { api, fileUrl, Product } from "@/src/api";
 import { sar, useCart } from "@/src/cart";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, Chip, EmptyState, HScroll, Icon, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Badge, Button, Chip, EmptyState, HScroll, Icon, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 const W = Math.min(Dimensions.get("window").width, 600);
 
@@ -71,14 +71,14 @@ export default function ProductScreen() {
         </View>
 
         <View style={{ padding: 16, gap: 14 }}>
-          <View style={{ flexDirection: ROW, gap: 8, flexWrap: "wrap" }}>
+          <View style={{ flexDirection: L.ROW, gap: 8, flexWrap: "wrap" }}>
             <Badge label={p.partner_name} color={colors.brand} testID="product-partner" />
             <Badge label={p.category_name} color={colors.onSurfaceSecondary} />
           </View>
           <Txt weight="bold" size={22} style={{ lineHeight: 34 }} testID="product-name">
             {p.name}
           </Txt>
-          <View style={{ flexDirection: ROW, alignItems: "baseline", gap: 10 }}>
+          <View style={{ flexDirection: L.ROW, alignItems: "baseline", gap: 10 }}>
             <Txt weight="bold" size={24} color={colors.brand} testID="product-price">
               {sar(p.final_price)}
             </Txt>
@@ -110,7 +110,7 @@ export default function ProductScreen() {
             </View>
           )}
 
-          <View style={{ flexDirection: ROW, alignItems: "center", justifyContent: "space-between" }}>
+          <View style={{ flexDirection: L.ROW, alignItems: "center", justifyContent: "space-between" }}>
             <Txt weight="bold" size={15}>
               الكمية
             </Txt>
@@ -140,11 +140,11 @@ export default function ProductScreen() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  topBar: { position: "absolute", left: 16, right: 16, flexDirection: ROW, justifyContent: "space-between" },
+  topBar: { position: "absolute", left: 16, right: 16, flexDirection: L.ROW, justifyContent: "space-between" },
   iconBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.header, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
   dots: { position: "absolute", bottom: 12, alignSelf: "center", flexDirection: "row", gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.onSurfaceSecondary },
-  stepper: { flexDirection: ROW, alignItems: "center", gap: 12, backgroundColor: c.surfaceSecondary, borderRadius: 12, borderWidth: 1, borderColor: c.border, padding: 4 },
+  stepper: { flexDirection: L.ROW, alignItems: "center", gap: 12, backgroundColor: c.surfaceSecondary, borderRadius: 12, borderWidth: 1, borderColor: c.border, padding: 4 },
   stepBtn: { width: 44, height: 44, borderRadius: 10, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
   footer: { position: "absolute", bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.header, borderTopWidth: 1, borderTopColor: c.border },
 }));

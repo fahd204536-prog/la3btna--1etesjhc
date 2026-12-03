@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { tr } from "@/src/i18n";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Image } from "expo-image";
@@ -19,7 +20,7 @@ import { useAuth } from "@/src/auth";
 import { GameCard } from "@/src/components/GameCard";
 import { RIYADH, useGames, useRegions, useUnread } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Button, Chip, EmptyState, HScroll, Icon, Loader, ROW, ScreenBackground, Segmented, Txt } from "@/src/ui";
+import { Button, Chip, EmptyState, HScroll, Icon, Loader, ScreenBackground, Segmented, Txt, L } from "@/src/ui";
 
 const AGES = [6, 8, 10, 12, 14, 16, 18];
 type Mode = "activities" | "venues" | "academies";
@@ -72,9 +73,9 @@ export default function Explore() {
     enabled: mode === "academies",
   });
   const selRegion = regions?.find((r) => r.name === region);
-  const regionOptions = useMemo(() => [{ value: "", label: "كل المناطق" }, ...(regions ?? []).map((r) => ({ value: r.name, label: r.name, hint: `${r.cities.length} محافظة` }))], [regions]);
+  const regionOptions = useMemo(() => [{ value: "", label: tr("كل المناطق", "All regions") }, ...(regions ?? []).map((r) => ({ value: r.name, label: r.name, hint: `${r.cities.length} محافظة` }))], [regions]);
   const cityOptions = useMemo(
-    () => [{ value: "", label: "كل المحافظات" }, ...(selRegion?.cities ?? []).map((c) => ({ value: c.name, label: c.name }))],
+    () => [{ value: "", label: tr("كل المحافظات", "All governorates") }, ...(selRegion?.cities ?? []).map((c) => ({ value: c.name, label: c.name }))],
     [selRegion],
   );
   const cityCenter = useMemo(() => {
@@ -118,7 +119,7 @@ export default function Explore() {
             <Image source={require("../../assets/images/logo-emblem.png")} style={{ width: 44, height: 44 }} contentFit="cover" />
           </View>
           <Txt weight="bold" size={22} color={colors.brand} style={{ lineHeight: 34 }} testID="explore-brand">
-            لعبتنا
+            {tr("لعبتنا", "Leabatna")}
           </Txt>
           <View style={{ flex: 1 }} />
           {mode === "activities" && (
@@ -137,9 +138,9 @@ export default function Explore() {
             value={mode}
             onChange={setMode}
             options={[
-              { key: "activities", label: "الأنشطة" },
-              { key: "venues", label: "الملاعب" },
-              { key: "academies", label: "الأكاديميات" },
+              { key: "activities", label: tr("الأنشطة", "Activities") },
+              { key: "venues", label: tr("الملاعب", "Venues") },
+              { key: "academies", label: tr("الأكاديميات", "Academies") },
             ]}
           />
         </View>
@@ -154,8 +155,8 @@ export default function Explore() {
             <SelectField
               compact
               testID="explore-region-filter"
-              label="المنطقة"
-              placeholder="كل المناطق"
+              label={tr("المنطقة", "Region")}
+              placeholder={tr("كل المناطق", "All regions")}
               value={region}
               options={regionOptions}
               onChange={(v) => {
@@ -168,8 +169,8 @@ export default function Explore() {
             <SelectField
               compact
               testID="explore-city-filter"
-              label="المحافظة / المدينة"
-              placeholder={region ? "كل المحافظات" : "المحافظة"}
+              label={tr("المحافظة / المدينة", "Governorate / City")}
+              placeholder={region ? tr("كل المحافظات", "All governorates") : tr("المحافظة", "Governorate")}
               disabled={!region}
               value={city}
               options={cityOptions}
@@ -183,20 +184,20 @@ export default function Explore() {
               tall
               testID="sort-nearest"
               icon="map-marker-distance"
-              label="الأقرب"
+              label={tr("الأقرب", "Nearest")}
               selected={near}
               onPress={() => {
                 if (!origin) enableLocation();
                 setNear((v) => !v);
               }}
             />
-            <Chip tall testID="radius-all" label="كل المسافات" selected={radius == null} onPress={() => setRadius(null)} />
+            <Chip tall testID="radius-all" label={tr("كل المسافات", "Any distance")} selected={radius == null} onPress={() => setRadius(null)} />
             {RADII.map((k) => (
               <Chip
                 tall
                 key={k}
                 testID={`radius-${k}`}
-                label={`${k} كم`}
+                label={tr(`${k} كم`, `${k} km`)}
                 selected={radius === k}
                 onPress={() => {
                   if (!origin) enableLocation();
@@ -206,20 +207,20 @@ export default function Explore() {
             ))}
             {mode === "activities" && (
               <>
-                <Chip tall testID="filter-fit-level" icon="medal-outline" label="مناسب لمستواي" selected={fitLevel} onPress={() => setFitLevel((v) => !v)} />
-                <Chip tall testID="filter-fit-age" icon="cake-variant-outline" label="مناسب لعمري" selected={fitAge} onPress={() => setFitAge((v) => !v)} />
+                <Chip tall testID="filter-fit-level" icon="medal-outline" label={tr("مناسب لمستواي", "Fits my level")} selected={fitLevel} onPress={() => setFitLevel((v) => !v)} />
+                <Chip tall testID="filter-fit-age" icon="cake-variant-outline" label={tr("مناسب لعمري", "Fits my age")} selected={fitAge} onPress={() => setFitAge((v) => !v)} />
               </>
             )}
             {mode === "academies" && (
               <>
                 {[
-              { k: "", l: "بنين وبنات" },
-              { k: "boys", l: "بنين" },
-              { k: "girls", l: "بنات" },
+              { k: "", l: tr("بنين وبنات", "Boys & girls") },
+              { k: "boys", l: tr("بنين", "Boys") },
+              { k: "girls", l: tr("بنات", "Girls") },
             ].map((o) => (
               <Chip key={o.k || "all"} testID={`academy-gender-filter-${o.k || "all"}`} label={o.l} selected={acGender === o.k} onPress={() => setAcGender(o.k)} />
             ))}
-            <Chip testID="academy-age-all" label="كل الأعمار" selected={age == null} onPress={() => setAge(null)} />
+            <Chip testID="academy-age-all" label={tr("كل الأعمار", "All ages")} selected={age == null} onPress={() => setAge(null)} />
             {AGES.map((a) => (
               <Chip key={a} testID={`academy-age-${a}`} label={`عمر ${a}`} selected={age === a} onPress={() => setAge(a)} />
             ))}
@@ -243,12 +244,12 @@ export default function Explore() {
               <View style={{ gap: 12 }}>
                 <AdSlot placement="academies" region={region} city={city} game={game} />
                 <Txt weight="bold" size={18} color={colors.brand}>
-                  أكاديميات التدريب
+                  {tr("أكاديميات التدريب", "Training academies")}
                 </Txt>
               </View>
             }
             renderItem={({ item }) => <AcademyCard a={item.it} km={item.km} />}
-            ListEmptyComponent={<EmptyState testID="academies-empty" icon="school-outline" title="لا توجد أكاديميات بهذه التصفية" subtitle="جرّب رياضة أو مدينة أو عمراً آخر" />}
+            ListEmptyComponent={<EmptyState testID="academies-empty" icon="school-outline" title={tr("لا توجد أكاديميات بهذه التصفية", "No academies match")} subtitle={tr("جرّب رياضة أو مدينة أو عمراً آخر", "Try another sport, city or age")} />}
           />
         )
       ) : mode === "venues" ? (
@@ -263,11 +264,11 @@ export default function Explore() {
             refreshControl={<RefreshControl refreshing={venues.isRefetching} onRefresh={() => { venues.refetch(); }} tintColor={colors.brand} colors={[colors.brand]} />}
             ListHeaderComponent={
               <Txt weight="bold" size={18} color={colors.brand}>
-                احجز ملعبك بالساعة
+                {tr("احجز ملعبك بالساعة", "Book a court by the hour")}
               </Txt>
             }
             renderItem={({ item }) => <VenueCard v={item.it} km={item.km} />}
-            ListEmptyComponent={<EmptyState testID="venues-empty" icon="stadium-variant" title="لا توجد ملاعب بهذه التصفية" subtitle="جرّب رياضة أو مدينة أخرى" />}
+            ListEmptyComponent={<EmptyState testID="venues-empty" icon="stadium-variant" title={tr("لا توجد ملاعب بهذه التصفية", "No venues match")} subtitle={tr("جرّب رياضة أو مدينة أخرى", "Try another sport or city")} />}
           />
         )
       ) : view === "list" ? (
@@ -277,15 +278,20 @@ export default function Explore() {
           <EmptyState
             testID="explore-error"
             icon="wifi-off"
-            title="تعذر تحميل الفعاليات"
+            title={tr("تعذر تحميل الفعاليات", "Couldn't load activities")}
             subtitle={(q.error as Error).message}
-            action={<Button testID="explore-retry-button" title="إعادة المحاولة" small onPress={() => q.refetch()} style={{ marginTop: 8 }} />}
+            action={<Button testID="explore-retry-button" title={tr("إعادة المحاولة", "Retry")} small onPress={() => q.refetch()} style={{ marginTop: 8 }} />}
           />
         ) : (
           <FlatList
             testID="activities-list"
             data={actList}
             keyExtractor={(x) => x.it.id}
+            ListFooterComponent={
+              <Pressable testID="explore-advertise-link" onPress={() => router.push("/advertise")} style={{ alignItems: "center", paddingVertical: 16 }}>
+                <Txt size={13} weight="semi" color={colors.brand}>{tr("أعلن معنا — باقات الإعلانات", "Advertise with us — ad packages")}</Txt>
+              </Pressable>
+            }
             contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
             ListHeaderComponent={
               <View style={{ gap: 16 }}>
@@ -294,7 +300,7 @@ export default function Explore() {
                 <FeaturedAnnouncements region={region} city={city} loc={userLoc} />
                 <AdSlot placement="home" region={region} city={city} game={game} />
                 <Txt weight="bold" size={18} color={colors.brand}>
-                  الأنشطة المقترحة
+                  {tr("الأنشطة المقترحة", "Suggested activities")}
                 </Txt>
               </View>
             }
@@ -313,9 +319,9 @@ export default function Explore() {
               <EmptyState
                 testID="explore-empty"
                 icon="soccer-field"
-                title="لا توجد فعاليات حالياً"
-                subtitle="كن أول من ينشئ فعالية في هذه اللعبة أو المدينة!"
-                action={<Button testID="explore-create-button" title="أنشئ فعالية" small icon="plus" onPress={() => router.push("/(tabs)/create")} style={{ marginTop: 8 }} />}
+                title={tr("لا توجد فعاليات حالياً", "No activities yet")}
+                subtitle={tr("كن أول من ينشئ فعالية في هذه اللعبة أو المدينة!", "Be the first to create one for this game or city!")}
+                action={<Button testID="explore-create-button" title={tr("أنشئ فعالية", "Create an activity")} small icon="plus" onPress={() => router.push("/(tabs)/create")} style={{ marginTop: 8 }} />}
               />
             }
           />
@@ -329,13 +335,13 @@ export default function Explore() {
                 <Icon name="crosshairs-gps" size={22} color={colors.brand} />
                 <Txt size={12} color={colors.onSurfaceSecondary} style={{ flex: 1 }}>
                   {locState === "blocked"
-                    ? "الموقع مرفوض. فعّله من الإعدادات لعرض الفعاليات القريبة منك."
-                    : "فعّل موقعك لعرض الفعاليات القريبة منك (الافتراضي: الرياض)."}
+                    ? tr("الموقع مرفوض. فعّله من الإعدادات لعرض الفعاليات القريبة منك.", "Location denied. Enable it in Settings to see nearby activities.")
+                    : tr("فعّل موقعك لعرض الفعاليات القريبة منك (الافتراضي: الرياض).", "Enable location to see nearby activities (default: Riyadh).")}
                 </Txt>
                 {locState === "blocked" ? (
-                  <Button testID="location-open-settings" title="الإعدادات" small onPress={() => Linking.openSettings()} />
+                  <Button testID="location-open-settings" title={tr("الإعدادات", "Settings")} small onPress={() => Linking.openSettings()} />
                 ) : (
-                  <Button testID="location-enable-button" title="تفعيل" small loading={locLoading} onPress={enableLocation} />
+                  <Button testID="location-enable-button" title={tr("تفعيل", "Enable")} small loading={locLoading} onPress={enableLocation} />
                 )}
               </View>
             )}
@@ -358,7 +364,7 @@ export default function Explore() {
             <View style={s.pinCardWrap}>
               <View style={s.locCard}>
                 <Txt size={13} color={colors.onSurfaceSecondary} style={{ flex: 1 }}>
-                  لا توجد فعاليات حضورية بهذه التصفية
+                  {tr("لا توجد فعاليات حضورية بهذه التصفية", "No in-person activities match")}
                 </Txt>
               </View>
             </View>
@@ -372,17 +378,17 @@ export default function Explore() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { backgroundColor: c.header, borderBottomWidth: 1, borderBottomColor: c.border, paddingBottom: 10 },
-  titleRow: { flexDirection: ROW, alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  titleRow: { flexDirection: L.ROW, alignItems: "center", gap: 8, paddingHorizontal: 16 },
   logoBox: { backgroundColor: c.logoSurface, borderRadius: 22, borderWidth: 1, borderColor: c.border, overflow: "hidden" },
   iconBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
   dot: { position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: c.brandPrimary, borderWidth: 1, borderColor: c.brand },
   chipRow: { height: 112, flexGrow: 0 },
   chipContent: { gap: 8, paddingHorizontal: 16, alignItems: "center" },
   subChips: { height: 56, flexGrow: 0 },
-  filterRow: { flexDirection: ROW, gap: 8, paddingHorizontal: 16 },
+  filterRow: { flexDirection: L.ROW, gap: 8, paddingHorizontal: 16 },
   mapOverlayTop: { position: "absolute", top: 62, left: 12, right: 12, gap: 8 },
   locCard: {
-    flexDirection: ROW,
+    flexDirection: L.ROW,
     alignItems: "center",
     gap: 10,
     backgroundColor: c.surfaceSecondary,

@@ -8,7 +8,7 @@ import { api } from "@/src/api";
 import { sar } from "@/src/cart";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Icon, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, Icon, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 type Ref = { code: string; count: number; earned: number; pending: number; reward: number };
 
@@ -51,7 +51,7 @@ export default function Invite() {
           </Txt>
         </View>
         <Button testID="invite-share-button" title="مشاركة رابط الدعوة" icon="share-variant-outline" onPress={share} />
-        <View style={{ flexDirection: ROW, gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, gap: 8 }}>
           {[
             { l: "أصدقاء انضموا", v: d.count, id: "invite-count", icon: "account-multiple-check-outline" as const },
             { l: "رصيد ربحته", v: sar(d.earned), id: "invite-earned", icon: "wallet-giftcard" as const },

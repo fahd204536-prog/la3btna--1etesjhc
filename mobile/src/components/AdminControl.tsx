@@ -10,7 +10,7 @@ import { formatWhen, useGames } from "@/src/hooks";
 import { usePickImage } from "@/src/pickImage";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, Chip, EmptyState, GameIcon, HScroll, Icon, Input, Loader, ROW, Txt } from "@/src/ui";
+import { Badge, Button, Chip, EmptyState, GameIcon, HScroll, Icon, Input, Loader, Txt, L } from "@/src/ui";
 
 type AdminGame = Game & { id: string; order: number; hidden: boolean };
 type Banner = { id: string; image: string; title: string; subtitle: string; link: string; order: number; active: boolean };
@@ -80,15 +80,15 @@ function GameForm({ g, onDone }: { g?: AdminGame; onDone: () => void }) {
       <Input testID={`game-name-${tid}`} label="اسم اللعبة" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} />
       <Input testID={`game-icon-${tid}`} label="الأيقونة (اسم Material Icon مثل soccer)" autoCapitalize="none" value={f.icon} onChangeText={(v) => setF({ ...f, icon: v })} />
       <ImageField testID={`game-image-${tid}`} value={f.image} onChange={(v) => setF({ ...f, image: v })} />
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <Txt style={{ flex: 1 }} color={f.gender_policy === "separate" ? colors.brand : colors.success}>{f.gender_policy === "separate" ? "فصل حسب الجنس" : "مفتوح للجميع"}</Txt>
         <Switch testID={`game-policy-${tid}`} value={f.gender_policy === "separate"} onValueChange={(v) => setF({ ...f, gender_policy: v ? "separate" : "open" })} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
       </View>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <Txt style={{ flex: 1 }}>يسمح بعدد مفتوح بلا حد</Txt>
         <Switch testID={`game-unlimited-${tid}`} value={f.allow_unlimited} onValueChange={(v) => setF({ ...f, allow_unlimited: v })} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
       </View>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <Txt style={{ flex: 1 }}>مخفية عن المستخدمين</Txt>
         <Switch testID={`game-hidden-${tid}`} value={f.hidden} onValueChange={(v) => setF({ ...f, hidden: v })} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
       </View>
@@ -122,7 +122,7 @@ export function GamesManager() {
       )}
       {list.map((g, i) => (
         <View key={g.key} style={s.card} testID={`game-row-${g.key}`}>
-          <View style={{ flexDirection: ROW, alignItems: "center", gap: 10 }}>
+          <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 10 }}>
             <GameIcon icon={g.icon} size={40} />
             <View style={{ flex: 1 }}>
               <Txt weight="bold" size={15}>{g.name}</Txt>
@@ -163,7 +163,7 @@ function BannerForm({ b, onDone }: { b?: Banner; onDone: () => void }) {
       <Input testID={`banner-title-${tid}`} label="العنوان" value={f.title} onChangeText={(v) => setF({ ...f, title: v })} />
       <Input testID={`banner-subtitle-${tid}`} label="الوصف" value={f.subtitle} onChangeText={(v) => setF({ ...f, subtitle: v })} />
       <Input testID={`banner-link-${tid}`} label="رابط (اختياري) — مثل /venue/ID أو https://" autoCapitalize="none" value={f.link} onChangeText={(v) => setF({ ...f, link: v })} />
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <View style={{ width: 110 }}>
           <Input testID={`banner-order-${tid}`} label="الترتيب" keyboardType="number-pad" value={f.order} onChangeText={(v) => setF({ ...f, order: v })} />
         </View>
@@ -195,7 +195,7 @@ export function BannersManager() {
       {q.data.length === 0 && open !== "new" && <EmptyState testID="banners-empty" icon="image-multiple-outline" title="لا توجد بنرات" subtitle="سيظهر البنر الافتراضي للتطبيق" />}
       {q.data.map((b) => (
         <View key={b.id} style={s.card} testID={`banner-row-${b.id}`}>
-          <View style={{ flexDirection: ROW, alignItems: "center", gap: 10 }}>
+          <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 10 }}>
             <Image source={{ uri: fileUrl(b.image) }} style={s.thumb} contentFit="cover" />
             <View style={{ flex: 1 }}>
               <Txt weight="bold" size={14} numberOfLines={1}>{b.title || "بدون عنوان"}</Txt>
@@ -233,7 +233,7 @@ function UserCard({ id }: { id: string }) {
   const act = (action: string, msg: string) => run(`/admin/users/${id}/action`, "POST", { action, days: Number(days) || 7 }, msg);
   return (
     <View style={{ gap: 10 }} testID={`user-detail-${id}`}>
-      <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
         {stat("العمر", u.age ?? "—", "user-age")}
         {stat("الجنس", u.gender === "female" ? "أنثى" : u.gender === "male" ? "ذكر" : "—", "user-gender")}
         {stat("التقييم", u.rating.avg ? `${u.rating.avg} (${u.rating.count})` : "—", "user-rating")}
@@ -245,25 +245,25 @@ function UserCard({ id }: { id: string }) {
       {u.recent_complaints.map((c, i) => (
         <Txt key={i} size={12} color={colors.onSurfaceSecondary}>• {REASON[c.reason] ?? c.reason} — {c.by}{c.note ? `: ${c.note}` : ""}</Txt>
       ))}
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <Txt style={{ flex: 1 }} size={13}>إعفاء من رمز البريد (OTP)</Txt>
         <Switch testID={`user-otp-exempt-${id}`} value={u.otp_exempt} onValueChange={(on) => run(`/admin/users/${id}/otp-exempt`, "PUT", { on }, on ? "تم الإعفاء من الرمز" : "أصبح الرمز مطلوباً")} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
       </View>
       {u.locked_until && (
-        <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }} testID={`user-locked-${id}`}>
+        <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }} testID={`user-locked-${id}`}>
           <Txt style={{ flex: 1 }} size={13} color={colors.error}>الدخول مقفل حتى {dayjs(u.locked_until).format("h:mm A")}</Txt>
           <Button testID={`user-unlock-${id}`} title="فك القفل" small icon="lock-open-variant-outline" onPress={() => run(`/admin/users/${id}/unlock`, "POST", undefined, "تم فك القفل")} />
         </View>
       )}
       {u.role !== "owner" && (
         <>
-          <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>
+          <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "flex-end" }}>
             <View style={{ width: 90 }}>
               <Input testID={`user-suspend-days-${id}`} label="أيام" keyboardType="number-pad" value={days} onChangeText={setDays} />
             </View>
             <Button testID={`user-suspend-${id}`} title={`إيقاف ${days || 0} يوم`} small variant="secondary" style={{ flex: 1, height: 50 }} onPress={() => act("suspend", "تم إيقاف الحساب")} />
           </View>
-          <View style={{ flexDirection: ROW, gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, gap: 8 }}>
             <Button testID={`user-warn-${id}`} title="إنذار" small variant="secondary" icon="alert-outline" style={{ flex: 1 }} onPress={() => act("warn", "تم إرسال الإنذار")} />
             {u.status === "active" ? (
               <Button testID={`user-ban-${id}`} title="حظر" small variant="danger" icon="cancel" style={{ flex: 1 }} onPress={() => act("ban", "تم حظر الحساب")} />
@@ -286,7 +286,7 @@ export function UsersPanel() {
   const q = useQuery({ queryKey: ["admin-users", search], queryFn: () => api<UserRow[]>(`/admin/users?q=${encodeURIComponent(search)}`) });
   return (
     <View style={{ gap: 10 }} testID="users-panel">
-      <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>
+      <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "flex-end" }}>
         <View style={{ flex: 1 }}>
           <Input testID="users-search-input" label="بحث بالاسم أو البريد أو الجوال" value={term} onChangeText={setTerm} onSubmitEditing={() => setSearch(term)} returnKeyType="search" />
         </View>
@@ -295,7 +295,7 @@ export function UsersPanel() {
       {q.isLoading ? <Loader /> : !q.data?.length ? <EmptyState testID="users-empty" icon="account-search-outline" title="لا يوجد مستخدمون" /> : null}
       {q.data?.map((u) => (
         <View key={u.id} style={s.card} testID={`user-row-${u.id}`}>
-          <Pressable testID={`user-open-${u.id}`} onPress={() => setOpen(open === u.id ? null : u.id)} style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+          <Pressable testID={`user-open-${u.id}`} onPress={() => setOpen(open === u.id ? null : u.id)} style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Txt weight="bold" size={15}>{u.name}</Txt>
               <Txt size={11} color={colors.muted}>{u.email}{u.age ? ` • ${u.age} سنة` : ""}</Txt>
@@ -325,7 +325,7 @@ function ActivityEditor({ a, onDone }: { a: Activity; onDone: () => void }) {
     <View style={{ gap: 10 }}>
       <Input testID={`act-title-${a.id}`} label="العنوان" value={f.title} onChangeText={(v) => setF({ ...f, title: v })} />
       <Input testID={`act-desc-${a.id}`} label="الوصف" multiline value={f.description} onChangeText={(v) => setF({ ...f, description: v })} />
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 2 }}>
           <Input testID={`act-when-${a.id}`} label="الموعد (YYYY-MM-DD HH:mm)" value={f.when} onChangeText={(v) => setF({ ...f, when: v })} />
         </View>
@@ -333,7 +333,7 @@ function ActivityEditor({ a, onDone }: { a: Activity; onDone: () => void }) {
           <Input testID={`act-max-${a.id}`} label="العدد" keyboardType="number-pad" value={f.max} onChangeText={(v) => setF({ ...f, max: v })} />
         </View>
       </View>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Input testID={`act-city-${a.id}`} label="المدينة" value={f.city} onChangeText={(v) => setF({ ...f, city: v })} />
         </View>
@@ -343,7 +343,7 @@ function ActivityEditor({ a, onDone }: { a: Activity; onDone: () => void }) {
       </View>
       <Button testID={`act-save-${a.id}`} title="حفظ التعديل" small icon="content-save-outline" disabled={!when.isValid() || f.title.length < 3} onPress={save} />
       {a.status !== "cancelled" && (
-        <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>
+        <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "flex-end" }}>
           <View style={{ flex: 1 }}>
             <Input testID={`act-cancel-reason-${a.id}`} label="سبب الإلغاء (يُرسل للمشاركين)" value={reason} onChangeText={setReason} />
           </View>
@@ -388,7 +388,7 @@ export function ActivitiesPanel() {
   });
   return (
     <View style={{ gap: 10 }} testID="activities-panel">
-      <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>
+      <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "flex-end" }}>
         <View style={{ flex: 1 }}>
           <Input testID="acts-search-input" label="بحث بالعنوان أو المنظم أو المدينة" value={term} onChangeText={setTerm} onSubmitEditing={() => setSearch(term)} returnKeyType="search" />
         </View>
@@ -408,7 +408,7 @@ export function ActivitiesPanel() {
       {q.isLoading ? <Loader /> : !q.data?.length ? <EmptyState testID="acts-empty" icon="calendar-search" title="لا توجد فعاليات" /> : null}
       {q.data?.map((a) => (
         <View key={a.id} style={s.card} testID={`admin-act-${a.id}`}>
-          <Pressable testID={`admin-act-open-${a.id}`} onPress={() => setOpen(open === a.id ? null : a.id)} style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+          <Pressable testID={`admin-act-open-${a.id}`} onPress={() => setOpen(open === a.id ? null : a.id)} style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Txt weight="bold" size={14} numberOfLines={1}>{a.title}</Txt>
               <Txt size={11} color={colors.muted}>
@@ -432,7 +432,7 @@ const useStyles = makeStyles((c) => ({
   card: { gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
   iconBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
   imgPick: { height: 140, borderRadius: 14, overflow: "hidden", borderWidth: 1, borderColor: c.borderStrong, borderStyle: "dashed", backgroundColor: c.surfaceTertiary, justifyContent: "flex-end" },
-  imgOverlay: { flexDirection: ROW, alignItems: "center", justifyContent: "center", gap: 6, padding: 8, backgroundColor: c.scrim },
+  imgOverlay: { flexDirection: L.ROW, alignItems: "center", justifyContent: "center", gap: 6, padding: 8, backgroundColor: c.scrim },
   thumb: { width: 64, height: 40, borderRadius: 8, backgroundColor: c.surfaceTertiary },
   stat: { minWidth: 92, flexGrow: 1, padding: 10, borderRadius: 12, backgroundColor: c.surfaceTertiary, borderWidth: 1, borderColor: c.border, gap: 2 },
 }));

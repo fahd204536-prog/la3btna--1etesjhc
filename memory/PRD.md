@@ -130,9 +130,21 @@ Iteration 18 covered Phase 6c. Iteration 16 covered Phase 6b (`tests/test_phase6
   - The referrer gets confirmation-fee credit (default 0.5 SAR, owner-editable in admin settings) once the new account is verified (or exempt). One reward per account, and you can't refer yourself.
   - The referrer gets a notification; stats count referral credit as a cost, not revenue.
 
-## Next tasks (immediate)
-**G) Ads (إعلانات)**
-- Owner creates ads: image, title, link; placement (home banner / between activity cards / store); targeting by city, gender, game; start/end dates; price info.
-- Track impressions and clicks per ad; advertiser report; ad revenue feeds dashboard F.
+## Phase 7a implementation (2026-12-03): English + ad packages
+- **Language:** a picker appears on first launch and in profile («اللغة / Language»). The choice is saved on the device (`leabatna_lang`) and on the user (`PUT /api/me/lang`). Switching remounts the app right away. `src/i18n.ts` provides `tr(ar,en)` and `isEn()`. `ROW`/`ALIGN` in ui.tsx are live bindings that follow the language (ar = RTL, en = LTR), and tab order and back arrows follow too. Dates use the dayjs locale for the language.
+- **Translated so far:** tabs, auth, explore, profile, activity detail, share cards, the OTP/password widgets, home banner fallback, academy announcements, the advertise screen and the language picker.
+- **Backend:** the `Accept-Language` header localizes game names (`name_en`). Notification titles use the recipient's `lang` (`p7.localized_title`). OTP emails have an English template. `pledge_text_en` can be edited by the owner and is shown to English users.
+- **Ad packages:** `/api/ad-packages` (public) and `/api/admin/ad-packages` CRUD. Fields: placements, days, scope (KSA/region/governorate), price, and expected views. Expected views are estimated automatically from the last 30 days of impressions (avg/day × days); a manual override is flagged «يدوي». 3 packages are seeded with placeholder prices.
+- **Ad requests:** the public «أعلن معنا» screen (`/advertise`, linked from profile, explore footer and auth) calls `POST /api/ad-requests` and notifies the owner. The owner sees «طلبات الإعلان» and can use «إنشاء إعلان من الطلب» to prefill an ad. Payment happens outside the app. The ad report shows the package plus expected vs actual views.
+- **Still to do in English (P7a follow-up):** remaining screens (create activity, venues, store, academies, admin panels, chat, notifications list, security, invite, levels labels), English names for the 13 regions and 151 governorates, store categories, English for backend error messages and notification bodies, forward chevrons on secondary screens.
 
-**Remaining P6 (6d)**: fee credit bundles, «لعبتنا برو» organizer subscription idea. Then **P7**: English + web version → backlog.
+- **7a fixes (iteration 20):**
+  - English is now LTR everywhere. The cause was that `I18nManager.isRTL` is undefined on web and ui.tsx loads lazily. Screens now read direction through `L.ROW`/`L.ALIGN`/`L.WDIR`, and the language through `getLang()`.
+  - Eye icon, picker logo, "No data yet", and SAR are fixed.
+  - Games are cached per language, and the cache is cleared when the language changes.
+  - A request is marked converted only after its ad is saved.
+  - Ad requests are rate-limited (5 per IP per hour, counting only valid submissions), take a storage-path image of at most 300 characters, can be deleted, and unknown IDs return 404.
+
+## Next tasks
+- **P7b:** web version mirroring the mobile app (separate specialist).
+- **Backlog:** fee credit bundles, «لعبتنا برو», venue subscriptions (flag off), SMS OTP, and the P7a English follow-ups above.

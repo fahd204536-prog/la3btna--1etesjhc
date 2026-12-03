@@ -14,7 +14,7 @@ import { SelectField } from "@/src/components/SelectField";
 import { useRegions } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Icon, IconName, Input, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, Icon, IconName, Input, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 export default function Checkout() {
   const { colors } = useTheme();
@@ -129,7 +129,7 @@ export default function Checkout() {
 
         <View style={s.summary}>
           {cart.items.map((i) => (
-            <View key={i.key} style={{ flexDirection: ROW, justifyContent: "space-between", gap: 8 }}>
+            <View key={i.key} style={{ flexDirection: L.ROW, justifyContent: "space-between", gap: 8 }}>
               <Txt size={13} color={colors.onSurfaceSecondary} numberOfLines={1} style={{ flex: 1 }}>
                 {i.qty}× {i.name}
                 {i.size ? ` (${i.size})` : ""}
@@ -138,7 +138,7 @@ export default function Checkout() {
             </View>
           ))}
           <View style={{ height: 1, backgroundColor: colors.divider, marginVertical: 4 }} />
-          <View style={{ flexDirection: ROW, justifyContent: "space-between" }}>
+          <View style={{ flexDirection: L.ROW, justifyContent: "space-between" }}>
             <Txt weight="bold" size={15}>
               الإجمالي
             </Txt>
@@ -155,6 +155,6 @@ export default function Checkout() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  method: { flexDirection: ROW, alignItems: "center", gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary, minHeight: 64 },
+  method: { flexDirection: L.ROW, alignItems: "center", gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary, minHeight: 64 },
   summary: { gap: 6, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
 }));

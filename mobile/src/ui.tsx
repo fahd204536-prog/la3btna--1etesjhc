@@ -18,10 +18,26 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { isEn, onLang } from "@/src/i18n";
 import { makeStyles, useTheme } from "@/src/theme";
 
-// Layout is explicitly RTL whether or not the native I18nManager is RTL.
-export const ROW = (I18nManager.isRTL ? "row" : "row-reverse") as "row" | "row-reverse";
+// Layout direction follows the chosen language (Arabic = RTL, English = LTR) whether or not the native I18nManager is RTL.
+// Live bindings, updated by applyLang() before the tree (re)mounts.
+export let ROW = (I18nManager.isRTL ? "row" : "row-reverse") as "row" | "row-reverse";
+export let ALIGN: "right" | "left" = "right";
+export let WDIR: "rtl" | "ltr" = "rtl";
+// Other modules must read direction through this object (property reads stay live after a language switch).
+export const L = { ROW, ALIGN, WDIR };
+// ui.tsx may be evaluated lazily (after the language was loaded), so apply the current language now and on every change.
+const syncDir = (l: "ar" | "en") => {
+  const rtl = l === "ar";
+  ROW = (!!I18nManager.isRTL === rtl ? "row" : "row-reverse") as "row" | "row-reverse";
+  ALIGN = rtl ? "right" : "left";
+  WDIR = rtl ? "rtl" : "ltr";
+  Object.assign(L, { ROW, ALIGN, WDIR });
+};
+onLang(syncDir);
+syncDir(isEn() ? "en" : "ar");
 export const FONT = { regular: "Cairo", semi: "CairoSemi", bold: "CairoBold" } as const;
 
 export const Icon = MaterialDesignIcons;
@@ -35,7 +51,7 @@ export function Txt({ style, weight = "regular", size = 14, color, ...p }: TxtPr
     <Text
       {...p}
       style={[
-        { fontFamily: FONT[weight], fontSize: size, color: color ?? colors.onSurface, textAlign: "right", writingDirection: "rtl" },
+        { fontFamily: FONT[weight], fontSize: size, color: color ?? colors.onSurface, textAlign: ALIGN, writingDirection: WDIR },
         style,
       ]}
     />
@@ -51,7 +67,7 @@ export function HScroll({ children, contentContainerStyle, ...p }: ScrollViewPro
       horizontal
       showsHorizontalScrollIndicator={false}
       onContentSizeChange={() => {
-        if (!I18nManager.isRTL) ref.current?.scrollToEnd({ animated: false });
+        if (!!I18nManager.isRTL === isEn()) ref.current?.scrollToEnd({ animated: false });
       }}
       contentContainerStyle={[{ flexDirection: ROW, flexGrow: 1 }, contentContainerStyle]}
       {...p}
@@ -151,7 +167,7 @@ export function ScreenHeader({ title, subtitle, left, onBack, transparent = true
     <View style={[s.header, { paddingTop: insets.top + 8 }, transparent ? { backgroundColor: "transparent" } : null]}>
       {onBack && (
         <Pressable testID="header-back-button" onPress={onBack} style={s.iconBtn} hitSlop={8}>
-          <Icon name={I18nManager.isRTL ? "arrow-left" : "arrow-right"} size={24} color={colors.onSurface} />
+          <Icon name={!!I18nManager.isRTL !== isEn() ? "arrow-left" : "arrow-right"} size={24} color={colors.onSurface} />
         </Pressable>
       )}
       <View style={{ flex: 1 }}>
@@ -236,7 +252,7 @@ export function Input({ label, error, testID, style, ...p }: TextInputProps & { 
             color: colors.onSurface,
             fontFamily: FONT.regular,
             fontSize: 15,
-            textAlign: "right",
+            textAlign: ALIGN,
           },
           p.multiline ? { height: 96, paddingTop: 12, textAlignVertical: "top" } : null,
           style,

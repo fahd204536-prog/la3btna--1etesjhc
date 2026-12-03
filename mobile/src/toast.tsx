@@ -4,7 +4,7 @@ import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme } from "@/src/theme";
-import { Icon, ROW, Txt } from "@/src/ui";
+import { Icon, Txt, L } from "@/src/ui";
 
 type ToastType = "success" | "error" | "info";
 const ToastContext = createContext<(msg: string, type?: ToastType) => void>(() => {});
@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             exiting={FadeOutUp}
             testID="toast-message"
             style={{
-              flexDirection: ROW,
+              flexDirection: L.ROW,
               alignItems: "center",
               gap: 10,
               backgroundColor: colors.surfaceTertiary,

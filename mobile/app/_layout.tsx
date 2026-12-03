@@ -1,5 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
+import { useEffect, useState } from "react";
+import { LanguagePicker } from "@/src/components/LanguagePicker";
+import { changeLang, Lang, loadLang, onLang } from "@/src/i18n";
 import { Stack } from "expo-router";
 
 import { PledgeGate } from "@/src/components/Pledge";
@@ -25,14 +28,26 @@ export default function RootLayout() {
     MaterialDesignIcons: require("@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIcons.ttf"),
   });
 
-  if (!loaded && !error) return null;
+  const [lang, setLang] = useState<Lang | null | undefined>(undefined); // undefined = loading, null = not chosen yet
+  useEffect(() => {
+    loadLang().then(setLang);
+    onLang((l) => { queryClient.removeQueries(); setLang(l); });
+  }, []);
+
+  if ((!loaded && !error) || lang === undefined) return null;
+  if (lang === null)
+    return (
+      <GestureHandlerRootView style={styles.root}>
+        <LanguagePicker onPick={(l) => changeLang(l)} />
+      </GestureHandlerRootView>
+    );
 
   return (
     <GestureHandlerRootView style={styles.root}>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <KeyboardProvider>
-            <AuthProvider>
+            <AuthProvider key={lang}>
               <CartProvider>
                 <ToastProvider>
                   <StatusBar style="light" />

@@ -13,7 +13,7 @@ import { OrdersManager, ProductsManager } from "@/src/components/StoreManagers";
 import { usePickImage } from "@/src/pickImage";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Icon, Input, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
+import { Button, Icon, Input, ScreenBackground, ScreenHeader, Segmented, Txt, L } from "@/src/ui";
 
 function StorefrontEditor({ p }: { p: Partner }) {
   const { colors } = useTheme();
@@ -44,7 +44,7 @@ function StorefrontEditor({ p }: { p: Partner }) {
       <Pressable testID="storefront-cover-pick" onPress={async () => { const x = await pick([16, 9]); if (x) setF({ ...f, cover: x }); }} style={s.coverPick}>
         {f.cover ? <Image source={{ uri: fileUrl(f.cover) }} style={{ width: "100%", height: "100%" }} contentFit="cover" /> : <Txt color={colors.brand}>اختر صورة الغلاف</Txt>}
       </Pressable>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 12 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 12 }}>
         <Pressable testID="storefront-logo-pick" onPress={async () => { const x = await pick([1, 1]); if (x) setF({ ...f, logo: x }); }} style={s.logoPick}>
           {f.logo ? <Image source={{ uri: fileUrl(f.logo) }} style={{ width: "100%", height: "100%" }} contentFit="cover" /> : <Icon name="image-plus" size={24} color={colors.brand} />}
         </Pressable>
@@ -141,7 +141,7 @@ export default function PartnerDashboard() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  venueCard: { flexDirection: ROW, alignItems: "center", gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: c.brand, backgroundColor: c.brandTertiary },
+  venueCard: { flexDirection: L.ROW, alignItems: "center", gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: c.brand, backgroundColor: c.brandTertiary },
   coverPick: { height: 140, borderRadius: 14, overflow: "hidden", borderWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
   logoPick: { width: 72, height: 72, borderRadius: 36, overflow: "hidden", borderWidth: 1, borderColor: c.brand, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
   contract: { gap: 4, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.brandTertiary },

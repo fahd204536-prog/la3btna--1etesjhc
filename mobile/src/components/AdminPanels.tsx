@@ -25,19 +25,7 @@ import { SUBSCRIPTIONS_ENABLED } from "@/src/flags";
 import { usePickImage } from "@/src/pickImage";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import {
-  Button,
-  Chip,
-  EmptyState,
-  HScroll,
-  Icon,
-  IconName,
-  Input,
-  Loader,
-  ROW,
-  Segmented,
-  Txt,
-} from "@/src/ui";
+import { Button, Chip, EmptyState, HScroll, Icon, IconName, Input, Loader, Segmented, Txt, L } from "@/src/ui";
 
 const ICONS: IconName[] = [
   "tshirt-crew",
@@ -114,7 +102,7 @@ function CategoryEditor({ c, onDone }: { c?: Category; onDone: () => void }) {
           </Pressable>
         ))}
       </HScroll>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 10 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 10 }}>
         {f.image ? (
           <Image
             source={{ uri: fileUrl(f.image) }}
@@ -145,7 +133,7 @@ function CategoryEditor({ c, onDone }: { c?: Category; onDone: () => void }) {
       </View>
       <View
         style={{
-          flexDirection: ROW,
+          flexDirection: L.ROW,
           alignItems: "center",
           justifyContent: "space-between",
         }}
@@ -224,7 +212,7 @@ export function CategoriesManager() {
       )}
       {(q.data ?? []).map((c, i) => (
         <View key={c.id} style={s.card} testID={`category-row-${c.key}`}>
-          <View style={{ flexDirection: ROW, alignItems: "center", gap: 10 }}>
+          <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 10 }}>
             <Icon
               name={c.icon as IconName}
               size={24}
@@ -318,7 +306,7 @@ export function ContractEditor({ p }: { p: Partner }) {
     );
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Input
             testID={`contract-edit-commission-${p.id}`}
@@ -357,7 +345,7 @@ export function ContractEditor({ p }: { p: Partner }) {
         value={f.notes}
         onChangeText={(v) => setF({ ...f, notes: v })}
       />
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <Button
           testID={`contract-save-${p.id}`}
           title="حفظ العقد"
@@ -494,7 +482,7 @@ export function AdminTabs<T extends string>({
       showsHorizontalScrollIndicator={false}
       onLayout={(e) => setVw(e.nativeEvent.layout.width)}
       style={{ height: 56, minHeight: 56, flexGrow: 0, flexShrink: 0 }}
-      contentContainerStyle={{ flexDirection: ROW, flexGrow: 1, gap: 8, paddingHorizontal: 16, alignItems: "center" }}
+      contentContainerStyle={{ flexDirection: L.ROW, flexGrow: 1, gap: 8, paddingHorizontal: 16, alignItems: "center" }}
       testID="admin-tabs"
     >
       {options.map((o) => (
@@ -597,7 +585,7 @@ function ComplaintCard({
       style={[s.card, g.over_threshold && { borderColor: colors.error }]}
       testID={`complaint-group-${g.target_id}`}
     >
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Txt weight="bold" size={15}>
             {g.target_name}
@@ -641,7 +629,7 @@ function ComplaintCard({
           onPress={() => act.mutate("reactivate")}
         />
       ) : confirm ? (
-        <View style={{ flexDirection: ROW, gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, gap: 8 }}>
           <Button
             testID={`complaint-confirm-${g.target_id}`}
             title={`تأكيد: ${ACTIONS.find((a) => a.key === confirm)?.label}`}
@@ -660,7 +648,7 @@ function ComplaintCard({
         </View>
       ) : (
         <>
-          <View style={{ flexDirection: ROW, alignItems: "flex-end", gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, alignItems: "flex-end", gap: 8 }}>
             <View style={{ width: 120 }}>
               <Input
                 testID={`complaint-days-${g.target_id}`}
@@ -671,7 +659,7 @@ function ComplaintCard({
               />
             </View>
           </View>
-          <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, flexWrap: "wrap", gap: 8 }}>
             {ACTIONS.map((a) => (
               <Button
                 key={a.key}
@@ -722,6 +710,7 @@ export function SettingsPanel() {
       api<{
         complaint_threshold: number;
         pledge_text: string;
+        pledge_text_en: string;
         pledge_version: number;
         confirm_fee: number;
         debt_limit: number;
@@ -730,6 +719,7 @@ export function SettingsPanel() {
   const [f, setF] = useState<{
     t: string;
     p: string;
+    pe: string;
     fee: string;
     limit: string;
   } | null>(null);
@@ -738,6 +728,7 @@ export function SettingsPanel() {
   const v = f ?? {
     t: String(q.data.complaint_threshold),
     p: q.data.pledge_text,
+    pe: q.data.pledge_text_en,
     fee: String(q.data.confirm_fee),
     limit: String(q.data.debt_limit),
   };
@@ -749,6 +740,7 @@ export function SettingsPanel() {
         body: {
           complaint_threshold: parseInt(v.t, 10),
           pledge_text: v.p,
+          pledge_text_en: v.pe,
           confirm_fee: Number(v.fee),
           debt_limit: Number(v.limit),
         },
@@ -768,7 +760,7 @@ export function SettingsPanel() {
   };
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Input
             testID="settings-fee"
@@ -802,6 +794,7 @@ export function SettingsPanel() {
         value={v.p}
         onChangeText={(p) => setF({ ...v, p })}
       />
+      <Input testID="settings-pledge-en" label="Pledge text (English)" multiline value={v.pe} onChangeText={(pe) => setF({ ...v, pe })} />
       <Txt size={11} color={colors.muted}>
         تعديل نص التعهد ينشئ إصداراً جديداً ويطلب من جميع المستخدمين الموافقة عليه
         مرة أخرى.
@@ -859,7 +852,7 @@ export function FeesPanel() {
   ];
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: ROW, gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, gap: 8 }}>
         {stats.map((x) => (
           <View
             key={x.id}
@@ -893,7 +886,7 @@ export function FeesPanel() {
         d.users.map((u) => (
           <View
             key={u.id}
-            style={[s.card, { flexDirection: ROW, alignItems: "center" }]}
+            style={[s.card, { flexDirection: L.ROW, alignItems: "center" }]}
             testID={`fees-user-${u.id}`}
           >
             <View style={{ flex: 1 }}>
@@ -952,7 +945,7 @@ export function FeaturedPanel() {
       <Txt weight="bold" size={16} color={colors.brand}>
         الملاعب المميزة
       </Txt>
-      <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>
+      <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "flex-end" }}>
         <View style={{ flex: 1 }}>
           <Input testID="featured-fee-input" label={`رسوم التمييز لكل لاعب لكل حجز (حالياً ${sar(d.featured_fee)})`} keyboardType="decimal-pad" value={fee} onChangeText={setFee} />
         </View>
@@ -960,7 +953,7 @@ export function FeaturedPanel() {
       </View>
       <View style={s.card} testID="featured-packages">
         <Txt weight="bold" size={14}>باقات التمييز (يشتريها الملعب من لوحته)</Txt>
-        <View style={{ flexDirection: ROW, gap: 8 }}>
+        <View style={{ flexDirection: L.ROW, gap: 8 }}>
           {["7", "30", "90"].map((k) => (
             <View key={k} style={{ flex: 1 }}>
               <Input testID={`package-price-${k}`} label={`${k} يوم (ر.س)`} keyboardType="decimal-pad" value={pk ? pk[k] : String(d.packages[k] ?? "")} onChangeText={(v) => setPk({ ...(pk ?? Object.fromEntries(Object.entries(d.packages).map(([a, b]) => [a, String(b)]))), [k]: v })} />
@@ -977,7 +970,7 @@ export function FeaturedPanel() {
       </View>
       {d.venues.map((v) => (
         <View key={v.id} style={s.card} testID={`featured-venue-${v.id}`}>
-          <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Txt weight="bold" size={15}>
                 {v.name}
@@ -991,12 +984,12 @@ export function FeaturedPanel() {
           <Txt size={11} color={colors.muted}>
             المفتاح: مميز للنساء
           </Txt>
-          <View style={{ flexDirection: ROW, gap: 8 }}>
+          <View style={{ flexDirection: L.ROW, gap: 8 }}>
             <Button testID={`featured-venue-30-${v.id}`} title="تمييز 30 يوماً" small icon="crown-outline" style={{ flex: 1 }} onPress={() => run(`/admin/venues/${v.id}/featured`, "PUT", { days: 30 })} />
             {v.is_featured && <Button testID={`featured-venue-remove-${v.id}`} title="إلغاء التمييز" small variant="ghost" onPress={() => run(`/admin/venues/${v.id}/featured`, "PUT", { days: 0 })} />}
           </View>
           {v.months.map((m) => (
-            <View key={m.month} style={{ flexDirection: ROW, alignItems: "center", gap: 8 }} testID={`featured-month-${v.id}-${m.month}`}>
+            <View key={m.month} style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }} testID={`featured-month-${v.id}-${m.month}`}>
               <Txt size={13} style={{ flex: 1 }}>
                 {m.month} • {m.players} لاعب • {sar(m.amount)}
                 {m.paid_amount > 0 && !m.paid ? ` • مدفوع ${sar(m.paid_amount)} والمتبقي ${sar(m.remaining)}` : ""}
@@ -1017,7 +1010,7 @@ export function FeaturedPanel() {
       </Txt>
       {d.women_activities.length === 0 && <Txt color={colors.muted}>لا توجد فعاليات نسائية قادمة</Txt>}
       {d.women_activities.map((a) => (
-        <View key={a.id} style={[s.card, { flexDirection: ROW, alignItems: "center" }]} testID={`featured-women-activity-${a.id}`}>
+        <View key={a.id} style={[s.card, { flexDirection: L.ROW, alignItems: "center" }]} testID={`featured-women-activity-${a.id}`}>
           <View style={{ flex: 1 }}>
             <Txt weight="semi" size={14} numberOfLines={1}>
               {a.title}
@@ -1032,7 +1025,7 @@ export function FeaturedPanel() {
       <Txt weight="bold" size={16} color={colors.brand}>
         إعلانات الأكاديميات المميزة
       </Txt>
-      <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>
+      <View style={{ flexDirection: L.ROW, gap: 8, alignItems: "flex-end" }}>
         <View style={{ flex: 1 }}>
           <Input testID="ann-week-price-input" label={`سعر تمييز الإعلان للأسبوع (حالياً ${sar(wp.data?.price ?? 30)})`} keyboardType="decimal-pad" value={week} onChangeText={setWeek} />
         </View>
@@ -1040,7 +1033,7 @@ export function FeaturedPanel() {
       </View>
       {anns.data?.length === 0 && <Txt color={colors.muted}>لا توجد إعلانات</Txt>}
       {anns.data?.map((a) => (
-        <View key={a.id} style={[s.card, { flexDirection: ROW, alignItems: "center" }]} testID={`featured-ann-${a.id}`}>
+        <View key={a.id} style={[s.card, { flexDirection: L.ROW, alignItems: "center" }]} testID={`featured-ann-${a.id}`}>
           <View style={{ flex: 1 }}>
             <Txt weight="semi" size={14} numberOfLines={1}>
               {a.title}

@@ -3,7 +3,7 @@ import { FlatList, Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { makeStyles, useTheme } from "@/src/theme";
-import { Icon, ROW, Txt } from "@/src/ui";
+import { Icon, Txt, L } from "@/src/ui";
 
 type Option = { value: string; label: string; hint?: string };
 
@@ -96,7 +96,7 @@ const useStyles = makeStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border,
     paddingHorizontal: 14,
-    flexDirection: ROW,
+    flexDirection: L.ROW,
     alignItems: "center",
     gap: 8,
   },
@@ -111,5 +111,5 @@ const useStyles = makeStyles((c) => ({
     paddingTop: 8,
   },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: c.borderStrong, marginBottom: 12 },
-  option: { flexDirection: ROW, alignItems: "center", paddingHorizontal: 16, minHeight: 52, gap: 8 },
+  option: { flexDirection: L.ROW, alignItems: "center", paddingHorizontal: 16, minHeight: 52, gap: 8 },
 }));

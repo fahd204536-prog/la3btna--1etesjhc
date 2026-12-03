@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { tr } from "@/src/i18n";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect } from "react";
@@ -20,7 +21,7 @@ import { ShareButton } from "@/src/components/ShareCard";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, EmptyState, GameIcon, Icon, IconName, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, EmptyState, GameIcon, Icon, IconName, Loader, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 import { RequestRow } from "../(tabs)/notifications";
 
 function InfoRow({ icon, label, value, testID }: { icon: IconName; label: string; value: string; testID?: string }) {
@@ -91,8 +92,8 @@ export default function ActivityScreen() {
   if (!q.data)
     return (
       <View style={s.root}>
-        <ScreenHeader title="الفعالية" onBack={back} />
-        <EmptyState testID="activity-error" icon="alert-circle-outline" title="تعذر تحميل الفعالية" subtitle={(q.error as Error)?.message} />
+        <ScreenHeader title={tr("الفعالية", "Activity")} onBack={back} />
+        <EmptyState testID="activity-error" icon="alert-circle-outline" title={tr("تعذر تحميل الفعالية", "Couldn't load activity")} subtitle={(q.error as Error)?.message} />
       </View>
     );
 
@@ -104,21 +105,21 @@ export default function ActivityScreen() {
   const canEdit = a.is_organizer && !cancelled && new Date(a.starts_at) > new Date();
 
   let cta: { title: string; disabled: boolean; icon: IconName; variant?: "primary" | "secondary" } = {
-    title: "طلب انضمام",
+    title: tr("طلب انضمام", "Request to join"),
     disabled: false,
     icon: "account-plus",
   };
-  if (a.is_organizer) cta = { title: "أنت منظم هذه الفعالية", disabled: true, icon: "crown", variant: "secondary" };
-  if (cancelled) cta = { title: "النشاط ملغى", disabled: true, icon: "cancel", variant: "secondary" };
-  else if (a.is_participant) cta = { title: "أنت مشارك ✓", disabled: true, icon: "check-circle", variant: "secondary" };
-  else if (a.my_request_status === "pending") cta = { title: "طلبك قيد المراجعة", disabled: true, icon: "clock-outline", variant: "secondary" };
-  else if (new Date(a.starts_at).getTime() < Date.now()) cta = { title: "انتهى موعد الفعالية", disabled: true, icon: "calendar-remove", variant: "secondary" };
+  if (a.is_organizer) cta = { title: tr("أنت منظم هذه الفعالية", "You're the organizer"), disabled: true, icon: "crown", variant: "secondary" };
+  if (cancelled) cta = { title: tr("النشاط ملغى", "Cancelled"), disabled: true, icon: "cancel", variant: "secondary" };
+  else if (a.is_participant) cta = { title: tr("أنت مشارك ✓", "You're in ✓"), disabled: true, icon: "check-circle", variant: "secondary" };
+  else if (a.my_request_status === "pending") cta = { title: tr("طلبك قيد المراجعة", "Request pending"), disabled: true, icon: "clock-outline", variant: "secondary" };
+  else if (new Date(a.starts_at).getTime() < Date.now()) cta = { title: tr("انتهى موعد الفعالية", "This activity has ended"), disabled: true, icon: "calendar-remove", variant: "secondary" };
   else if (a.audience !== "open" && user && !user.gender)
-    cta = { title: "أكمل ملفك للانضمام", disabled: false, icon: "account-edit-outline" };
+    cta = { title: tr("أكمل ملفك للانضمام", "Complete your profile to join"), disabled: false, icon: "account-edit-outline" };
   else if (a.audience !== "open" && user && user.gender && (a.audience === "men") !== (user.gender === "male"))
-    cta = { title: a.audience === "men" ? "مخصصة للرجال فقط" : "مخصصة للنساء فقط", disabled: true, icon: "gender-male-female", variant: "secondary" };
-  else if (a.is_full) cta = { title: "الفعالية مكتملة", disabled: true, icon: "lock", variant: "secondary" };
-  else if (a.my_request_status === "rejected") cta = { title: "تم رفض طلبك — أعد الطلب", disabled: false, icon: "refresh" };
+    cta = { title: a.audience === "men" ? tr("مخصصة للرجال فقط", "Men only") : tr("مخصصة للنساء فقط", "Women only"), disabled: true, icon: "gender-male-female", variant: "secondary" };
+  else if (a.is_full) cta = { title: tr("الفعالية مكتملة", "Activity is full"), disabled: true, icon: "lock", variant: "secondary" };
+  else if (a.my_request_status === "rejected") cta = { title: tr("تم رفض طلبك — أعد الطلب", "Declined — request again"), disabled: false, icon: "refresh" };
 
   return (
     <View style={s.root}>
@@ -137,7 +138,7 @@ export default function ActivityScreen() {
           <View style={s.hero}>
             <GameIcon icon={game?.icon} size={64} />
             <View style={{ flex: 1, gap: 4 }}>
-              <View style={{ flexDirection: ROW, gap: 6 }}>
+              <View style={{ flexDirection: L.ROW, gap: 6 }}>
                 <View style={s.tag}>
                   <Txt weight="semi" size={11} color={colors.brand}>
                     {game?.name}
@@ -146,7 +147,7 @@ export default function ActivityScreen() {
                 <AudienceBadge audience={a.audience} testID="activity-audience" />
                 <View style={[s.tag, remote && { borderColor: colors.info }]}>
                   <Txt weight="semi" size={11} color={remote ? colors.info : colors.brand}>
-                    {remote ? "عن بُعد" : "حضوري"}
+                    {remote ? tr("عن بُعد", "Remote") : tr("حضوري", "In person")}
                   </Txt>
                 </View>
               </View>
@@ -163,12 +164,12 @@ export default function ActivityScreen() {
           ) : null}
           {cancelled && (
             <View style={s.card} testID="activity-cancelled-banner">
-              <Txt weight="bold" color={colors.error}>أُلغي هذا النشاط</Txt>
+              <Txt weight="bold" color={colors.error}>{tr("أُلغي هذا النشاط", "This activity was cancelled")}</Txt>
               {a.cancel_reason ? <Txt size={13} color={colors.onSurfaceSecondary}>السبب: {a.cancel_reason}</Txt> : null}
             </View>
           )}
           {canEdit && (
-            <Button testID="activity-edit-button" title="تعديل / إلغاء النشاط" icon="pencil-outline" variant="secondary" small onPress={() => router.push(`/(tabs)/create?edit=${a.id}`)} />
+            <Button testID="activity-edit-button" title={tr("تعديل / إلغاء النشاط", "Edit / cancel activity")} icon="pencil-outline" variant="secondary" small onPress={() => router.push(`/(tabs)/create?edit=${a.id}`)} />
           )}
           {a.description ? (
             <Txt size={14} color={colors.onSurfaceSecondary} testID="activity-description">
@@ -177,12 +178,12 @@ export default function ActivityScreen() {
           ) : null}
 
           <View style={s.card}>
-            <InfoRow icon="calendar-clock" label="الموعد" value={formatWhen(a.starts_at)} testID="activity-when" />
-            <InfoRow icon="crown-outline" label="المنظم" value={a.organizer_name} testID="activity-organizer" />
+            <InfoRow icon="calendar-clock" label={tr("الموعد", "When")} value={formatWhen(a.starts_at)} testID="activity-when" />
+            <InfoRow icon="crown-outline" label={tr("المنظم", "Organizer")} value={a.organizer_name} testID="activity-organizer" />
             {remote ? (
-              <InfoRow icon="monitor" label="المنصة / ملاحظات" value={a.platform || "أونلاين"} testID="activity-platform" />
+              <InfoRow icon="monitor" label={tr("المنصة / ملاحظات", "Platform / notes")} value={a.platform || tr("أونلاين", "Online")} testID="activity-platform" />
             ) : (
-              <InfoRow icon="map-marker-outline" label="الموقع" value={[a.region, a.city, a.district].filter(Boolean).join(" ← ")} testID="activity-location" />
+              <InfoRow icon="map-marker-outline" label={tr("الموقع", "Location")} value={[a.region, a.city, a.district].filter(Boolean).join(tr(" ← ", " → "))} testID="activity-location" />
             )}
           </View>
 
@@ -201,13 +202,13 @@ export default function ActivityScreen() {
             info={{
               image: game?.image,
               title: a.title,
-              badge: { men: "رجال", women: "نساء", open: "مفتوح" }[a.audience],
+              badge: { men: tr("رجال", "Men"), women: tr("نساء", "Women"), open: tr("مفتوح", "Open") }[a.audience],
               lines: [
                 { icon: (game?.icon ?? "trophy-outline") as IconName, text: game?.name ?? "" },
                 { icon: "calendar-clock", text: formatWhen(a.starts_at) },
-                { icon: remote ? "monitor" : "map-marker-outline", text: remote ? a.platform || "أونلاين" : [a.district, a.city].filter(Boolean).join("، ") },
+                { icon: remote ? "monitor" : "map-marker-outline", text: remote ? a.platform || tr("أونلاين", "Online") : [a.district, a.city].filter(Boolean).join("، ") },
               ],
-              highlight: a.unlimited ? "العدد مفتوح — انضم الآن" : a.is_full ? "اكتمل العدد" : `باقي ${a.max_participants - a.participants_count} ${a.max_participants - a.participants_count <= 2 ? "لاعب" : "لاعبين"}`,
+              highlight: a.unlimited ? tr("العدد مفتوح — انضم الآن", "Open spots — join now") : a.is_full ? tr("اكتمل العدد", "Full") : tr(`باقي ${a.max_participants - a.participants_count} ${a.max_participants - a.participants_count <= 2 ? "لاعب" : "لاعبين"}`, `${a.max_participants - a.participants_count} spots left`),
               text: `${a.title} — ${formatWhen(a.starts_at)} على لعبتنا. انضم الآن: ${Platform.OS === "web" ? `${window.location.origin}/activity/${a.id}${user && user.ref_code ? `?ref=${user.ref_code}` : ""}` : Linking.createURL(`activity/${a.id}`, { queryParams: user && user.ref_code ? { ref: user.ref_code } : {} })}`,
             }}
           />
@@ -215,9 +216,9 @@ export default function ActivityScreen() {
           <ActivityTop a={a} />
 
           <View style={s.card}>
-            <View style={{ flexDirection: ROW, alignItems: "center", justifyContent: "space-between" }}>
+            <View style={{ flexDirection: L.ROW, alignItems: "center", justifyContent: "space-between" }}>
               <Txt weight="bold" size={16}>
-                اللاعبون
+                {tr("اللاعبون", "Players")}
               </Txt>
               <Txt weight="bold" size={18} color={a.is_full ? colors.warning : colors.brand} testID="activity-participants-count">
                 {a.unlimited ? `${a.participants_count} • مفتوح العدد` : `${a.participants_count}/${a.max_participants}`}
@@ -238,7 +239,7 @@ export default function ActivityScreen() {
                 reqs.data.map((r) => <RequestRow key={r.id} r={r} />)
               ) : (
                 <Txt size={13} color={colors.muted}>
-                  لا توجد طلبات معلقة
+                  {tr("لا توجد طلبات معلقة", "No pending requests")}
                 </Txt>
               )}
             </View>
@@ -268,15 +269,15 @@ export default function ActivityScreen() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  hero: { flexDirection: ROW, alignItems: "center", gap: 16, paddingHorizontal: 16 },
+  hero: { flexDirection: L.ROW, alignItems: "center", gap: 16, paddingHorizontal: 16 },
   tag: { borderWidth: 1, borderColor: c.brandSecondary, borderRadius: 999, paddingHorizontal: 10, height: 24, justifyContent: "center" },
   card: { backgroundColor: c.surfaceSecondary, borderRadius: 20, borderWidth: 1, borderColor: c.border, padding: 16, gap: 14 },
-  infoRow: { flexDirection: ROW, alignItems: "center", gap: 12 },
+  infoRow: { flexDirection: L.ROW, alignItems: "center", gap: 12 },
   infoIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
   map: { height: 180, borderRadius: 20, borderWidth: 1, borderColor: c.border },
-  track: { height: 8, borderRadius: 4, backgroundColor: c.surfaceTertiary, overflow: "hidden", flexDirection: ROW },
+  track: { height: 8, borderRadius: 4, backgroundColor: c.surfaceTertiary, overflow: "hidden", flexDirection: L.ROW },
   fill: { height: 8, borderRadius: 4 },
-  player: { flexDirection: ROW, alignItems: "center", gap: 10 },
+  player: { flexDirection: L.ROW, alignItems: "center", gap: 10 },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
   footer: {
     position: "absolute",

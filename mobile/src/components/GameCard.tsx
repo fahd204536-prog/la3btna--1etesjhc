@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { tr } from "@/src/i18n";
 import { LinearGradient } from "expo-linear-gradient";
 import { Pressable, View } from "react-native";
 
@@ -25,7 +26,7 @@ export function GameCard({ game, selected, onPress, width = 92, height = 112, te
       <View style={s.label}>
         <Icon name={(game?.icon ?? "apps") as IconName} size={20} color={colors.brand} />
         <Txt weight="bold" size={11} color={colors.onBrandPrimary} numberOfLines={1} style={{ textAlign: "center" }}>
-          {game ? game.name.split(" / ")[0] : "الكل"}
+          {game ? game.name.split(" / ")[0] : tr("الكل", "All")}
         </Txt>
       </View>
     </Pressable>

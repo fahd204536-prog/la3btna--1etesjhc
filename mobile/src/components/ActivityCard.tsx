@@ -8,14 +8,14 @@ import { kmLabel } from "@/src/geo";
 import { fitBadge } from "@/src/levels";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Badge, Icon, ROW, Txt } from "@/src/ui";
+import { Badge, Icon, Txt, L } from "@/src/ui";
 
 export function AudienceBadge({ audience, testID }: { audience: Activity["audience"]; testID?: string }) {
   const { colors } = useTheme();
   const color = audience === "men" ? colors.info : audience === "women" ? colors.onBrandTertiary : colors.success;
   const icon = audience === "men" ? "gender-male" : audience === "women" ? "gender-female" : "account-multiple";
   return (
-    <View testID={testID} style={{ flexDirection: ROW, alignItems: "center", gap: 2, borderWidth: 1, borderColor: color, borderRadius: 999, paddingHorizontal: 6, height: 20 }}>
+    <View testID={testID} style={{ flexDirection: L.ROW, alignItems: "center", gap: 2, borderWidth: 1, borderColor: color, borderRadius: 999, paddingHorizontal: 6, height: 20 }}>
       <Icon name={icon} size={11} color={color} />
       <Txt weight="bold" size={10} color={color}>
         {AUDIENCE_AR[audience ?? "open"]}
@@ -39,7 +39,7 @@ export function ActivityCard({ a, testID, km }: { a: Activity; testID?: string; 
         <Txt weight="bold" size={16} numberOfLines={1}>
           {a.title}
         </Txt>
-        <View style={{ flexDirection: ROW, alignItems: "center", gap: 6 }}>
+        <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 6 }}>
           <AudienceBadge audience={a.audience} testID={`${id}-audience`} />
           {fitBadge(a) ? (
             <View style={{ paddingHorizontal: 8, height: 24, borderRadius: 999, justifyContent: "center", borderWidth: 1, borderColor: colors.borderStrong }} testID={`${id}-fit`}>
@@ -89,7 +89,7 @@ export function ActivityCard({ a, testID, km }: { a: Activity; testID?: string; 
 
 const useStyles = makeStyles((c) => ({
   card: {
-    flexDirection: ROW,
+    flexDirection: L.ROW,
     backgroundColor: c.surfaceSecondary,
     borderRadius: 16,
     borderWidth: 1,
@@ -98,7 +98,7 @@ const useStyles = makeStyles((c) => ({
     gap: 12,
   },
   body: { flex: 1, gap: 4, paddingVertical: 2 },
-  meta: { flexDirection: ROW, alignItems: "center", gap: 6 },
+  meta: { flexDirection: L.ROW, alignItems: "center", gap: 6 },
   media: { width: 128, borderRadius: 12, overflow: "hidden", minHeight: 128 },
   img: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   join: {

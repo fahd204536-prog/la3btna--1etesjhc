@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
+import { tr } from "@/src/i18n";
 import { Pressable, TextInput, View } from "react-native";
 
 import { api } from "@/src/api";
 import { makeStyles, useTheme } from "@/src/theme";
-import { FONT, Icon, ROW, Txt } from "@/src/ui";
+import { FONT, Icon, Txt, L } from "@/src/ui";
 
 export const PW_RULES = [
-  { key: "len", label: "8 أحرف على الأقل", test: (p: string) => p.length >= 8 },
-  { key: "letter", label: "تحتوي على حروف", test: (p: string) => /[A-Za-z\u0600-\u06FF]/.test(p) },
-  { key: "digit", label: "تحتوي على أرقام", test: (p: string) => /\d/.test(p) },
+  { key: "len", label: tr("8 أحرف على الأقل", "At least 8 characters"), test: (p: string) => p.length >= 8 },
+  { key: "letter", label: tr("تحتوي على حروف", "Contains letters"), test: (p: string) => /[A-Za-z\u0600-\u06FF]/.test(p) },
+  { key: "digit", label: tr("تحتوي على أرقام", "Contains numbers"), test: (p: string) => /\d/.test(p) },
 ];
 export const strongPassword = (p: string) => PW_RULES.every((r) => r.test(p));
 
@@ -20,7 +21,7 @@ export function PasswordChecklist({ value, testID = "pw-checklist" }: { value: s
       {PW_RULES.map((r) => {
         const ok = r.test(value);
         return (
-          <View key={r.key} style={{ flexDirection: ROW, alignItems: "center", gap: 6 }} testID={`${testID}-${r.key}-${ok ? "ok" : "no"}`}>
+          <View key={r.key} style={{ flexDirection: L.ROW, alignItems: "center", gap: 6 }} testID={`${testID}-${r.key}-${ok ? "ok" : "no"}`}>
             <Icon name={ok ? "check-circle" : "circle-outline"} size={16} color={ok ? colors.success : colors.muted} />
             <Txt size={12} color={ok ? colors.success : colors.muted}>{r.label}</Txt>
           </View>
@@ -72,10 +73,10 @@ export function ResendCode({ email, purpose, initial = 60, testID = "otp-resend"
   return (
     <View style={{ alignItems: "center", gap: 4 }}>
       {left > 0 ? (
-        <Txt size={13} color={colors.muted} testID={`${testID}-timer`}>إعادة الإرسال بعد {left} ث</Txt>
+        <Txt size={13} color={colors.muted} testID={`${testID}-timer`}>{tr(`إعادة الإرسال بعد ${left} ث`, `Resend in ${left}s`)}</Txt>
       ) : (
         <Pressable testID={testID} onPress={resend} hitSlop={8}>
-          <Txt weight="bold" size={14} color={colors.brand}>إعادة إرسال الرمز</Txt>
+          <Txt weight="bold" size={14} color={colors.brand}>{tr("إعادة إرسال الرمز", "Resend code")}</Txt>
         </Pressable>
       )}
       {msg ? <Txt size={12} color={colors.onSurfaceSecondary}>{msg}</Txt> : null}
@@ -90,7 +91,7 @@ export function OtpHeader({ email, title }: { email: string; title: string }) {
       <Icon name="email-lock-outline" size={40} color={colors.brand} />
       <Txt weight="bold" size={20}>{title}</Txt>
       <Txt size={13} color={colors.onSurfaceSecondary} style={{ textAlign: "center" }}>
-        أرسلنا رمزاً من 6 أرقام إلى {email} — صالح لمدة 10 دقائق
+        {tr(`أرسلنا رمزاً من 6 أرقام إلى ${email} — صالح لمدة 10 دقائق`, `We sent a 6-digit code to ${email} — valid for 10 minutes`)}
       </Txt>
     </View>
   );
@@ -99,9 +100,9 @@ export function OtpHeader({ email, title }: { email: string; title: string }) {
 export function RememberDevice({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable testID="otp-remember-device" onPress={() => onChange(!value)} style={{ flexDirection: ROW, alignItems: "center", gap: 8, minHeight: 44 }}>
+    <Pressable testID="otp-remember-device" onPress={() => onChange(!value)} style={{ flexDirection: L.ROW, alignItems: "center", gap: 8, minHeight: 44 }}>
       <Icon name={value ? "checkbox-marked" : "checkbox-blank-outline"} size={22} color={colors.brand} />
-      <Txt size={14}>تذكّر هذا الجهاز 30 يوماً</Txt>
+      <Txt size={14}>{tr("تذكّر هذا الجهاز 30 يوماً", "Remember this device for 30 days")}</Txt>
     </Pressable>
   );
 }

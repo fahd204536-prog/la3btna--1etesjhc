@@ -5,7 +5,7 @@ import { FlatList, View } from "react-native";
 import { api, Storefront } from "@/src/api";
 import { PartnerCard } from "@/src/components/PartnerCard";
 import { makeStyles } from "@/src/theme";
-import { EmptyState, Loader, ROW, ScreenBackground, ScreenHeader } from "@/src/ui";
+import { EmptyState, Loader, ScreenBackground, ScreenHeader, L } from "@/src/ui";
 
 export default function Partners() {
   const s = useStyles();
@@ -22,7 +22,7 @@ export default function Partners() {
           data={q.data}
           keyExtractor={(p) => p.id}
           numColumns={2}
-          columnWrapperStyle={{ gap: 12, flexDirection: ROW }}
+          columnWrapperStyle={{ gap: 12, flexDirection: L.ROW }}
           contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}
           renderItem={({ item }) => (
             <View style={{ flex: 1, maxWidth: "50%" }}>

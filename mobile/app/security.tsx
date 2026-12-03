@@ -9,14 +9,14 @@ import { useAuth } from "@/src/auth";
 import { CodeInput, PasswordChecklist, strongPassword } from "@/src/components/auth/AuthBits";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Icon, Input, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
+import { Button, Icon, Input, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
 function Card({ title, icon, children, testID }: { title: string; icon: "lock-reset" | "email-edit-outline"; children: React.ReactNode; testID: string }) {
   const { colors } = useTheme();
   const s = useStyles();
   return (
     <View style={s.card} testID={testID}>
-      <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
         <Icon name={icon} size={22} color={colors.brand} />
         <Txt weight="bold" size={17}>{title}</Txt>
       </View>

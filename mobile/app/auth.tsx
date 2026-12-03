@@ -1,5 +1,6 @@
 import { Image } from "expo-image";
-import { Redirect } from "expo-router";
+import { isEn, tr } from "@/src/i18n";
+import { Redirect, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { storage } from "@/src/utils/storage";
 import { Pressable, TextInput, View } from "react-native";
@@ -12,7 +13,7 @@ import { CodeInput, OtpHeader, PasswordChecklist, RememberDevice, ResendCode, st
 import { PledgeCheckbox } from "@/src/components/Pledge";
 import { ageFromIso, DobField, dobToIso, GenderField } from "@/src/components/ProfileFields";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Button, FONT, Icon, IconName, ROW, ScreenBackground, Segmented, Txt } from "@/src/ui";
+import { Button, FONT, Icon, IconName, ScreenBackground, Segmented, Txt, L } from "@/src/ui";
 
 function Field({ icon, testID, ...p }: { icon: IconName; testID: string } & React.ComponentProps<typeof TextInput>) {
   const { colors } = useTheme();
@@ -126,35 +127,35 @@ export default function AuthScreen() {
 
   const step = otp ? (
     <View style={{ gap: 16, marginTop: 24 }} testID="otp-step">
-      <OtpHeader email={otp.email} title={otp.purpose === "signup" ? "تأكيد البريد الإلكتروني" : "رمز الدخول"} />
+      <OtpHeader email={otp.email} title={otp.purpose === "signup" ? tr("تأكيد البريد الإلكتروني", "Confirm your email") : tr("رمز الدخول", "Sign-in code")} />
       <CodeInput testID="otp-code-input" value={code} onChange={setCode} />
       {otp.purpose === "login" && <RememberDevice value={remember} onChange={setRemember} />}
       {errorEl}
-      <Button testID="otp-verify-button" title="تأكيد" loading={loading} disabled={code.length !== 6} onPress={verify} />
+      <Button testID="otp-verify-button" title={tr("تأكيد", "Confirm")} loading={loading} disabled={code.length !== 6} onPress={verify} />
       <ResendCode email={otp.email} purpose={otp.purpose} initial={otp.resend_in} />
-      <Button testID="otp-back-button" title="رجوع" variant="ghost" small onPress={back} />
+      <Button testID="otp-back-button" title={tr("رجوع", "Back")} variant="ghost" small onPress={back} />
     </View>
   ) : forgot ? (
     <View style={{ gap: 14, marginTop: 24 }} testID="forgot-step">
-      <Txt weight="bold" size={20} style={{ textAlign: "center" }}>نسيت كلمة المرور</Txt>
+      <Txt weight="bold" size={20} style={{ textAlign: "center" }}>{tr("نسيت كلمة المرور", "Forgot password")}</Txt>
       {forgot === "email" ? (
         <>
-          <Field icon="email-outline" testID="forgot-email-input" placeholder="البريد الإلكتروني" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+          <Field icon="email-outline" testID="forgot-email-input" placeholder={tr("البريد الإلكتروني", "Email")} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
           {errorEl}
-          <Button testID="forgot-send-button" title="أرسل رمز التحقق" loading={loading} onPress={sendReset} />
+          <Button testID="forgot-send-button" title={tr("أرسل رمز التحقق", "Send verification code")} loading={loading} onPress={sendReset} />
         </>
       ) : (
         <>
-          <OtpHeader email={email.trim()} title="أدخل الرمز وكلمة المرور الجديدة" />
+          <OtpHeader email={email.trim()} title={tr("أدخل الرمز وكلمة المرور الجديدة", "Enter the code and your new password")} />
           <CodeInput testID="reset-code-input" value={code} onChange={setCode} />
-          <Field icon="lock-outline" testID="reset-password-input" placeholder="كلمة المرور الجديدة" value={newPw} onChangeText={setNewPw} secureTextEntry />
+          <Field icon="lock-outline" testID="reset-password-input" placeholder={tr("كلمة المرور الجديدة", "New password")} value={newPw} onChangeText={setNewPw} secureTextEntry />
           <PasswordChecklist value={newPw} testID="reset-pw-checklist" />
           {errorEl}
-          <Button testID="reset-submit-button" title="تغيير كلمة المرور" loading={loading} disabled={code.length !== 6 || !strongPassword(newPw)} onPress={doReset} />
+          <Button testID="reset-submit-button" title={tr("تغيير كلمة المرور", "Change password")} loading={loading} disabled={code.length !== 6 || !strongPassword(newPw)} onPress={doReset} />
           <ResendCode email={email.trim()} purpose="reset" testID="reset-resend" />
         </>
       )}
-      <Button testID="forgot-back-button" title="رجوع لتسجيل الدخول" variant="ghost" small onPress={back} />
+      <Button testID="forgot-back-button" title={tr("رجوع لتسجيل الدخول", "Back to sign in")} variant="ghost" small onPress={back} />
     </View>
   ) : null;
 
@@ -167,12 +168,12 @@ export default function AuthScreen() {
         contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingHorizontal: 24, flexGrow: 1 }}
       >
         <View style={s.logoCard} testID="app-logo">
-          <Image source={require("../assets/images/logo-wide.png")} style={s.logoImg} contentFit="contain" accessibilityLabel="لعبتنا - نلقى بعض ونلعب" />
+          <Image source={require("../assets/images/logo-wide.png")} style={s.logoImg} contentFit="contain" accessibilityLabel={tr("لعبتنا - نلقى بعض ونلعب", "Leabatna - meet up and play")} />
         </View>
         <View style={s.divider}>
           <View style={s.line} />
           <Txt weight="semi" size={12} color={colors.brand}>
-            منصّة اللاعبين في المملكة
+            {tr("منصّة اللاعبين في المملكة", "The players' platform in Saudi Arabia")}
           </Txt>
           <View style={s.line} />
         </View>
@@ -187,17 +188,17 @@ export default function AuthScreen() {
             setError("");
           }}
           options={[
-            { key: "login", label: "تسجيل الدخول" },
-            { key: "signup", label: "حساب جديد" },
+            { key: "login", label: tr("تسجيل الدخول", "Sign in") },
+            { key: "signup", label: tr("حساب جديد", "New account") },
           ]}
         />
 
         <View style={{ gap: 12, marginTop: 24 }}>
-          {mode === "signup" && <Field icon="account-outline" testID="auth-name-input" placeholder="الاسم" value={name} onChangeText={setName} />}
+          {mode === "signup" && <Field icon="account-outline" testID="auth-name-input" placeholder={tr("الاسم", "Name")} value={name} onChangeText={setName} />}
           <Field
             icon="email-outline"
             testID="auth-email-input"
-            placeholder="البريد الإلكتروني"
+            placeholder={tr("البريد الإلكتروني", "Email")}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -208,28 +209,31 @@ export default function AuthScreen() {
             <Field
               icon="lock-outline"
               testID="auth-password-input"
-              placeholder="كلمة المرور"
+              placeholder={tr("كلمة المرور", "Password")}
               value={password}
               onChangeText={setPassword}
               secureTextEntry={!showPw}
               onSubmitEditing={submit}
             />
-            <Pressable testID="auth-toggle-password" onPress={() => setShowPw((v) => !v)} style={s.eye} hitSlop={8}>
+            <Pressable testID="auth-toggle-password" onPress={() => setShowPw((v) => !v)} style={[s.eye, isEn() ? { right: 14 } : { left: 14 }]} hitSlop={8}>
               <Icon name={showPw ? "eye-off-outline" : "eye-outline"} size={20} color={colors.muted} />
             </Pressable>
           </View>
           {mode === "signup" && <PasswordChecklist value={password} testID="signup-pw-checklist" />}
           {mode === "login" && (
             <Pressable testID="auth-forgot-link" onPress={() => { setForgot("email"); setError(""); setInfo(""); }} hitSlop={8} style={{ alignSelf: "flex-start" }}>
-              <Txt size={13} weight="semi" color={colors.brand}>نسيت كلمة المرور؟</Txt>
+              <Txt size={13} weight="semi" color={colors.brand}>{tr("نسيت كلمة المرور؟", "Forgot password?")}</Txt>
             </Pressable>
           )}
+          <Pressable testID="auth-advertise-link" onPress={() => router.push("/advertise")} hitSlop={8} style={{ alignSelf: "center" }}>
+            <Txt size={12} color={colors.muted}>{tr("أعلن معنا", "Advertise with us")}</Txt>
+          </Pressable>
           {info ? <Txt testID="auth-info" size={13} color={colors.success}>{info}</Txt> : null}
           {mode === "signup" && (
             <>
               <DobField testID="auth-dob" value={dob} onChange={setDob} />
               <GenderField testID="auth-gender" value={gender} onChange={setGender} />
-              <Field icon="gift-outline" testID="auth-ref-input" placeholder="كود الدعوة (اختياري)" value={refCode} onChangeText={setRefCode} autoCapitalize="characters" />
+              <Field icon="gift-outline" testID="auth-ref-input" placeholder={tr("كود الدعوة (اختياري)", "Invite code (optional)")} value={refCode} onChangeText={setRefCode} autoCapitalize="characters" />
               <PledgeCheckbox checked={pledge} onChange={setPledge} />
             </>
           )}
@@ -240,7 +244,7 @@ export default function AuthScreen() {
           ) : null}
           <Button
             testID="auth-submit-button"
-            title={mode === "login" ? "دخول" : "إنشاء الحساب"}
+            title={mode === "login" ? tr("دخول", "Sign in") : tr("إنشاء الحساب", "Create account")}
             loading={loading}
             onPress={submit}
             style={{ marginTop: 8 }}
@@ -264,7 +268,7 @@ const useStyles = makeStyles((c) => ({
     alignItems: "center",
   },
   logoImg: { width: "48%", aspectRatio: 544 / 690 },
-  divider: { flexDirection: ROW, alignItems: "center", gap: 12, marginVertical: 24 },
+  divider: { flexDirection: L.ROW, alignItems: "center", gap: 12, marginVertical: 24 },
   line: { flex: 1, height: 1, backgroundColor: c.border },
   field: {
     height: 54,
@@ -272,11 +276,11 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.surfaceSecondary,
     borderWidth: 1,
     borderColor: c.border,
-    flexDirection: ROW,
+    flexDirection: L.ROW,
     alignItems: "center",
     paddingHorizontal: 14,
     gap: 10,
   },
-  input: { flex: 1, height: "100%", color: c.onSurface, fontFamily: FONT.regular, fontSize: 15, textAlign: "right" },
-  eye: { position: "absolute", left: 14, top: 17 },
+  input: { flex: 1, height: "100%", color: c.onSurface, fontFamily: FONT.regular, fontSize: 15, textAlign: L.ALIGN },
+  eye: { position: "absolute", top: 17 },
 }));
