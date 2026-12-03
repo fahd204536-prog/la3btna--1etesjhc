@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Activity, api, Venue } from "@/src/api";
 import { VenueCard } from "@/src/components/VenueCard";
+import { WomenFeatured } from "@/src/components/WomenFeatured";
 import { ActivityCard } from "@/src/components/ActivityCard";
 import LeafletMap from "@/src/components/LeafletMap";
 import { SelectField } from "@/src/components/SelectField";
@@ -210,6 +211,7 @@ export default function Explore() {
             contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
             ListHeaderComponent={
               <View style={{ gap: 16 }}>
+                <WomenFeatured />
                 <View style={s.hero} testID="explore-hero">
                   <Image source={{ uri: HERO }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
                   <LinearGradient colors={["transparent", "rgba(14,12,13,0.55)", "rgba(14,12,13,0.95)"]} locations={[0.2, 0.6, 1]} style={StyleSheet.absoluteFill} />

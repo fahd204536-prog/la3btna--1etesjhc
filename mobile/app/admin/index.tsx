@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, Partner } from "@/src/api";
 import { useAuth } from "@/src/auth";
-import { AdminTabs, CategoriesManager, ComplaintsPanel, ContractEditor, FeesPanel, SettingsPanel, VenuesActivity } from "@/src/components/AdminPanels";
+import { AdminTabs, CategoriesManager, ComplaintsPanel, ContractEditor, FeaturedPanel, FeesPanel, SettingsPanel, VenuesActivity } from "@/src/components/AdminPanels";
 import { OrdersManager, ProductsManager } from "@/src/components/StoreManagers";
 import { VENUE_TYPES } from "@/src/cart";
 import { formatAgo, useGames } from "@/src/hooks";
@@ -166,7 +166,7 @@ export default function Admin() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { tab: initialTab } = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<"applications" | "partners" | "products" | "orders" | "categories" | "games" | "venues" | "complaints" | "settings" | "fees">(initialTab === "complaints" ? "complaints" : "applications");
+  const [tab, setTab] = useState<"applications" | "partners" | "products" | "orders" | "categories" | "games" | "venues" | "complaints" | "settings" | "fees" | "featured">(initialTab === "complaints" ? "complaints" : "applications");
   if (!user) return <Redirect href="/auth" />;
   if (user.role !== "owner") return <Redirect href="/(tabs)/store" />;
   return (
@@ -183,6 +183,7 @@ export default function Admin() {
           { key: "products", label: "البراند", icon: "crown-outline" },
           { key: "categories", label: "التصنيفات", icon: "shape-outline" },
           { key: "venues", label: "الملاعب", icon: "stadium-variant" },
+          { key: "featured", label: "المميز", icon: "crown-outline" },
           { key: "fees", label: "الرسوم", icon: "cash-multiple" },
           { key: "complaints", label: "الشكاوى", icon: "flag-outline" },
           { key: "games", label: "الألعاب", icon: "gamepad-variant-outline" },
@@ -199,6 +200,7 @@ export default function Admin() {
         {tab === "games" && <GamesSettings />}
         {tab === "complaints" && <ComplaintsPanel />}
         {tab === "fees" && <FeesPanel />}
+        {tab === "featured" && <FeaturedPanel />}
         {tab === "settings" && <SettingsPanel />}
       </KeyboardAwareScrollView>
     </View>

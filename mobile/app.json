@@ -62,7 +62,8 @@
           "photosPermission": "Add photos for your profile, store and venue",
           "cameraPermission": "Take a profile photo for your player card"
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true

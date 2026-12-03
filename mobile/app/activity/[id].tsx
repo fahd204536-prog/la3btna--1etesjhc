@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { Image } from "expo-image";
 import { RefreshControl, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -11,6 +11,7 @@ import { ActivityDetail, api, JoinRequest } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { AudienceBadge } from "@/src/components/ActivityCard";
 import { ActivityTop, PlayersList } from "@/src/components/ActivityExtras";
+import { syncMatchReminder } from "@/src/reminders";
 import LeafletMap from "@/src/components/LeafletMap";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -78,6 +79,10 @@ export default function ActivityScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
 
   if (!user) return <Redirect href="/auth" />;
+  const a0 = q.data;
+  useEffect(() => {
+    if (a0 && (a0.is_organizer || a0.is_participant)) syncMatchReminder(a0).catch(() => {});
+  }, [a0]);
   if (q.isLoading) return <View style={s.root}><Loader /></View>;
   if (!q.data)
     return (

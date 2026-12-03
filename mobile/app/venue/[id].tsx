@@ -72,6 +72,7 @@ export default function VenueDetail() {
   const [day, setDay] = useState(0);
   const [slot, setSlot] = useState("");
   const [fee, setFee] = useState<FeeResult | null>(null);
+  const [hours, setHours] = useState(1);
   const [busy, setBusy] = useState("");
   const date = DAYS[day].format("YYYY-MM-DD");
   const slots = useQuery({
@@ -114,6 +115,7 @@ export default function VenueDetail() {
           court_id: court.id,
           date,
           start: slot,
+          hours,
           payment_method: "venue",
         },
       });
@@ -322,7 +324,10 @@ export default function VenueDetail() {
                         testID={`slot-${x.start}`}
                         label={`${x.start} - ${x.end}`}
                         selected={slot === x.start}
-                        onPress={() => setSlot(x.start)}
+                        onPress={() => {
+                          setSlot(x.start);
+                          setHours(1);
+                        }}
                       />
                     ))}
                   </View>
@@ -333,6 +338,16 @@ export default function VenueDetail() {
                 )}
                 {slot ? (
                   <View style={{ gap: 8 }}>
+                    <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
+                      المدة (ساعات متتالية بحجز واحد)
+                    </Txt>
+                    <View style={{ flexDirection: ROW, gap: 8 }}>
+                      {[1, 2, 3, 4]
+                        .filter((n) => Array.from({ length: n }, (_, i) => `${String(parseInt(slot, 10) + i).padStart(2, "0")}:00`).every((t) => slots.data?.some((x) => x.start === t)))
+                        .map((n) => (
+                          <Chip key={n} tall testID={`booking-hours-${n}`} label={n === 1 ? "ساعة" : n === 2 ? "ساعتان" : `${n} ساعات`} selected={hours === n} onPress={() => setHours(n)} />
+                        ))}
+                    </View>
                     <View style={s.court} testID="booking-cash-note">
                       <Icon name="cash" size={22} color={colors.brand} />
                       <Txt size={13} style={{ flex: 1 }}>
@@ -342,7 +357,7 @@ export default function VenueDetail() {
                     </View>
                     <Button
                       testID="booking-confirm"
-                      title={`تأكيد الحجز • ${sar(court.price_per_hour)} في الملعب`}
+                      title={`تأكيد الحجز • ${sar(court.price_per_hour * hours)} في الملعب`}
                       icon="calendar-check"
                       loading={busy === "book"}
                       onPress={book}

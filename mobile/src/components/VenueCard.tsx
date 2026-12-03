@@ -19,6 +19,14 @@ export function VenueCard({ v }: { v: Venue }) {
       <View style={s.cover}>
         <Image source={{ uri: fileUrl(v.image) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
         <LinearGradient colors={["transparent", "rgba(14,12,13,0.92)"]} style={StyleSheet.absoluteFill} />
+        {v.is_featured && (
+          <View style={s.featured} testID={`venue-featured-${v.id}`}>
+            <Icon name="crown" size={12} color={colors.onBrandPrimary} />
+            <Txt weight="bold" size={11} color={colors.onBrandPrimary}>
+              مميز
+            </Txt>
+          </View>
+        )}
         {v.is_demo && (
           <View style={s.demo}>
             <Txt weight="bold" size={11} color={colors.onBrandPrimary}>
@@ -73,6 +81,7 @@ const useStyles = makeStyles((c) => ({
   card: { borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surfaceSecondary },
   cover: { height: 150, justifyContent: "flex-end" },
   coverText: { padding: 14, gap: 2 },
+  featured: { position: "absolute", top: 10, left: 10, flexDirection: ROW, alignItems: "center", gap: 4, backgroundColor: c.brand, borderRadius: 999, paddingHorizontal: 10, height: 24 },
   demo: { position: "absolute", top: 10, right: 10, backgroundColor: c.brandPrimary, borderRadius: 999, paddingHorizontal: 10, height: 24, justifyContent: "center", borderWidth: 1, borderColor: c.brand },
   body: { flexDirection: ROW, alignItems: "center", gap: 12, padding: 14 },
 }));

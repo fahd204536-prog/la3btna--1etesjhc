@@ -251,6 +251,7 @@ export type Venue = {
   plans?: Plan[];
   min_price: number | null;
   genders: Gender3[];
+  is_featured: boolean;
 };
 export type Booking = {
   id: string;

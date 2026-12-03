@@ -1,7 +1,7 @@
 """Venues (ملاعب): venue profiles, courts, hourly booking, subscription plans, negotiations and subscriptions."""
 import calendar
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Union
 
 from bson import ObjectId
 import os
@@ -67,6 +67,9 @@ class Venue(BaseDocument):
     amenities: List[str] = []
     hours: Dict[str, DayHours] = Field(default_factory=default_hours)
     blocked_dates: List[str] = []
+    featured_from: Optional[str] = None
+    featured_until: Optional[str] = None
+    featured_women: bool = False
     slot_minutes: int = 60
     active: bool = True
     is_demo: bool = False
@@ -147,7 +150,8 @@ class Booking(BaseDocument):
     payment_method: Literal["stripe", "venue"]
     payment_status: Literal["unpaid", "paid"] = "unpaid"
     status: Literal["pending_payment", "confirmed", "cancelled"]
-    slot_key: str
+    slot_key: Union[str, List[str]]  # one key per hour; the multikey partial unique index blocks overlaps
+    hours: int = 1
     active_slot: bool = True
     commission_percent: float = 0
     commission: float = 0
@@ -162,6 +166,7 @@ class BookingIn(BaseModel):
     court_id: str
     date: str
     start: str = Field(pattern=r"^\d{2}:00$")
+    hours: int = Field(1, ge=1, le=4)  # consecutive hours booked as ONE booking
     payment_method: Literal["stripe", "venue"]
     return_url: Optional[str] = None
 
@@ -333,6 +338,8 @@ def venue_out(v: Venue, courts: List[Court], plans: Optional[List[Plan]] = None)
     d["genders"] = sorted({c.gender for c in live})
     if plans is not None:
         d["plans"] = [p.model_dump() for p in plans if p.active]
+    now = now_iso()
+    d["is_featured"] = bool(v.featured_until and (v.featured_from or "") <= now <= v.featured_until)
     d["image"] = v.cover or (v.photos[0] if v.photos else GAME_IMG.get((v.sports or ["football"])[0], ""))
     return d
 
@@ -363,7 +370,8 @@ async def list_venues(sport: Optional[str] = None, region: Optional[str] = None,
         q["city"] = city
     venues = [Venue.from_mongo(d) for d in await db.venues.find(q).sort("created_at", 1).to_list(200)]
     courts = [Court.from_mongo(c) for c in await db.courts.find({"venue_id": {"$in": [v.id for v in venues]}}).to_list(2000)]
-    return [venue_out(v, [c for c in courts if c.venue_id == v.id]) for v in venues]
+    out = [venue_out(v, [c for c in courts if c.venue_id == v.id]) for v in venues]
+    return sorted(out, key=lambda x: not x["is_featured"])  # featured venues first
 
 
 @router.get("/venues/{vid}")
@@ -390,7 +398,10 @@ async def court_slots(cid: str, date_: str = Query(alias="date")):
     c = Court.from_mongo(await load(db.courts, cid, "الملعب غير موجود"))
     v = Venue.from_mongo(await load(db.venues, c.venue_id, "الملعب غير موجود"))
     await release_stale()
-    taken = {b["start"] async for b in db.bookings.find({"court_id": cid, "date": d.isoformat(), "active_slot": True}, {"start": 1})}
+    taken = set()
+    async for b in db.bookings.find({"court_id": cid, "date": d.isoformat(), "active_slot": True}, {"slot_key": 1}):
+        keys = b["slot_key"] if isinstance(b["slot_key"], list) else [b["slot_key"]]
+        taken |= {k.rsplit("|", 1)[1] for k in keys}
     return [{"start": hhmm(h), "end": hhmm(h + 1), "price": c.price_per_hour} for h in day_slots(v, d) if hhmm(h) not in taken]
 
 
@@ -412,16 +423,19 @@ async def create_booking(body: BookingIn, request: Request, user: CurrentUser):
     if d > ksa_now().date() + timedelta(days=60):
         raise HTTPException(400, "الحجز متاح لمدة 60 يوماً قادمة فقط")
     h = int(body.start[:2])
-    if h not in day_slots(v, d):
-        raise HTTPException(400, "هذا الموعد غير متاح")
+    open_hours = day_slots(v, d)
+    hours = list(range(h, h + body.hours))
+    if any(x not in open_hours for x in hours):
+        raise HTTPException(400, "هذا الموعد غير متاح" if body.hours == 1 else "الساعات المتتالية غير متاحة كلها")
     await release_stale()
     pct = await store.commission_of(v.partner_id)
     starts = datetime(d.year, d.month, d.day, h, tzinfo=KSA)
     b = Booking(venue_id=v.id, venue_name=v.name, partner_id=v.partner_id, court_id=c.id, court_name=c.name, sport=c.sport, gender=c.gender,
-                capacity=c.capacity, user_id=user.id, user_name=user.name, date=d.isoformat(), start=hhmm(h), end=hhmm(h + 1),
-                starts_at=starts.astimezone(timezone.utc).isoformat(), price=c.price_per_hour, payment_method=body.payment_method,
+                capacity=c.capacity, user_id=user.id, user_name=user.name, date=d.isoformat(), start=hhmm(h), end=hhmm(h + body.hours),
+                starts_at=starts.astimezone(timezone.utc).isoformat(), price=c.price_per_hour * body.hours, payment_method=body.payment_method, hours=body.hours,
                 status="pending_payment" if body.payment_method == "stripe" else "confirmed",
-                slot_key=f"{c.id}|{d.isoformat()}|{hhmm(h)}", commission_percent=pct, commission=round(c.price_per_hour * pct / 100, 2))
+                slot_key=[f"{c.id}|{d.isoformat()}|{hhmm(x)}" for x in hours], commission_percent=pct,
+                commission=round(c.price_per_hour * body.hours * pct / 100, 2))
     oid_ = ObjectId()
     b.id = str(oid_)
     try:  # the partial unique index on slot_key makes double booking impossible
@@ -431,6 +445,8 @@ async def create_booking(body: BookingIn, request: Request, user: CurrentUser):
     if body.payment_method == "venue":
         await booking_confirmed(b)
         fee = await fees.charge_fee(user.id, f"تأكيد حجز {c.name}", b.id)
+        import featured  # noqa: PLC0415
+        await featured.accrue(v.id, b.id, user.id)
         return {"booking": b.model_dump(), "checkout_url": None, "fee": fee}
     try:
         session = await store.start_checkout(request, b.price, body.return_url, "booking", b.id, user.id)
@@ -486,6 +502,7 @@ async def user_cancel_booking(bid: str, user: CurrentUser):
         {"$set": {"status": "cancelled", "active_slot": False, "cancel_reason": "ألغاه اللاعب"}})
     if not res:
         raise HTTPException(400, "لا يمكن إلغاء هذا الحجز من التطبيق، تواصل مع الملعب")
+    await db.venue_fees.delete_many({"booking_id": bid})
     v = await db.venues.find_one({"_id": ObjectId(res["venue_id"])})
     if v:
         await notify(v["owner_user_id"], "venue_booking", "إلغاء حجز", f"{res['user_name']} ألغى حجز {res['court_name']} يوم {res['date']} الساعة {res['start']}", bid)
@@ -583,6 +600,7 @@ async def venue_cancel_booking(bid: str, body: CancelIn, user: CurrentUser):
     paid = doc["payment_status"] == "paid"
     act = await db.activities.find_one({"booking_id": bid})
     await fees.refund_fees([bid] + ([str(act["_id"])] if act else []), f"ألغى {v.name} الحجز")
+    await db.venue_fees.delete_many({"booking_id": bid})
     if act:  # tell the players of the linked activity
         for uid in set(act["participants"]) - {doc["user_id"]}:
             await notify(uid, "booking", "أُلغي حجز الملعب", f"ألغى {v.name} حجز «{act['title']}»", str(act["_id"]))

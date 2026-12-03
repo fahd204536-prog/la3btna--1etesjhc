@@ -902,3 +902,94 @@ export function FeesPanel() {
     </View>
   );
 }
+
+type FeaturedData = {
+  featured_fee: number;
+  venues: { id: string; name: string; city: string; is_featured: boolean; featured_until: string | null; featured_women: boolean; months: { month: string; amount: number; players: number; paid: boolean }[] }[];
+  women_activities: { id: string; title: string; city: string; starts_at: string; featured_women: boolean }[];
+};
+
+export function FeaturedPanel() {
+  const { colors } = useTheme();
+  const s = useStyles();
+  const toast = useToast();
+  const q = useQuery({ queryKey: ["admin-featured"], queryFn: () => api<FeaturedData>("/admin/featured") });
+  const [fee, setFee] = useState("");
+  const run = async (path: string, method: "PUT" | "POST", body?: object, msg = "تم الحفظ") => {
+    try {
+      await api(path, { method, body });
+      toast(msg);
+      q.refetch();
+    } catch (e: any) {
+      toast(e.message, "error");
+    }
+  };
+  if (q.isLoading || !q.data) return <Loader />;
+  const d = q.data;
+  return (
+    <View style={{ gap: 12 }}>
+      <Txt weight="bold" size={16} color={colors.brand}>
+        الملاعب المميزة
+      </Txt>
+      <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>
+        <View style={{ flex: 1 }}>
+          <Input testID="featured-fee-input" label={`رسوم التمييز لكل لاعب لكل حجز (حالياً ${sar(d.featured_fee)})`} keyboardType="decimal-pad" value={fee} onChangeText={setFee} />
+        </View>
+        <Button testID="featured-fee-save" title="حفظ" small style={{ height: 50 }} disabled={!(Number(fee) >= 0) || fee === ""} onPress={() => run("/admin/featured-fee", "PUT", { featured_fee: Number(fee) })} />
+      </View>
+      {d.venues.map((v) => (
+        <View key={v.id} style={s.card} testID={`featured-venue-${v.id}`}>
+          <View style={{ flexDirection: ROW, alignItems: "center", gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Txt weight="bold" size={15}>
+                {v.name}
+              </Txt>
+              <Txt size={11} color={v.is_featured ? colors.brand : colors.muted}>
+                {v.is_featured ? `مميز حتى ${(v.featured_until ?? "").slice(0, 10)}` : "غير مميز"} • {v.city}
+              </Txt>
+            </View>
+            <Switch testID={`featured-venue-women-${v.id}`} value={v.featured_women} onValueChange={(on) => run(`/admin/venues/${v.id}/featured`, "PUT", { women: on })} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
+          </View>
+          <Txt size={11} color={colors.muted}>
+            المفتاح: مميز للنساء
+          </Txt>
+          <View style={{ flexDirection: ROW, gap: 8 }}>
+            <Button testID={`featured-venue-30-${v.id}`} title="تمييز 30 يوماً" small icon="crown-outline" style={{ flex: 1 }} onPress={() => run(`/admin/venues/${v.id}/featured`, "PUT", { days: 30 })} />
+            {v.is_featured && <Button testID={`featured-venue-remove-${v.id}`} title="إلغاء التمييز" small variant="ghost" onPress={() => run(`/admin/venues/${v.id}/featured`, "PUT", { days: 0 })} />}
+          </View>
+          {v.months.map((m) => (
+            <View key={m.month} style={{ flexDirection: ROW, alignItems: "center", gap: 8 }} testID={`featured-month-${v.id}-${m.month}`}>
+              <Txt size={13} style={{ flex: 1 }}>
+                {m.month} • {m.players} لاعب • {sar(m.amount)}
+              </Txt>
+              {m.paid ? (
+                <Txt size={12} color={colors.success}>
+                  ✓ مدفوع
+                </Txt>
+              ) : (
+                <Button testID={`featured-month-paid-${v.id}-${m.month}`} title="تسجيل السداد" small variant="secondary" onPress={() => run(`/admin/venues/${v.id}/owed/${m.month}/paid`, "POST", undefined, "تم تسجيل السداد")} />
+              )}
+            </View>
+          ))}
+        </View>
+      ))}
+      <Txt weight="bold" size={16} color={colors.brand}>
+        فعاليات نسائية مميزة
+      </Txt>
+      {d.women_activities.length === 0 && <Txt color={colors.muted}>لا توجد فعاليات نسائية قادمة</Txt>}
+      {d.women_activities.map((a) => (
+        <View key={a.id} style={[s.card, { flexDirection: ROW, alignItems: "center" }]} testID={`featured-women-activity-${a.id}`}>
+          <View style={{ flex: 1 }}>
+            <Txt weight="semi" size={14} numberOfLines={1}>
+              {a.title}
+            </Txt>
+            <Txt size={11} color={colors.muted}>
+              {a.city}
+            </Txt>
+          </View>
+          <Switch testID={`featured-women-toggle-${a.id}`} value={a.featured_women} onValueChange={(on) => run(`/admin/activities/${a.id}/featured-women`, "PUT", { on })} trackColor={{ true: colors.brandPrimary, false: colors.surfaceTertiary }} thumbColor={colors.brand} />
+        </View>
+      ))}
+    </View>
+  );
+}

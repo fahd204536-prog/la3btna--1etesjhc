@@ -1,0 +1,45 @@
+{
+  "summary": "Phase 5 part 1 tested end to end. Backend: 31/31 passed (featured+fees+multi-hour+women 20/20, reminder loop 4/4 in real time ~4.7 min, regression smoke 7/7). Bug fixes verified: PUT /admin/venues/{vid}/featured {} -> 400 (also 403 non-owner, 404 unknown, 422 days<0/>365); PUT /admin/featured-fee upserts (single settings doc, 422 negative, 403 non-owner); mark-paid 400 for 2026-13/abc/2026-1/202612, 404 unknown venue, 403 non-owner, 200 then months[].paid=true with paid_at; venue_fees rows removed on user cancel and venue cancel. Multi-hour: hours=3 booking price=3x, end=start+3, 3 slot_keys, all 3 hours hidden from /slots, overlap at start+1 and tail overlap (start-1, hours=2) -> 409, hours 0/5 -> 422, 23:00 x2 -> 400, venue cancel releases all hours. Fee accrual: booker + 2 accepted participants of linked activity = 3 rows (0.5 each, month YYYY-MM KSA); no accrual when venue unfeatured; /manage/venue/owed and /admin/featured show the month. /venues returns demo first with is_featured true (false after days=0). /featured/women: female (player2 + TEST female) gets 2 seed activities + demo venue; males get {activities:[],venues:[]}; unauth 401/403; owner toggle off hides it, men activity -> 400. Reminder: none while activity open; after confirm exactly one 'reminder' notif to organizer and participant within 80s with title 'مباراتك بعد ساعة — لا تتأخر ⏰' and body containing title + district; non-member none; no duplicate on next loop; re-confirm with new starts_at re-arms (2nd reminder, still no dupes). Smoke: all 6 seed logins, /activities, /me/dues, chat post/get, /products, admin endpoints load, subscriptions 404. UI at 390x844: women carousel 'فعاليات نسائية مميزة' visible for player2, absent for male; venues list shows gold 'مميز' badge on demo; venue page hours chips booking-hours-1..4 shown (filtered by availability), selecting 3 updates confirm to '750 ر.س' and booking created hours=3 price 750 + fee modal; venue dashboard tab 'المستحق لـ لعبتنا' shows month/players/amount; admin 'المميز' tab shows fee input, venue card, month row; 'تسجيل السداد' -> '✓ مدفوع'; women toggle works. All test data cleaned, seed state restored.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/venues/{vid}/owed/{month}/paid", "issue": "Marking the CURRENT month paid is a single flag: fees accrued later in the same month are added to that month's amount but it still shows paid=true, so new owed amounts are hidden. Consider storing paid_amount and showing remaining, or only allowing past months."},
+      {"endpoint": "reminder loop (featured.send_due_reminders)", "issue": "An activity confirmed (or re-timed) to start in e.g. 10 min still gets text 'مباراتك بعد ساعة'. Consider computing minutes left."},
+      {"endpoint": "auth (playbook)", "issue": "Auth is JWT Bearer (no httpOnly cookies) and there is no brute-force lockout after 5 failed logins. bcrypt hashes are $2b$. Pre-existing design, not Phase 5."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AdminTabs (admin/index.tsx)", "issue": "With 11 tabs, the selected chip (e.g. المميز) stays off-screen in the horizontal scroller after selection/reload. User sees no highlighted tab. Scroll selected chip into view.", "testID": "admin-tabs-featured", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_phase5_featured.py",
+    "/app/backend/tests/test_phase5_reminder.py",
+    "/app/backend/tests/test_phase5_smoke.py",
+    "/app/backend/tests/p5_cleanup.py",
+    "/app/test_reports/pytest/p5_featured.xml",
+    "/app/test_reports/pytest/p5_reminder.xml",
+    "/app/test_reports/pytest/p5_smoke.xml"
+  ],
+  "action_items": [
+    "Optional: handle fees accrued after a month is marked paid (paid_amount/remaining or restrict to past months).",
+    "Optional: reminder text when <60 min remain; scroll selected admin tab chip into view."
+  ],
+  "critical_code_review_comments": [
+    "featured.is_featured duplicates the venues.venue_out is_featured expression; reuse one helper.",
+    "venues.py (875 lines) and store.py (973 lines) exceed 700 lines.",
+    "Multikey partial unique index on slot_key correctly blocks overlapping multi-hour bookings (verified 409).",
+    "Reminder claim via update_one with reminded_for $ne is atomic and idempotent (verified no duplicates over 2 loops)."
+  ],
+  "updated_files": ["new: /app/backend/tests/test_phase5_featured.py, test_phase5_reminder.py, test_phase5_smoke.py, p5_cleanup.py"],
+  "success_rate": {"backend": "100% (31/31)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Created 10 TEST_ users (ids in /tmp/p5_users.txt) with 4 bookings, 4 activities, fees and notifications; all deleted by id via p5_cleanup.py. Temporarily unfeatured/refeatured the demo venue and toggled one seed women activity, marked 2026-12 paid (API + UI): all restored (original featured_from/until, featured_women, 2 featured women activities, venue_fee_months empty, settings featured_fee unset, 'تم تسجيل السداد' notifications removed). Pre-existing booking + 1 venue_fee + player dues 0.5 left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Load env: set -a; . backend/.env; . mobile/.env; set +a. Run with -n 0. Reminder test takes ~5 min (run in background). After runs: python tests/p5_cleanup.py <ISO start time>. Store listing is GET /api/products. Login UI testIDs: auth-email-input, auth-password-input, auth-submit-button.",
+  "rca_of_issue": "No functional bugs found in Phase 5 part 1."
+}

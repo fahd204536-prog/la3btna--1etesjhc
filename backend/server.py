@@ -158,6 +158,8 @@ class Activity(BaseDocument):
     booking_id: Optional[str] = None
     cost_total: Optional[float] = None
     share_amount: Optional[float] = None
+    featured_women: bool = False
+    reminded_for: Optional[str] = None  # starts_at the T-60 reminder was sent for
     seed: bool = False
     created_at: str = Field(default_factory=now_iso)
 
@@ -551,6 +553,10 @@ async def decide(request_id: str, user: User, accept: bool):
         if res.get("booking_id"):  # confirmation fee for venue-linked activities
             import fees  # noqa: PLC0415
             f = await fees.charge_fee(jr.user_id, f"تأكيد مشاركة «{jr.activity_title}»", jr.activity_id)
+            import featured  # noqa: PLC0415
+            b = await db.bookings.find_one({"_id": ObjectId(res["booking_id"])}, {"venue_id": 1})
+            if b:
+                await featured.accrue(b["venue_id"], res["booking_id"], jr.user_id)
             if f["added_to_dues"]:
                 await notify(jr.user_id, "dues", "أكّد حجزك — رسوم جدية", f"أُضيفت {f['added_to_dues']:g} ريال لمستحقاتك (ادفع الآن أو لاحقاً)", jr.activity_id)
         if len(res["participants"]) >= res["max_participants"] and res.get("status", "open") != "confirmed":
@@ -607,12 +613,14 @@ import store  # noqa: E402  (imports names defined above)
 import venues  # noqa: E402
 import social  # noqa: E402
 import fees  # noqa: E402
+import featured  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
 app.include_router(venues.router)
 app.include_router(social.router)
 app.include_router(fees.router)
+app.include_router(featured.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,
@@ -661,6 +669,8 @@ async def startup():
     await seed()
     await store.seed_categories()
     await venues.seed_demo_venue()
+    await featured.seed_featured()
+    app.state.reminder_task = asyncio.create_task(featured.reminder_loop())
     try:
         store.init_storage()
     except Exception as exc:

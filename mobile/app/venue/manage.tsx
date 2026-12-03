@@ -25,11 +25,20 @@ import {
   EmptyState,
   IconName,
   Loader,
+  ROW,
   ScreenBackground,
   ScreenHeader,
+  Txt,
 } from "@/src/ui";
+import { sar } from "@/src/cart";
 
-type Tab = "profile" | "courts" | "bookings" | "plans" | "subs" | "negs";
+type Tab =
+  "profile" | "courts" | "bookings" | "plans" | "subs" | "negs" | "owed";
+type Owed = {
+  is_featured: boolean;
+  featured_until: string | null;
+  months: { month: string; amount: number; players: number; paid: boolean }[];
+};
 
 export default function ManageVenue() {
   const { colors } = useTheme();
@@ -47,6 +56,11 @@ export default function ManageVenue() {
     enabled: !!user && user.role === "partner",
   });
   const hasVenue = !!mv.data?.venue;
+  const owed = useQuery({
+    queryKey: ["venue-owed"],
+    queryFn: () => api<Owed>("/manage/venue/owed"),
+    enabled: hasVenue,
+  });
   const bookings = useQuery({
     queryKey: ["venue-bookings"],
     queryFn: () => api<Booking[]>("/manage/venue/bookings"),
@@ -132,6 +146,11 @@ export default function ManageVenue() {
                 icon: "ticket-percent-outline",
               },
               {
+                key: "owed",
+                label: "المستحق لـ لعبتنا",
+                icon: "cash-multiple",
+              },
+              {
                 key: "profile",
                 label: "ملف الملعب",
                 icon: "store-edit-outline",
@@ -189,6 +208,41 @@ export default function ManageVenue() {
             />
           )}
           {active === "courts" && v && <CourtsManager venue={v} />}
+          {active === "owed" && owed.data && (
+            <View style={{ gap: 10 }} testID="venue-owed">
+              <Txt size={13} color={colors.onSurfaceSecondary}>
+                {owed.data.is_featured
+                  ? `ملعبك مميز حتى ${(owed.data.featured_until ?? "").slice(0, 10)} — رسوم التمييز تُحسب لكل لاعب لكل حجز وتُسدد شهرياً خارج التطبيق.`
+                  : "ملعبك غير مميز حالياً. التمييز يضعك أعلى قائمة الملاعب بشارة «مميز»."}
+              </Txt>
+              {owed.data.months.length === 0 ? (
+                <EmptyState
+                  testID="venue-owed-empty"
+                  icon="cash-check"
+                  title="لا توجد مستحقات"
+                />
+              ) : (
+                owed.data.months.map((m) => (
+                  <View
+                    key={m.month}
+                    style={s.owedRow}
+                    testID={`venue-owed-${m.month}`}
+                  >
+                    <Txt weight="bold" size={15} style={{ flex: 1 }}>
+                      {m.month} • {m.players} لاعب
+                    </Txt>
+                    <Txt
+                      weight="bold"
+                      size={15}
+                      color={m.paid ? colors.success : colors.warning}
+                    >
+                      {sar(m.amount)} {m.paid ? "✓ مدفوع" : ""}
+                    </Txt>
+                  </View>
+                ))
+              )}
+            </View>
+          )}
           {active === "plans" && v && <PlansManager plans={v.plans ?? []} />}
           {active === "bookings" &&
             (bookings.isLoading ? (
@@ -240,4 +294,14 @@ export default function ManageVenue() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
+  owedRow: {
+    flexDirection: ROW,
+    alignItems: "center",
+    gap: 8,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+  },
 }));
