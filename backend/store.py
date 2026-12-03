@@ -1,8 +1,10 @@
 """Store: partner applications/contracts, products, cart orders, Stripe + COD payments, object-storage uploads."""
 import asyncio
+import json
 import logging
 import os
 import uuid
+from html import escape
 from datetime import datetime, timezone
 from typing import Any, List, Literal, Optional
 from urllib.parse import quote
@@ -365,19 +367,27 @@ async def commission_of(partner_id: Optional[str]) -> float:
 
 
 # ---------- Uploads ----------
-MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "heic": "image/heic"}
+def sniff_image(data: bytes) -> Optional[tuple[str, str]]:
+    """Content type + extension from the file's real bytes (never trust the client's Content-Type/filename: blocks SVG/HTML uploads)."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg", "jpg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png", "png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp", "webp"
+    return None
 
 
 @router.post("/upload")
 async def upload(user: CurrentUser, file: UploadFile = File(...)):
-    ext = (file.filename or "img.jpg").rsplit(".", 1)[-1].lower()
-    ctype = file.content_type if (file.content_type or "").startswith("image/") else MIME.get(ext)
-    if not ctype:
-        raise HTTPException(400, "الملف يجب أن يكون صورة")
-    data = await file.read()
+    data = await file.read(8 * 1024 * 1024 + 1)
     if len(data) > 8 * 1024 * 1024:
         raise HTTPException(400, "حجم الصورة أكبر من 8MB")
-    path = f"{APP_NAME}/products/{user.id}/{uuid.uuid4()}.{ext if ext in MIME else 'jpg'}"
+    kind = sniff_image(data)
+    if not kind:
+        raise HTTPException(400, "الملف يجب أن يكون صورة (JPG أو PNG أو WebP)")
+    ctype, ext = kind
+    path = f"{APP_NAME}/products/{user.id}/{uuid.uuid4()}.{ext}"
     result = await asyncio.to_thread(put_object, path, data, ctype)
     await db.files.insert_one({"storage_path": result["path"], "content_type": ctype, "size": result.get("size", len(data)),
                                "owner_id": user.id, "is_deleted": False, "created_at": now_iso()})
@@ -390,7 +400,10 @@ async def get_file(path: str):
     if not rec:
         raise HTTPException(404, "غير موجود")
     data, ctype = await asyncio.to_thread(get_object, path)
-    return Response(content=data, media_type=rec.get("content_type", ctype), headers={"Cache-Control": "public, max-age=86400"})
+    safe = rec.get("content_type") if rec.get("content_type") in ("image/jpeg", "image/png", "image/webp") else "application/octet-stream"
+    return Response(content=data, media_type=safe,
+                    headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff",
+                             "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
 # ---------- Products ----------
@@ -576,6 +589,9 @@ async def delete_product(pid: str, user: CurrentUser):
 
 # ---------- Orders & payments ----------
 def public_base(request: Request) -> str:
+    fixed = (os.environ.get("PUBLIC_BASE_URL") or "").strip().rstrip("/")  # set in production: never trust the Host header
+    if fixed:
+        return fixed
     host = request.headers.get("x-forwarded-host") or request.headers.get("host")
     proto = request.headers.get("x-forwarded-proto", "https").split(",")[0]
     return f"{proto}://{host}"
@@ -758,9 +774,13 @@ async def payment_return(to: str = "", session_id: str = "", order_id: str = "",
     params = f"session_id={quote(session_id)}&kind={quote(kind)}&ref={quote(ref)}&order_id={quote(order_id)}" + ("&cancelled=1" if cancelled else "")
     target = f"{to}{'&' if '?' in to else '?'}{params}" if to else ""
     msg = "تم إلغاء الدفع" if cancelled else "تم إرسال الدفع، ارجع إلى تطبيق لعبتنا"
+    link = ""
+    if target:
+        js_target = json.dumps(target).replace("</", "<\\/")
+        link = f'<a style="color:#fff" href="{escape(target, quote=True)}">العودة للتطبيق</a><script>location.href={js_target}</script>'
     return f"""<!doctype html><html dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>لعبتنا</title></head><body style="background:#111;color:#E8D3A6;font-family:sans-serif;text-align:center;padding-top:30vh">
-<h2>{msg}</h2>{f'<a style="color:#fff" href="{target}">العودة للتطبيق</a><script>location.href={target!r}</script>' if target else ''}</body></html>"""
+<h2>{msg}</h2>{link}</body></html>"""
 
 
 @router.post("/webhook/stripe")
