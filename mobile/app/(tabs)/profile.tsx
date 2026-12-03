@@ -1,0 +1,163 @@
+import { useQuery } from "@tanstack/react-query";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+
+import { Activity, api, JoinRequest } from "@/src/api";
+import { useAuth } from "@/src/auth";
+import { ActivityCard } from "@/src/components/ActivityCard";
+import { formatAgo } from "@/src/hooks";
+import { makeStyles, useTheme } from "@/src/theme";
+import { Button, EmptyState, Icon, Loader, ROW, ScreenHeader, Segmented, Txt } from "@/src/ui";
+
+const STATUS = {
+  pending: { label: "قيد المراجعة", icon: "clock-outline" },
+  accepted: { label: "مقبول", icon: "check-circle" },
+  rejected: { label: "مرفوض", icon: "close-circle" },
+} as const;
+
+export default function Profile() {
+  const { user, logout } = useAuth();
+  const { colors } = useTheme();
+  const s = useStyles();
+  const [tab, setTab] = useState<"organized" | "joined" | "requests">("organized");
+  const q = useQuery({
+    queryKey: ["my-activities"],
+    queryFn: () => api<{ organized: Activity[]; joined: Activity[]; requests: JoinRequest[] }>("/me/activities"),
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      q.refetch();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
+
+  if (!user) return null;
+  const statusColor = { pending: colors.warning, accepted: colors.brand, rejected: colors.error };
+
+  return (
+    <View style={s.root}>
+      <ScreenHeader title="حسابي" />
+      <ScrollView
+        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}
+        refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brandPrimary} />}
+      >
+        <View style={s.profileCard}>
+          <View style={s.avatar}>
+            <Txt weight="bold" size={28} color={colors.onBrandTertiary}>
+              {user.name.slice(0, 1)}
+            </Txt>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt weight="bold" size={20} testID="profile-name">
+              {user.name}
+            </Txt>
+            <Txt size={13} color={colors.onSurfaceSecondary} testID="profile-email">
+              {user.email}
+            </Txt>
+          </View>
+        </View>
+
+        <View style={s.stats}>
+          {[
+            { k: "organized", n: q.data?.organized.length ?? 0, l: "نظّمتها" },
+            { k: "joined", n: q.data?.joined.length ?? 0, l: "انضممت لها" },
+            { k: "requests", n: q.data?.requests.filter((r) => r.status === "pending").length ?? 0, l: "طلبات معلقة" },
+          ].map((x) => (
+            <View key={x.k} style={s.stat} testID={`profile-stat-${x.k}`}>
+              <Txt weight="bold" size={22} color={colors.brand} style={{ textAlign: "center" }}>
+                {x.n}
+              </Txt>
+              <Txt size={12} color={colors.onSurfaceSecondary} style={{ textAlign: "center" }}>
+                {x.l}
+              </Txt>
+            </View>
+          ))}
+        </View>
+
+        <Segmented
+          testID="profile-tabs"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { key: "organized", label: "نظّمتها" },
+            { key: "joined", label: "انضممت" },
+            { key: "requests", label: "طلباتي" },
+          ]}
+        />
+
+        {q.isLoading ? (
+          <Loader />
+        ) : tab === "requests" ? (
+          q.data?.requests.length ? (
+            q.data.requests.map((r) => (
+              <Pressable key={r.id} testID={`my-request-${r.id}`} onPress={() => router.push(`/activity/${r.activity_id}`)} style={s.reqRow}>
+                <Icon name={STATUS[r.status].icon} size={24} color={statusColor[r.status]} />
+                <View style={{ flex: 1 }}>
+                  <Txt weight="semi" size={14} numberOfLines={1}>
+                    {r.activity_title}
+                  </Txt>
+                  <Txt size={11} color={colors.muted}>
+                    {formatAgo(r.created_at)}
+                  </Txt>
+                </View>
+                <Txt weight="bold" size={12} color={statusColor[r.status]} testID={`my-request-status-${r.id}`}>
+                  {STATUS[r.status].label}
+                </Txt>
+              </Pressable>
+            ))
+          ) : (
+            <EmptyState icon="send-clock-outline" title="لم ترسل أي طلبات بعد" testID="my-requests-empty" />
+          )
+        ) : (q.data?.[tab].length ?? 0) > 0 ? (
+          q.data![tab].map((a) => <ActivityCard key={a.id} a={a} testID={`profile-activity-${a.id}`} />)
+        ) : (
+          <EmptyState
+            testID="my-activities-empty"
+            icon={tab === "organized" ? "flag-outline" : "account-group-outline"}
+            title={tab === "organized" ? "لم تنظم أي فعالية بعد" : "لم تنضم لأي فعالية بعد"}
+          />
+        )}
+
+        <Button testID="logout-button" title="تسجيل الخروج" icon="logout" variant="danger" onPress={logout} style={{ marginTop: 8 }} />
+      </ScrollView>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  profileCard: {
+    flexDirection: ROW,
+    alignItems: "center",
+    gap: 16,
+    backgroundColor: c.surfaceSecondary,
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: c.brandTertiary,
+    borderWidth: 2,
+    borderColor: c.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stats: { flexDirection: ROW, gap: 8 },
+  stat: { flex: 1, backgroundColor: c.surfaceSecondary, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: c.border },
+  reqRow: {
+    flexDirection: ROW,
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: c.surfaceSecondary,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+}));

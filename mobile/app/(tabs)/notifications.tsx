@@ -1,0 +1,188 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { FlatList, Pressable, RefreshControl, View } from "react-native";
+
+import { api, JoinRequest, Notification } from "@/src/api";
+import { formatAgo, useUnread } from "@/src/hooks";
+import { makeStyles, useTheme } from "@/src/theme";
+import { useToast } from "@/src/toast";
+import { Button, EmptyState, Icon, IconName, Loader, ROW, ScreenHeader, Segmented, Txt } from "@/src/ui";
+
+const NOTIF_ICON: Record<string, IconName> = {
+  join_request: "account-plus",
+  request_accepted: "check-decagram",
+  request_rejected: "close-octagon",
+};
+
+export function RequestRow({ r }: { r: JoinRequest }) {
+  const { colors } = useTheme();
+  const s = useStyles();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const m = useMutation({
+    mutationFn: (action: "accept" | "reject") => api(`/requests/${r.id}/${action}`, { method: "POST" }),
+    onSuccess: (_d, action) => toast(action === "accept" ? `تم قبول ${r.user_name}` : `تم رفض ${r.user_name}`, action === "accept" ? "success" : "info"),
+    onError: (e: Error) => toast(e.message, "error"),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["requests"] });
+      qc.invalidateQueries({ queryKey: ["unread"] });
+      qc.invalidateQueries({ queryKey: ["activity", r.activity_id] });
+      qc.invalidateQueries({ queryKey: ["activities"] });
+    },
+  });
+  return (
+    <View style={s.card} testID={`request-row-${r.id}`}>
+      <View style={s.rowTop}>
+        <View style={s.avatar}>
+          <Txt weight="bold" size={16} color={colors.onBrandTertiary}>
+            {r.user_name.slice(0, 1)}
+          </Txt>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Txt weight="bold" size={15}>
+            {r.user_name}
+          </Txt>
+          <Pressable onPress={() => router.push(`/activity/${r.activity_id}`)} testID={`request-activity-link-${r.id}`}>
+            <Txt size={12} color={colors.onSurfaceSecondary} numberOfLines={1}>
+              يريد الانضمام إلى «{r.activity_title}» • {formatAgo(r.created_at)}
+            </Txt>
+          </Pressable>
+        </View>
+      </View>
+      <View style={{ flexDirection: ROW, gap: 8 }}>
+        <Button
+          testID={`request-accept-${r.id}`}
+          title="قبول"
+          icon="check"
+          small
+          style={{ flex: 1 }}
+          loading={m.isPending && m.variables === "accept"}
+          disabled={m.isPending}
+          onPress={() => m.mutate("accept")}
+        />
+        <Button
+          testID={`request-reject-${r.id}`}
+          title="رفض"
+          icon="close"
+          variant="danger"
+          small
+          style={{ flex: 1 }}
+          loading={m.isPending && m.variables === "reject"}
+          disabled={m.isPending}
+          onPress={() => m.mutate("reject")}
+        />
+      </View>
+    </View>
+  );
+}
+
+export default function Notifications() {
+  const { colors } = useTheme();
+  const s = useStyles();
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<"notifications" | "requests">("notifications");
+  const unread = useUnread();
+  const notifs = useQuery({ queryKey: ["notifications"], queryFn: () => api<Notification[]>("/notifications") });
+  const reqs = useQuery({ queryKey: ["requests", "incoming"], queryFn: () => api<JoinRequest[]>("/requests/incoming") });
+
+  useFocusEffect(
+    useCallback(() => {
+      notifs.refetch();
+      reqs.refetch();
+      // Opening the screen marks notifications as read; list keeps its dots until next refresh.
+      api("/notifications/read-all", { method: "POST" }).then(() => qc.invalidateQueries({ queryKey: ["unread"] }));
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
+
+  const active = tab === "notifications" ? notifs : reqs;
+
+  return (
+    <View style={s.root}>
+      <ScreenHeader title="الإشعارات" />
+      <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+        <Segmented
+          testID="notifications-tabs"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { key: "notifications", label: "الإشعارات" },
+            { key: "requests", label: "طلبات الانضمام", badge: unread.data?.pending_requests || reqs.data?.length || 0 },
+          ]}
+        />
+      </View>
+      {active.isLoading ? (
+        <Loader />
+      ) : tab === "notifications" ? (
+        <FlatList
+          testID="notifications-list"
+          data={notifs.data}
+          keyExtractor={(n) => n.id}
+          contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 8, paddingBottom: 24 }}
+          refreshControl={<RefreshControl refreshing={notifs.isRefetching} onRefresh={() => { notifs.refetch(); }} tintColor={colors.brandPrimary} />}
+          ListEmptyComponent={<EmptyState testID="notifications-empty" icon="bell-sleep-outline" title="لا توجد إشعارات حالياً" />}
+          renderItem={({ item }) => (
+            <Pressable
+              testID={`notification-${item.id}`}
+              onPress={() => {
+                if (item.type === "join_request") setTab("requests");
+                else if (item.activity_id) router.push(`/activity/${item.activity_id}`);
+              }}
+              style={({ pressed }) => [s.notif, !item.read && { borderColor: colors.brandSecondary }, pressed && { opacity: 0.8 }]}
+            >
+              <View style={[s.notifIcon, item.type === "request_rejected" && { backgroundColor: colors.surfaceTertiary }]}>
+                <Icon
+                  name={NOTIF_ICON[item.type] ?? "bell"}
+                  size={22}
+                  color={item.type === "request_rejected" ? colors.error : colors.brand}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Txt weight="bold" size={14}>
+                  {item.title}
+                </Txt>
+                <Txt size={13} color={colors.onSurfaceSecondary}>
+                  {item.body}
+                </Txt>
+                <Txt size={11} color={colors.muted}>
+                  {formatAgo(item.created_at)}
+                </Txt>
+              </View>
+              {!item.read && <View style={s.dot} />}
+            </Pressable>
+          )}
+        />
+      ) : (
+        <FlatList
+          testID="requests-list"
+          data={reqs.data}
+          keyExtractor={(r) => r.id}
+          contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 12, paddingBottom: 24 }}
+          refreshControl={<RefreshControl refreshing={reqs.isRefetching} onRefresh={() => { reqs.refetch(); }} tintColor={colors.brandPrimary} />}
+          ListEmptyComponent={<EmptyState testID="requests-empty" icon="account-clock-outline" title="لا توجد طلبات انضمام" subtitle="ستظهر هنا طلبات اللاعبين للانضمام إلى فعالياتك" />}
+          renderItem={({ item }) => <RequestRow r={item} />}
+        />
+      )}
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  card: { backgroundColor: c.surfaceSecondary, borderRadius: 20, borderWidth: 1, borderColor: c.border, padding: 16, gap: 12 },
+  rowTop: { flexDirection: ROW, alignItems: "center", gap: 12 },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  notif: {
+    flexDirection: ROW,
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: c.surfaceSecondary,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+    padding: 12,
+  },
+  notifIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.brand },
+}));

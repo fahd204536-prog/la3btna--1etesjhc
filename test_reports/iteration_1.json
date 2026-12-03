@@ -1,0 +1,44 @@
+{
+  "summary": "Backend: 12/12 pytest tests pass (auth register/login/me, games=6, regions=13/151, activity filters game/region/city/mode, create in-person/remote validation, join dup/full/self blocked, accept/reject incl. accept-beyond-max 400, notifications/unread/read-all, me/activities). Mobile E2E at 390x844 passed: login, session persists after reload on tabs, RTL with Explore rightmost, game chip + region->governorate filters, map with 9 Leaflet pins, join -> toast + 'طلبك قيد المراجعة', organizer badge + 'طلبات الانضمام' accept -> 2/4, player gets 'تم قبول طلبك' and 'مقبول' in profile, reject path with new signup (inline reject from activity details) -> 'تم رفض طلبك' + 'مرفوض' + 'أعد الطلب' CTA, create in-person (map iframe tap sets create-pin-coords) and remote (platform), both show in Explore, logout. One HIGH bug: reloading or deep-linking /activity/{id} shows a spinner that never stops.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/activities/{id}/join", "issue": "Two join requests sent at the same moment can both pass the find_one check. The unique index then raises DuplicateKeyError, which comes back as an unhandled 500. Catch DuplicateKeyError and return 400."},
+      {"endpoint": "POST /api/activities/{id}/join", "issue": "Joining a past activity is allowed (starts_at is not checked). The list endpoint still shows activities up to 3h after start."},
+      {"endpoint": "POST /api/auth/login", "issue": "There is no brute-force lockout (playbook item 4). Auth uses Bearer tokens with no cookies, so CORS '*' with allow_credentials=False is acceptable."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "app/activity/[id].tsx", "issue": "Reloading the page or opening /activity/{id} by deep link while logged in shows a spinner that never stops (still spinning after 25s). The first GET /api/activities/{id} goes out before loadToken() finishes, so it is sent without Authorization and gets a 401. No successful refetch happens afterwards. The screen is outside the (tabs) auth gate.", "testID": "activity-participants-count", "priority": "HIGH"},
+      {"component": "create.tsx validation errors", "issue": "Error texts (create-error-region/city/pin/...) stay on screen after the user fixes the field. They only clear on the next submit.", "testID": "create-error-region", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Tab badge", "issue": "The notifications tab badge is count + pending_requests. Every join request creates both an unread notification and a pending request, so each one is counted twice (organizer saw 6). Opening the tab marks notifications read, and the badge then drops to the pending count.", "affected_testIDs": ["tab-notifications"]},
+      {"flow": "Tabs layout", "issue": "useUnread() runs in (tabs)/_layout before the user is resolved. This can send an unauthenticated /notifications/unread-count request (wasted 401).", "affected_testIDs": []}
+    ],
+    "design_issues": [
+      {"screen": "Create", "issues": ["Time chips are 36px tall, below the 44px minimum touch target"]},
+      {"screen": "Auth", "issues": ["On a cold first load the logo card is empty for about 1-2s before the image appears (it loads correctly after that)"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_leabatna_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "HIGH: Gate non-tab routes (activity/[id]) on auth readiness: render Loader while user===null, redirect to /auth when user===false, or set enabled: !!user on the queries. This fixes the endless spinner on reload or deep link.",
+    "Fix the double-counted notifications badge: use count only, or exclude join_request notifications from the count.",
+    "Catch DuplicateKeyError in request_join and return 400.",
+    "Optional: block joining activities whose start time has passed; clear each field's error when it changes; make time chips at least 44px tall."
+  ],
+  "critical_code_review_comments": [
+    "server.py get_current_user calls ObjectId(payload['sub']) without validating it first (only matters for tokens it signed itself, so low risk).",
+    "The QueryClient uses default options. Consider retry rules for 401s and a global staleTime."
+  ],
+  "updated_files": ["/app/backend/tests/test_leabatna_api.py (new)"],
+  "success_rate": {"backend": "100%", "frontend": "95% (one HIGH bug: reload or deep link on activity details)"},
+  "seed_data_creation": "Created TEST_ users via register (test_*@example.com). Deleted the TEST activities I created by id (TEST_remote, TEST_inperson, TEST_UI_InPerson, TEST_UI_Remote) along with their join requests and notifications. Changes left on seed data from the requested E2E flow: player@leabatna.com was accepted into the seed activity 'جلسة بلوت ودية' (now 2/4), and TEST_Rejectee has a rejected request on 'بادل زوجي - مستوى متوسط'. The pytest loop creates a TEST_inperson activity on each run; there is no delete endpoint.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest /app/backend/tests/test_leabatna_api.py. The UI uses testIDs such as activity-card-{id}, request-accept-{id}, request-reject-{id}, notifications-tabs-requests, profile-tabs-requests, explore-region-filter-option-N, create-*-select-option-N and create-mode-remote. To set the map pin, page.mouse.click inside the create-map-picker bounding box (it is a Leaflet iframe). Retest a reload on /activity/{id}.",
+  "rca_of_issue": "Activity details reload: AuthProvider loads the token asynchronously in useEffect. The activity/[id] screen is a sibling of (tabs) in the root Stack and is not wrapped by the auth gate, so its useQuery fires right away while token=null. It gets a 401, and api() skips onUnauthorized because token is null. No successful refetch follows, so the screen stays on the Loader. Repro: log in, open an activity, press browser reload. Fix: wait for auth before rendering the Stack routes, or add enabled: !!user."
+}

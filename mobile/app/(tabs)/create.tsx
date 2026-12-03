@@ -1,0 +1,376 @@
+import { useQueryClient } from "@tanstack/react-query";
+import dayjs from "dayjs";
+import { router } from "expo-router";
+import { useMemo, useState } from "react";
+import { Pressable, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+
+import { Activity, api } from "@/src/api";
+import LeafletMap from "@/src/components/LeafletMap";
+import { SelectField } from "@/src/components/SelectField";
+import { RIYADH, useGames, useRegions } from "@/src/hooks";
+import { makeStyles, useTheme } from "@/src/theme";
+import { useToast } from "@/src/toast";
+import { Button, Chip, FONT, GameIcon, HScroll, Icon, ROW, ScreenHeader, Segmented, Txt } from "@/src/ui";
+
+const DAYS = Array.from({ length: 21 }, (_, i) => dayjs().startOf("day").add(i, "day"));
+const TIMES = Array.from({ length: 36 }, (_, i) => ({ h: 6 + Math.floor(i / 2), m: (i % 2) * 30 })).filter((t) => t.h < 24);
+
+const initial = {
+  game: "",
+  title: "",
+  description: "",
+  mode: "in_person" as "in_person" | "remote",
+  region: "",
+  city: "",
+  district: "",
+  platform: "",
+  pin: null as { lat: number; lng: number } | null,
+  day: 0,
+  time: -1,
+  max: 4,
+};
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <Txt weight="bold" size={16}>
+        {title}
+      </Txt>
+      {children}
+    </View>
+  );
+}
+
+export default function Create() {
+  const { colors } = useTheme();
+  const s = useStyles();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { data: games } = useGames();
+  const { data: regions } = useRegions();
+  const [f, setF] = useState(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const set = <K extends keyof typeof initial>(k: K, v: (typeof initial)[K]) => {
+    setF((p) => ({ ...p, [k]: v }));
+    const ek = k === "day" ? "time" : k === "game" || k === "title" || k === "pin" || k === "platform" || k === "time" ? k : null;
+    if (ek && errors[ek]) setErrors(({ [ek]: _, ...rest }) => rest);
+  };
+
+  const region = regions?.find((r) => r.name === f.region);
+  const city = region?.cities.find((c) => c.name === f.city);
+  const mapCenter = useMemo(() => (city ? { lat: city.lat, lng: city.lng } : RIYADH), [city]);
+
+  const validate = () => {
+    const e: Record<string, string> = {};
+    if (!f.game) e.game = "اختر اللعبة";
+    if (f.title.trim().length < 3) e.title = "العنوان 3 أحرف على الأقل";
+    if (f.mode === "in_person") {
+      if (!f.region) e.region = "اختر المنطقة";
+      if (!f.city) e.city = "اختر المحافظة / المدينة";
+      if (!f.pin) e.pin = "اضغط على الخريطة لتحديد موقع الملعب";
+    } else if (!f.platform.trim()) e.platform = "اكتب المنصة أو طريقة التواصل";
+    if (f.time < 0) e.time = "اختر الوقت";
+    else {
+      const t = TIMES[f.time];
+      if (DAYS[f.day].hour(t.h).minute(t.m).isBefore(dayjs())) e.time = "الوقت المختار مضى";
+    }
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const submit = async () => {
+    if (!validate()) return toast("أكمل الحقول المطلوبة", "error");
+    const t = TIMES[f.time];
+    setSaving(true);
+    try {
+      const a = await api<Activity>("/activities", {
+        method: "POST",
+        body: {
+          game_key: f.game,
+          title: f.title.trim(),
+          description: f.description.trim(),
+          mode: f.mode,
+          region: f.region,
+          city: f.city,
+          district: f.district.trim(),
+          lat: f.pin?.lat ?? null,
+          lng: f.pin?.lng ?? null,
+          platform: f.platform.trim(),
+          starts_at: DAYS[f.day].hour(t.h).minute(t.m).toISOString(),
+          max_participants: f.max,
+        },
+      });
+      qc.invalidateQueries({ queryKey: ["activities"] });
+      qc.invalidateQueries({ queryKey: ["my-activities"] });
+      toast("تم إنشاء الفعالية بنجاح");
+      setF(initial);
+      setErrors({});
+      router.push(`/activity/${a.id}`);
+    } catch (e: any) {
+      toast(e.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const Err = ({ k }: { k: string }) =>
+    errors[k] ? (
+      <Txt size={12} color={colors.error} testID={`create-error-${k}`}>
+        {errors[k]}
+      </Txt>
+    ) : null;
+
+  return (
+    <View style={s.root}>
+      <ScreenHeader title="إنشاء فعالية" subtitle="اجمع فريقك وحدد الموعد" />
+      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+        <Section title="اللعبة">
+          <View style={s.gameGrid}>
+            {(games ?? []).map((g) => {
+              const active = f.game === g.key;
+              return (
+                <Pressable
+                  key={g.key}
+                  testID={`create-game-${g.key}`}
+                  onPress={() => set("game", g.key)}
+                  style={[s.gameTile, active && { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary }]}
+                >
+                  <GameIcon icon={g.icon} size={40} />
+                  <Txt weight="semi" size={12} style={{ textAlign: "center" }} numberOfLines={2} color={active ? colors.brand : colors.onSurface}>
+                    {g.name}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Err k="game" />
+        </Section>
+
+        <Section title="التفاصيل">
+          <TextInput
+            testID="create-title-input"
+            placeholder="عنوان الفعالية (مثال: خماسي مسائي)"
+            placeholderTextColor={colors.muted}
+            value={f.title}
+            onChangeText={(v) => set("title", v)}
+            style={s.input}
+            maxLength={80}
+          />
+          <Err k="title" />
+          <TextInput
+            testID="create-description-input"
+            placeholder="وصف (اختياري): المستوى، التكلفة، ملاحظات..."
+            placeholderTextColor={colors.muted}
+            value={f.description}
+            onChangeText={(v) => set("description", v)}
+            style={[s.input, { height: 96, paddingTop: 12, textAlignVertical: "top" }]}
+            multiline
+            maxLength={500}
+          />
+        </Section>
+
+        <Section title="نوع الفعالية">
+          <Segmented
+            testID="create-mode"
+            value={f.mode}
+            onChange={(v) => set("mode", v)}
+            options={[
+              { key: "in_person", label: "حضوري" },
+              { key: "remote", label: "عن بُعد" },
+            ]}
+          />
+        </Section>
+
+        {f.mode === "in_person" ? (
+          <Section title="الموقع">
+            <SelectField
+              testID="create-region-select"
+              label="المنطقة"
+              placeholder="اختر المنطقة"
+              value={f.region}
+              options={(regions ?? []).map((r) => ({ value: r.name, label: r.name }))}
+              onChange={(v) => {
+                setF((p) => ({ ...p, region: v, city: "", district: "", pin: null }));
+                setErrors(({ region: _r, ...rest }) => rest);
+              }}
+            />
+            <Err k="region" />
+            <SelectField
+              testID="create-city-select"
+              label="المحافظة / المدينة"
+              placeholder={region ? "اختر المحافظة" : "اختر المنطقة أولاً"}
+              disabled={!region}
+              value={f.city}
+              options={(region?.cities ?? []).map((c) => ({ value: c.name, label: c.name }))}
+              onChange={(v) => {
+                setF((p) => ({ ...p, city: v, district: "", pin: null }));
+                setErrors(({ city: _c, ...rest }) => rest);
+              }}
+            />
+            <Err k="city" />
+            {city && city.districts.length > 0 ? (
+              <SelectField
+                testID="create-district-select"
+                label="الحي"
+                placeholder="اختر الحي"
+                value={f.district}
+                options={city.districts.map((d) => ({ value: d, label: d }))}
+                onChange={(v) => set("district", v)}
+              />
+            ) : (
+              <View style={{ gap: 6 }}>
+                <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
+                  الحي
+                </Txt>
+                <TextInput
+                  testID="create-district-input"
+                  placeholder="اسم الحي (اختياري)"
+                  placeholderTextColor={colors.muted}
+                  value={f.district}
+                  onChangeText={(v) => set("district", v)}
+                  style={s.input}
+                />
+              </View>
+            )}
+            <View style={{ gap: 6 }}>
+              <View style={{ flexDirection: ROW, alignItems: "center", gap: 6 }}>
+                <Icon name="map-marker-radius" size={18} color={colors.brand} />
+                <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
+                  {f.pin ? "تم تحديد الموقع — اضغط لتغييره" : "اضغط على الخريطة لتحديد موقع الملعب"}
+                </Txt>
+              </View>
+              <LeafletMap
+                testID="create-map-picker"
+                style={s.map}
+                center={mapCenter}
+                zoom={city ? 12 : 10}
+                picker
+                picked={f.pin}
+                onPick={(p) => set("pin", p)}
+              />
+              {f.pin && (
+                <Txt size={11} color={colors.muted} testID="create-pin-coords">
+                  {f.pin.lat.toFixed(5)}, {f.pin.lng.toFixed(5)}
+                </Txt>
+              )}
+              <Err k="pin" />
+            </View>
+          </Section>
+        ) : (
+          <Section title="المنصة">
+            <TextInput
+              testID="create-platform-input"
+              placeholder="مثال: PlayStation Network، Discord، رابط الغرفة..."
+              placeholderTextColor={colors.muted}
+              value={f.platform}
+              onChangeText={(v) => set("platform", v)}
+              style={s.input}
+            />
+            <Err k="platform" />
+          </Section>
+        )}
+
+        <Section title="التاريخ والوقت">
+          <HScroll contentContainerStyle={s.hRow}>
+            {DAYS.map((d, i) => {
+              const active = f.day === i;
+              return (
+                <Pressable key={i} testID={`create-day-${i}`} onPress={() => set("day", i)} style={[s.dayTile, active && s.tileActive]}>
+                  <Txt size={11} color={active ? colors.brand : colors.onSurfaceSecondary} style={{ textAlign: "center" }}>
+                    {i === 0 ? "اليوم" : i === 1 ? "غداً" : d.format("dddd")}
+                  </Txt>
+                  <Txt weight="bold" size={18} color={active ? colors.brand : colors.onSurface} style={{ textAlign: "center" }}>
+                    {d.format("D")}
+                  </Txt>
+                  <Txt size={10} color={colors.muted} style={{ textAlign: "center" }}>
+                    {d.format("MMM")}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </HScroll>
+          <HScroll contentContainerStyle={s.hRow}>
+            {TIMES.map((t, i) => (
+              <Chip key={i} testID={`create-time-${i}`} label={dayjs().hour(t.h).minute(t.m).format("h:mm A")} selected={f.time === i} onPress={() => set("time", i)} />
+            ))}
+          </HScroll>
+          <Err k="time" />
+        </Section>
+
+        <Section title="عدد اللاعبين (يشمل المنظم)">
+          <View style={s.stepper}>
+            <Pressable testID="create-max-decrease" onPress={() => set("max", Math.max(2, f.max - 1))} style={s.stepBtn}>
+              <Icon name="minus" size={22} color={colors.onSurface} />
+            </Pressable>
+            <Txt weight="bold" size={28} testID="create-max-value" style={{ minWidth: 60, textAlign: "center" }}>
+              {f.max}
+            </Txt>
+            <Pressable testID="create-max-increase" onPress={() => set("max", Math.min(100, f.max + 1))} style={s.stepBtn}>
+              <Icon name="plus" size={22} color={colors.onSurface} />
+            </Pressable>
+          </View>
+        </Section>
+
+        <Button testID="create-submit-button" title="نشر الفعالية" icon="rocket-launch-outline" loading={saving} onPress={submit} style={{ marginTop: 8 }} />
+      </KeyboardAwareScrollView>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  content: { padding: 16, gap: 24, paddingBottom: 32 },
+  gameGrid: { flexDirection: ROW, flexWrap: "wrap", gap: 8 },
+  gameTile: {
+    width: "31.5%",
+    minHeight: 104,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    padding: 8,
+  },
+  input: {
+    minHeight: 52,
+    borderRadius: 12,
+    backgroundColor: c.surfaceTertiary,
+    borderWidth: 1,
+    borderColor: c.border,
+    paddingHorizontal: 14,
+    color: c.onSurface,
+    fontFamily: FONT.regular,
+    fontSize: 15,
+    textAlign: "right",
+  },
+  map: { height: 260, borderRadius: 12, borderWidth: 1, borderColor: c.border },
+  hRow: { gap: 8, flexDirection: ROW, paddingVertical: 2 },
+  dayTile: {
+    width: 64,
+    height: 76,
+    flexShrink: 0,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tileActive: { borderColor: c.brandPrimary, backgroundColor: c.brandTertiary },
+  stepper: {
+    flexDirection: ROW,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 24,
+    backgroundColor: c.surfaceSecondary,
+    borderRadius: 12,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  stepBtn: { width: 48, height: 48, borderRadius: 12, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
+}));

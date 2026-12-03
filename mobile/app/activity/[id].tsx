@@ -1,0 +1,243 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LinearGradient } from "expo-linear-gradient";
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback } from "react";
+import { RefreshControl, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ActivityDetail, api, JoinRequest } from "@/src/api";
+import { useAuth } from "@/src/auth";
+import LeafletMap from "@/src/components/LeafletMap";
+import { formatWhen, useGames } from "@/src/hooks";
+import { makeStyles, useTheme } from "@/src/theme";
+import { useToast } from "@/src/toast";
+import { Button, EmptyState, GameIcon, Icon, IconName, Loader, ROW, ScreenHeader, Txt } from "@/src/ui";
+import { RequestRow } from "../(tabs)/notifications";
+
+function InfoRow({ icon, label, value, testID }: { icon: IconName; label: string; value: string; testID?: string }) {
+  const { colors } = useTheme();
+  const s = useStyles();
+  return (
+    <View style={s.infoRow}>
+      <View style={s.infoIcon}>
+        <Icon name={icon} size={20} color={colors.brand} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Txt size={12} color={colors.muted}>
+          {label}
+        </Txt>
+        <Txt weight="semi" size={15} testID={testID}>
+          {value}
+        </Txt>
+      </View>
+    </View>
+  );
+}
+
+export default function ActivityScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { colors } = useTheme();
+  const s = useStyles();
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const { data: games } = useGames();
+  const q = useQuery({ queryKey: ["activity", id], queryFn: () => api<ActivityDetail>(`/activities/${id}`), enabled: !!user });
+  const isOrg = !!q.data?.is_organizer;
+  const reqs = useQuery({
+    queryKey: ["requests", "activity", id],
+    queryFn: () => api<JoinRequest[]>(`/requests/incoming?activity_id=${id}`),
+    enabled: isOrg,
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      q.refetch();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
+
+  const join = useMutation({
+    mutationFn: () => api(`/activities/${id}/join`, { method: "POST" }),
+    onSuccess: () => toast("تم إرسال طلب الانضمام للمنظم"),
+    onError: (e: Error) => toast(e.message, "error"),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["activity", id] });
+      qc.invalidateQueries({ queryKey: ["my-activities"] });
+    },
+  });
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
+
+  if (!user) return <Redirect href="/auth" />;
+  if (q.isLoading) return <View style={s.root}><Loader /></View>;
+  if (!q.data)
+    return (
+      <View style={s.root}>
+        <ScreenHeader title="الفعالية" onBack={back} />
+        <EmptyState testID="activity-error" icon="alert-circle-outline" title="تعذر تحميل الفعالية" subtitle={(q.error as Error)?.message} />
+      </View>
+    );
+
+  const a = q.data;
+  const game = games?.find((g) => g.key === a.game_key);
+  const remote = a.mode === "remote";
+  const pct = Math.min(1, a.participants_count / a.max_participants);
+
+  let cta: { title: string; disabled: boolean; icon: IconName; variant?: "primary" | "secondary" } = {
+    title: "طلب انضمام",
+    disabled: false,
+    icon: "account-plus",
+  };
+  if (a.is_organizer) cta = { title: "أنت منظم هذه الفعالية", disabled: true, icon: "crown", variant: "secondary" };
+  else if (a.is_participant) cta = { title: "أنت مشارك ✓", disabled: true, icon: "check-circle", variant: "secondary" };
+  else if (a.my_request_status === "pending") cta = { title: "طلبك قيد المراجعة", disabled: true, icon: "clock-outline", variant: "secondary" };
+  else if (new Date(a.starts_at).getTime() < Date.now()) cta = { title: "انتهى موعد الفعالية", disabled: true, icon: "calendar-remove", variant: "secondary" };
+  else if (a.is_full) cta = { title: "الفعالية مكتملة", disabled: true, icon: "lock", variant: "secondary" };
+  else if (a.my_request_status === "rejected") cta = { title: "تم رفض طلبك — أعد الطلب", disabled: false, icon: "refresh" };
+
+  return (
+    <View style={s.root}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
+        refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brandPrimary} />}
+      >
+        <LinearGradient colors={[colors.brandTertiary, colors.surface]} style={{ paddingBottom: 16 }}>
+          <ScreenHeader title="" onBack={back} transparent />
+          <View style={s.hero}>
+            <GameIcon icon={game?.icon} size={64} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flexDirection: ROW, gap: 6 }}>
+                <View style={s.tag}>
+                  <Txt weight="semi" size={11} color={colors.brand}>
+                    {game?.name}
+                  </Txt>
+                </View>
+                <View style={[s.tag, remote && { borderColor: colors.info }]}>
+                  <Txt weight="semi" size={11} color={remote ? colors.info : colors.brand}>
+                    {remote ? "عن بُعد" : "حضوري"}
+                  </Txt>
+                </View>
+              </View>
+              <Txt weight="bold" size={22} testID="activity-title" style={{ lineHeight: 34 }}>
+                {a.title}
+              </Txt>
+            </View>
+          </View>
+        </LinearGradient>
+
+        <View style={{ paddingHorizontal: 16, gap: 16 }}>
+          {a.description ? (
+            <Txt size={14} color={colors.onSurfaceSecondary} testID="activity-description">
+              {a.description}
+            </Txt>
+          ) : null}
+
+          <View style={s.card}>
+            <InfoRow icon="calendar-clock" label="الموعد" value={formatWhen(a.starts_at)} testID="activity-when" />
+            <InfoRow icon="crown-outline" label="المنظم" value={a.organizer_name} testID="activity-organizer" />
+            {remote ? (
+              <InfoRow icon="monitor" label="المنصة / ملاحظات" value={a.platform || "أونلاين"} testID="activity-platform" />
+            ) : (
+              <InfoRow icon="map-marker-outline" label="الموقع" value={[a.region, a.city, a.district].filter(Boolean).join(" ← ")} testID="activity-location" />
+            )}
+          </View>
+
+          {!remote && a.lat != null && a.lng != null && (
+            <LeafletMap
+              testID="activity-map"
+              style={s.map}
+              center={{ lat: a.lat, lng: a.lng }}
+              zoom={14}
+              pins={[{ id: a.id, lat: a.lat, lng: a.lng, label: a.title }]}
+            />
+          )}
+
+          <View style={s.card}>
+            <View style={{ flexDirection: ROW, alignItems: "center", justifyContent: "space-between" }}>
+              <Txt weight="bold" size={16}>
+                اللاعبون
+              </Txt>
+              <Txt weight="bold" size={18} color={a.is_full ? colors.warning : colors.brand} testID="activity-participants-count">
+                {a.participants_count}/{a.max_participants}
+              </Txt>
+            </View>
+            <View style={s.track}>
+              <View style={[s.fill, { width: `${pct * 100}%`, backgroundColor: a.is_full ? colors.warning : colors.brandPrimary }]} />
+            </View>
+            {a.players.map((p) => (
+              <View key={p.id} style={s.player} testID={`activity-player-${p.id}`}>
+                <View style={s.avatar}>
+                  <Txt weight="bold" size={14} color={colors.onBrandTertiary}>
+                    {p.name.slice(0, 1)}
+                  </Txt>
+                </View>
+                <Txt weight="semi" size={14} style={{ flex: 1 }}>
+                  {p.name}
+                </Txt>
+                {p.is_organizer && (
+                  <Txt size={11} color={colors.brand}>
+                    المنظم
+                  </Txt>
+                )}
+              </View>
+            ))}
+          </View>
+
+          {isOrg && (
+            <View style={{ gap: 12 }} testID="activity-join-requests">
+              <Txt weight="bold" size={16}>
+                طلبات الانضمام {reqs.data?.length ? `(${reqs.data.length})` : ""}
+              </Txt>
+              {reqs.data?.length ? (
+                reqs.data.map((r) => <RequestRow key={r.id} r={r} />)
+              ) : (
+                <Txt size={13} color={colors.muted}>
+                  لا توجد طلبات معلقة
+                </Txt>
+              )}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
+        <Button
+          testID="activity-join-button"
+          title={cta.title}
+          icon={cta.icon}
+          variant={cta.variant}
+          disabled={cta.disabled}
+          loading={join.isPending}
+          onPress={() => join.mutate()}
+        />
+      </View>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  hero: { flexDirection: ROW, alignItems: "center", gap: 16, paddingHorizontal: 16 },
+  tag: { borderWidth: 1, borderColor: c.brandSecondary, borderRadius: 999, paddingHorizontal: 10, height: 24, justifyContent: "center" },
+  card: { backgroundColor: c.surfaceSecondary, borderRadius: 20, borderWidth: 1, borderColor: c.border, padding: 16, gap: 14 },
+  infoRow: { flexDirection: ROW, alignItems: "center", gap: 12 },
+  infoIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  map: { height: 180, borderRadius: 20, borderWidth: 1, borderColor: c.border },
+  track: { height: 8, borderRadius: 4, backgroundColor: c.surfaceTertiary, overflow: "hidden", flexDirection: ROW },
+  fill: { height: 8, borderRadius: 4 },
+  player: { flexDirection: ROW, alignItems: "center", gap: 10 },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  footer: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    backgroundColor: c.surface,
+    borderTopWidth: 1,
+    borderTopColor: c.border,
+  },
+}));

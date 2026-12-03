@@ -1,0 +1,77 @@
+import { Redirect, Tabs } from "expo-router";
+import { NativeTabs } from "expo-router/unstable-native-tabs";
+import { I18nManager, Platform } from "react-native";
+
+import { useAuth } from "@/src/auth";
+import { useUnread } from "@/src/hooks";
+import { colors } from "@/src/theme";
+import { FONT, Icon, IconName, Loader } from "@/src/ui";
+
+export const unstable_settings = { initialRouteName: "index" };
+
+const isIOS26 = Platform.OS === "ios" && parseInt(String(Platform.Version), 10) >= 26;
+
+const TABS: { name: string; title: string; icon: IconName; sf: string }[] = [
+  { name: "index", title: "استكشف", icon: "compass-outline", sf: "safari" },
+  { name: "create", title: "إنشاء", icon: "plus-circle-outline", sf: "plus.circle" },
+  { name: "notifications", title: "الإشعارات", icon: "bell-outline", sf: "bell" },
+  { name: "profile", title: "حسابي", icon: "account-outline", sf: "person.crop.circle" },
+];
+
+export default function TabsLayout() {
+  const { user } = useAuth();
+  const { data } = useUnread();
+  const badge = data?.count ?? 0;
+
+  if (user === null) return <Loader />;
+  if (!user) return <Redirect href="/auth" />;
+
+  if (isIOS26) {
+    return (
+      <NativeTabs tintColor={colors.brandPrimary}>
+        {TABS.map((t) => (
+          <NativeTabs.Trigger key={t.name} name={t.name}>
+            <NativeTabs.Trigger.Icon sf={t.sf as any} />
+            <NativeTabs.Trigger.Label>{t.title}</NativeTabs.Trigger.Label>
+            {t.name === "notifications" && badge > 0 ? <NativeTabs.Trigger.Badge>{String(badge)}</NativeTabs.Trigger.Badge> : null}
+          </NativeTabs.Trigger>
+        ))}
+      </NativeTabs>
+    );
+  }
+
+  // Classic tabs render left-to-right; reverse when the native layout is LTR so "استكشف" sits on the right.
+  const ordered = I18nManager.isRTL ? TABS : [...TABS].reverse();
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.brandPrimary,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarStyle: {
+          backgroundColor: colors.surfaceSecondary,
+          borderTopColor: colors.border,
+          ...(Platform.OS === "web" ? { height: 64 } : {}),
+        },
+        tabBarItemStyle: { alignSelf: "center" },
+        tabBarLabelStyle: { fontFamily: FONT.semi, fontSize: 11 },
+        sceneStyle: { backgroundColor: colors.surface },
+      }}
+    >
+      {ordered.map((t) => (
+        <Tabs.Screen
+          key={t.name}
+          name={t.name}
+          options={{
+            title: t.title,
+            tabBarButtonTestID: `tab-${t.name}`,
+            tabBarIcon: ({ color, size }) => <Icon name={t.icon} size={size} color={color} />,
+            ...(t.name === "notifications" && badge > 0
+              ? { tabBarBadge: badge, tabBarBadgeStyle: { backgroundColor: colors.brandPrimary, color: colors.onBrandPrimary, fontFamily: FONT.bold, fontSize: 10 } }
+              : {}),
+          }}
+        />
+      ))}
+    </Tabs>
+  );
+}

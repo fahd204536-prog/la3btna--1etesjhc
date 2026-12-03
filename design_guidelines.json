@@ -1,0 +1,180 @@
+{
+  "app_name": "لعبتنا (Leabatna)",
+  "personality": "7 Dark-First Utility DARK",
+  "personality_one_liner": "A high-contrast, athletic command center with neon energy, designed for fast matchmaking and tactical clarity.",
+  "color": {
+    "surface": "#09090B",
+    "onSurface": "#FAFAFA",
+    "surfaceSecondary": "#18181B",
+    "onSurfaceSecondary": "#A1A1AA",
+    "surfaceTertiary": "#27272A",
+    "onSurfaceTertiary": "#D4D4D8",
+    "surfaceInverse": "#FAFAFA",
+    "onSurfaceInverse": "#09090B",
+    "brand": "#00FF66",
+    "brandPrimary": "#00E65B",
+    "onBrandPrimary": "#000000",
+    "brandSecondary": "#00B347",
+    "onBrandSecondary": "#000000",
+    "brandTertiary": "#003314",
+    "onBrandTertiary": "#00FF66",
+    "success": "#10B981",
+    "onSuccess": "#FFFFFF",
+    "warning": "#F59E0B",
+    "onWarning": "#000000",
+    "error": "#EF4444",
+    "onError": "#FFFFFF",
+    "info": "#3B82F6",
+    "onInfo": "#FFFFFF",
+    "border": "#27272A",
+    "borderStrong": "#3F3F46",
+    "divider": "#27272A",
+    "muted": "#71717A"
+  },
+  "typography": {
+    "displayFontFamily": "Cairo",
+    "textFontFamily": "Cairo",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Generous spacing around touch targets to prevent misclicks during active states. Safe area clearance is critical. Ensure RTL alignment padding behaves correctly (e.g. paddingRight for leading elements).",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 6,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow_tier": "0",
+  "navigation": "bottom_tabs",
+  "icon_set": "Phosphor",
+  "glassmorphism": {
+    "enabled": true,
+    "do's": [
+      "Bottom tab bar background to prevent completely blocking scrollable content underneath.",
+      "Sticky 'Join Request' action bar at the bottom of the Activity Detail screen."
+    ],
+    "dont's": [
+      "Do not use glass on dense data cards or forms. Utility and readability come first."
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Auth",
+      "purpose": "Onboard players into the Leabatna platform quickly with a high-energy gaming vibe.",
+      "states": {
+        "loading": "Spinner overlaid on the neon abstract hero.",
+        "empty": "N/A",
+        "error": "Error toast using standard error token below the input fields."
+      },
+      "layout": "Full-bleed background image with top-down gradient scrim (transparent to surface). Large 'لعبتنا' title and slogan. Single column form for Login/Signup. Sticky primary CTA."
+    },
+    {
+      "name": "Explore (استكشف)",
+      "purpose": "Feed of available matches and sports activities with quick filtering and a map toggle.",
+      "states": {
+        "loading": "Skeleton loading for activity cards.",
+        "empty": "Illustration of a sports field/controller with 'لا توجد فعاليات قريبة، كن أول من ينشئ فعالية!' (No nearby activities, be the first to create one!)",
+        "error": "Message: 'تعذر تحميل الفعاليات' with a retry button."
+      },
+      "layout": "Sticky top glass header containing game filter chips (Football, Padel, Baloot, etc.) and city/region dropdown. Main content is a vertical list of Activity Cards. Each card has a neon-tinted game icon container, title, time, participants count, and location. Floating Action Button (FAB) anchored bottom-left (due to RTL) for 'Map View' toggle."
+    },
+    {
+      "name": "Map View (خريطة)",
+      "purpose": "Leaflet-based webview showing activity pins on a dark-themed map.",
+      "states": {
+        "loading": "Centered spinner over dark map placeholder.",
+        "empty": "Map centered on default location with no pins.",
+        "error": "Retry loading map."
+      },
+      "layout": "Full screen map. Absolute positioned back button and filter chips overlaid at the top. Pins use the neon brand color. Tapping a pin brings up a Bottom Sheet with a quick summary card of the activity."
+    },
+    {
+      "name": "Activity Details",
+      "purpose": "Deep dive into an activity, showing location, time, organizer, and allowing users to send a join request.",
+      "states": {
+        "loading": "Skeleton cover image and text blocks.",
+        "empty": "N/A",
+        "error": "Failed to load activity details."
+      },
+      "layout": "Hero image at the top with top-to-bottom gradient scrim. Title and Game Type badge overlaid on the scrim bottom. Below: Organizer profile row, Date/Time row, Location row (mini map preview), Participant progress bar (e.g. 3/4 joined). Sticky glass footer at the bottom with a full-width 'طلب انضمام' (Join Request) button."
+    },
+    {
+      "name": "Create Activity (إنشاء)",
+      "purpose": "Multi-step or long scrolling form to set up a new match/game.",
+      "states": {
+        "loading": "Button shows loading spinner on submission.",
+        "empty": "N/A",
+        "error": "Inline validation errors below inputs in red."
+      },
+      "layout": "Standard single-column form. Sections: 1. Game Type (grid of selectable game icons). 2. Mode (In-person / Remote toggle). 3. Date & Time picker. 4. Location (Region/City/District dropdowns + Map pin picker button). 5. Max Participants counter. Sticky submit button at the bottom."
+    },
+    {
+      "name": "Join Requests & Notifications (الإشعارات)",
+      "purpose": "Manage incoming requests to your activities and view system notifications.",
+      "states": {
+        "loading": "Skeleton list rows.",
+        "empty": "'لا توجد إشعارات حالياً' (No notifications right now).",
+        "error": "Failed to load notifications."
+      },
+      "layout": "Top segmented control (Requests / Notifications). Requests tab: List of users wanting to join your activity with quick 'Accept' (BrandPrimary) and 'Reject' (SurfaceTertiary) icon buttons. Notifications tab: Standard list rows with unread dots (Brand color)."
+    },
+    {
+      "name": "Profile (حسابي)",
+      "purpose": "Minimal profile managing user's history and settings.",
+      "states": {
+        "loading": "Skeleton for user stats.",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "Top header with user avatar (or initials on BrandTertiary) and name. Two main sections: 'My Activities' (Organized / Joined) presented as horizontal scrolling cards or list. Logout button at the very bottom."
+    }
+  ],
+  "images": {
+    "auth_hero_bg": {
+      "url": "https://images.unsplash.com/photo-1776979015950-9236fcdd5605?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAxODF8MHwxfHNlYXJjaHwyfHxuZW9uJTIwZ3JlZW4lMjBkYXJrJTIwZ2FtaW5nJTIwYmFja2dyb3VuZCUyMGFic3RyYWN0fGVufDB8fHx8MTc5NjI3NzEyNHww&ixlib=rb-4.1.0&q=85",
+      "dark": "https://images.unsplash.com/photo-1776979015950-9236fcdd5605?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAxODF8MHwxfHNlYXJjaHwyfHxuZW9uJTIwZ3JlZW4lMjBkYXJrJTIwZ2FtaW5nJTIwYmFja2dyb3VuZCUyMGFic3RyYWN0fGVufDB8fHx8MTc5NjI3NzEyNHww&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract neon green energy swirls on deep black background"
+    },
+    "activity_cover_placeholder": {
+      "url": "https://images.unsplash.com/photo-1687639166604-b91cf403fe61?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAxODF8MHwxfHNlYXJjaHwxfHxuZW9uJTIwZ3JlZW4lMjBkYXJrJTIwZ2FtaW5nJTIwYmFja2dyb3VuZCUyMGFic3RyYWN0fGVufDB8fHx8MTc5NjI3NzEyNHww&ixlib=rb-4.1.0&q=85",
+      "dark": "https://images.unsplash.com/photo-1687639166604-b91cf403fe61?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAxODF8MHwxfHNlYXJjaHwxfHxuZW9uJTIwZ3JlZW4lMjBkYXJrJTIwZ2FtaW5nJTIwYmFja2dyb3VuZCUyMGFic3RyYWN0fGVufDB8fHx8MTc5NjI3NzEyNHww&ixlib=rb-4.1.0&q=85",
+      "alt": "Dark green diagonal sports background"
+    }
+  },
+  "instructions_to_main_agent": [
+    "App must be fully RTL natively in React Native. Ensure I18nManager.forceRTL(true) or equivalent is used, and layout relies heavily on flex-start/flex-end standard logic which correctly reverses in RTL.",
+    "Use Cairo font exclusively for all text, ensuring it loads correctly via expo-font. Weights 400 and 500 only.",
+    "Primary button text color must be pure black (#000000) on the neon green (#00E65B) background to achieve athletic high-contrast readability.",
+    "Implement the Leaflet map view using react-native-webview. The map should use a dark theme (e.g., CartoDB Dark Matter tiles) to match the app's Dark-First Utility aesthetic.",
+    "Do NOT use standard iOS/Android blue default colors anywhere. Override all switch colors, loaders, and active tints to the brand neon green.",
+    "For sports/game categories (Football, Volleyball, Padel, Chess, Baloot, PlayStation), use relevant Phosphor icons housed in a rounded square with a `brandTertiary` background.",
+    "Whenever displaying text over the `auth_hero_bg` or `activity_cover_placeholder`, strictly implement the 3-stop linear gradient scrim from transparent to surface color as defined in the rules.",
+    "Ensure touch targets are at least 44x44pt. When placing the FAB on the Explore screen, position it bottom-left because bottom-right is the thumb-origin in RTL layout."
+  ]
+}
