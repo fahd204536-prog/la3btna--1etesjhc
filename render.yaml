@@ -1,0 +1,51 @@
+# Render Blueprint for the backend (Dashboard → New → Blueprint → pick this repo).
+# Secrets are NOT stored here: every `sync: false` value is typed in the Render dashboard.
+services:
+  - type: web
+    name: leabatna-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    region: frankfurt
+    plan: starter
+    healthCheckPath: /api/
+    autoDeploy: false
+    envVars:
+      - key: MONGO_URL
+        sync: false
+      - key: DB_NAME
+        value: leabatna
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: OWNER_EMAIL
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: SEED_DEMO
+        value: "false"
+      - key: SUBSCRIPTIONS_ENABLED
+        value: "false"
+      - key: STRIPE_API_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_FROM_NAME
+        value: لعبتنا
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false

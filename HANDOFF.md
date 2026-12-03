@@ -47,17 +47,25 @@ A Saudi sports & games community app. Players discover, create and join activiti
 - `src/utils/storage`: the only local key-value storage to use.
 
 ## Environment variables (names only)
-- **Backend (`backend/.env`):** `MONGO_URL`, `DB_NAME`, `CORS_ORIGINS`, `JWT_SECRET`, `STRIPE_API_KEY`, `EMERGENT_EMAIL_KEY`, `EMAIL_FROM_NAME`, `EMERGENT_LLM_KEY`, `TIGRIS_ENDPOINT`, `TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`, `TIGRIS_BUCKET`, `SUBSCRIPTIONS_ENABLED`, `SEED_DEMO` (default false), `PUBLIC_BASE_URL`, `OWNER_EMAIL`, `OWNER_PASSWORD` (optional `OWNER_NAME`).
+- **Backend (`backend/.env` locally, platform dashboard in production):**
+  - Core: `MONGO_URL`, `DB_NAME`, `CORS_ORIGINS`, `JWT_SECRET`, `PUBLIC_BASE_URL`, `SEED_DEMO` (default false), `SUBSCRIPTIONS_ENABLED`, `OWNER_EMAIL`, `OWNER_PASSWORD` (optional `OWNER_NAME`).
+  - Payments (Stripe SDK): `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET` (`whsec_...`; webhooks are rejected without it).
+  - Email (Resend): `RESEND_API_KEY`, `EMAIL_FROM` (address on a verified domain), `EMAIL_FROM_NAME`.
+  - Uploads (S3-compatible, e.g. Cloudflare R2): `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL` (empty for AWS S3), `S3_REGION` (`auto` for R2).
+  - Removed: `EMERGENT_EMAIL_KEY`, `EMERGENT_LLM_KEY` (runtime), `INTEGRATION_PROXY_URL`, `TIGRIS_*`.
 - **Mobile (`mobile/.env`):** `EXPO_PUBLIC_BACKEND_URL`, `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED`. The `EXPO_PACKAGER_*`, `EXPO_TUNNEL_SUBDOMAIN`, `EXPO_USE_FAST_RESOLVER` and `METRO_CACHE_ROOT` variables are specific to the Emergent preview and can be dropped elsewhere.
 
-## Emergent-specific services to replace outside Emergent
-| Where | What | Replace with |
+## Self-hosted integrations (Emergent removed from the backend)
+Deployment steps (Render/Railway + MongoDB Atlas + R2 + Resend + Stripe) are in `DEPLOY.md`; the image is `backend/Dockerfile`.
+| Where | What | Now |
 |---|---|---|
-| `backend/store.py` (`emergentintegrations.payments.stripe.checkout`, `/api/webhook/stripe`) | Stripe Checkout wrapper used by orders, dues, featured packages, academy features, credit bundles | Official `stripe` Python SDK (Checkout Sessions + webhook signature check), or Moyasar/Tap for Mada/Apple Pay in KSA. Keep the `PAID_HANDLERS`/`EXPIRE_HANDLERS` contract |
-| `backend/security.py` (`EMERGENT_EMAIL_KEY`, `EMAIL_BASE_URL`) | Transactional email (OTP, email-change notice) via Emergent's Resend proxy | Your own Resend or SendGrid account; only `send_email()` changes |
-| `TIGRIS_*` (Object Storage, `/api/upload`) | Image uploads (profiles, venues, products, ads, academies) | Any S3-compatible bucket (AWS S3, Cloudflare R2, Tigris directly) |
-| `EMERGENT_LLM_KEY` | Used only by `/app/scripts/i18n_build.py` (dev-time translation), not by the app at runtime | Your own OpenAI key, or edit the JSON files by hand |
-| Builds | Emergent's Publish flow | EAS Build/Submit with your own Expo account. Keep `ios.bundleIdentifier` / `android.package` from `app.json` |
+| `backend/store.py` (`start_checkout`, `payment_status`, `/api/webhook/stripe`) | Checkout for orders, dues, featured packages, academy features, credit bundles | Official `stripe` SDK: Checkout Sessions in SAR (amount × 100), `Webhook.construct_event` with `STRIPE_WEBHOOK_SECRET`. Handles `checkout.session.completed` / `async_payment_succeeded` → `mark_paid`, and `checkout.session.expired` → `mark_expired`. `PAID_HANDLERS`/`EXPIRE_HANDLERS` contract unchanged; each runs once per session (atomic on `payment_transactions.payment_status`) |
+| `backend/security.py` (`send_email`) | OTP and email-change emails | Resend API directly (`RESEND_API_KEY`, `EMAIL_FROM`) |
+| `backend/store.py` (`init_storage`/`put_object`/`get_object`) | Image uploads, served via `/api/files/{path}` | `boto3` against any S3-compatible bucket (`S3_*`); the bucket stays private. Missing objects → 404 |
+| `scripts/i18n_build.py` (`EMERGENT_LLM_KEY`) | Dev-time translation only | Still Emergent-based; use your own key or edit the JSON by hand |
+| `seed_data.py` (`IMG`) | Demo game/seed images hosted on Emergent's CDN | Still pointing there; re-host before Emergent removes them |
+| Builds | Emergent's Publish flow | EAS Build/Submit with your own Expo account |
+- Offline tests for these three: `pytest tests/test_off_emergent.py -n 0` (no server or keys needed). Dependencies: `requirements.txt` (runtime) and `requirements-dev.txt` (tests).
 
 ## Features done
 - **Accounts:** auth with strong passwords, lockout, email OTP, trusted devices, password reset and email change; DOB/gender profile; pledge.
@@ -127,7 +135,7 @@ A Saudi sports & games community app. Players discover, create and join activiti
 See `/app/memory/test_credentials.md`: owner, organizer, player, player2 (female), partner, venue and academy demo accounts. All demo accounts are `otp_exempt`. Stripe test card: 4242 4242 4242 4242.
 
 ## How to run
-- **Backend:** `cd backend && pip install -r requirements.txt && uvicorn server:app --host 0.0.0.0 --port 8001`. Seeds are idempotent and run on startup.
+- **Backend:** `cd backend && pip install -r requirements-dev.txt && uvicorn server:app --host 0.0.0.0 --port 8001` (or `docker build -t leabatna-api . && docker run --env-file .env -p 8001:8001 leabatna-api`). Seeds are idempotent and run on startup. Run a single worker (the reminder loop lives in the process).
 - **Mobile:** `cd mobile && yarn && npx expo start`. Set `EXPO_PUBLIC_BACKEND_URL` to the backend's public URL; the app calls `${EXPO_PUBLIC_BACKEND_URL}/api/...`.
 - **Tests:** `cd backend && pytest tests/test_phase7a.py` (or any `test_phase*.py`). Tests use the live backend URL and the demo accounts.
 - **Cleanup:** `python3 backend/tests/cleanup_keep_seed.py` keeps the seed accounts, activities and demo venue and removes test data.
