@@ -34,7 +34,7 @@ def H(tok):
 
 def register():
     email = f"test_{uuid.uuid4().hex[:8]}@example.com"
-    r = requests.post(f"{BASE}/auth/register", json={"name": "TEST_User", "email": email, "password": "Test1234"})
+    r = requests.post(f"{BASE}/auth/register", json={"name": "TEST_User", "email": email, "password": "Test1234", "dob": "1995-01-01", "gender": "male"})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -67,7 +67,7 @@ class TestAuth:
 
     def test_register_dup(self):
         u = register()
-        r = requests.post(f"{BASE}/auth/register", json={"name": "TEST_x", "email": u["user"]["email"], "password": "Test1234"})
+        r = requests.post(f"{BASE}/auth/register", json={"name": "TEST_x", "email": u["user"]["email"], "password": "Test1234", "dob": "1995-01-01", "gender": "male"})
         assert r.status_code == 400
 
     def test_me_no_token(self):
@@ -121,7 +121,7 @@ class TestActivities:
     def test_create_remote_and_get(self, org):
         g = requests.get(f"{BASE}/games").json()[0]["key"]
         r = requests.post(f"{BASE}/activities", json={"game_key": g, "title": "TEST_remote", "mode": "remote", "platform": "Discord",
-                                                     "starts_at": future(), "max_participants": 3, "lat": 1, "lng": 2}, headers=H(org["token"]))
+                                                     "starts_at": future(), "max_participants": 3, "lat": 1, "lng": 2, "audience": "men"}, headers=H(org["token"]))
         assert r.status_code == 200, r.text
         a = r.json()
         assert a["lat"] is None and a["platform"] == "Discord" and a["participants_count"] == 1
@@ -141,7 +141,7 @@ class TestJoinFlow:
         g = requests.get(f"{BASE}/games").json()[0]["key"]
         r = requests.post(f"{BASE}/activities", json={"game_key": g, "title": "TEST_inperson", "mode": "in_person", "region": reg["name"],
                                                      "city": city["name"], "lat": city["lat"], "lng": city["lng"],
-                                                     "starts_at": future(), "max_participants": 2}, headers=H(org["token"]))
+                                                     "starts_at": future(), "max_participants": 2, "audience": "men"}, headers=H(org["token"]))
         assert r.status_code == 200, r.text
         aid = r.json()["id"]
         u1, u2, u3 = register(), register(), register()

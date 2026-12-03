@@ -21,11 +21,16 @@ from server import BaseDocument, CurrentUser, User, db, get_current_user, notify
 router = APIRouter(prefix="/api")
 stripe.ca_bundle_path = certifi.where()  # stripe's bundled CA list fails on the integrations proxy cert
 
-CATEGORIES = {"kits": "أطقم", "shoes": "جزم", "trophies": "كؤوس", "medals": "ميداليات", "designs": "تصاميم", "accessories": "إكسسوارات"}
+DEFAULT_CATEGORIES = [("apparel", "أطقم وملابس", "tshirt-crew"), ("shoes", "جزم وأحذية", "shoe-cleat"),
+                      ("equipment", "معدات وأدوات", "dumbbell"), ("trophies", "كؤوس وميداليات ودروع", "trophy"),
+                      ("designs", "تصاميم وطباعة", "palette-outline"), ("bags", "حقائب وإكسسوارات", "bag-personal-outline"),
+                      ("nutrition", "مكملات وتغذية رياضية", "food-apple-outline"), ("esports", "إكسسوارات ألعاب إلكترونية", "controller-classic-outline")]
+LEGACY_CATEGORY = {"kits": "apparel", "medals": "trophies", "accessories": "bags"}
 BUSINESS_TYPES = ["متجر رياضي", "نادي", "ملعب", "مصنع", "مستثمر"]
-ORDER_STATUSES = ["pending_payment", "pending", "processing", "shipped", "delivered", "cancelled"]
-STATUS_AR = {"pending_payment": "بانتظار الدفع", "pending": "قيد المراجعة", "processing": "قيد التجهيز",
-             "shipped": "تم الشحن", "delivered": "تم التسليم", "cancelled": "ملغي"}
+VENUE_TYPES = ("ملعب", "نادي")
+ORDER_STATUSES = ["pending_payment", "new", "sent", "shortage", "verified", "shipped", "delivered", "cancelled"]
+STATUS_AR = {"pending_payment": "بانتظار الدفع", "new": "جديد", "sent": "أرسله الشريك إلى لعبتنا", "shortage": "نقص في الكمية",
+             "verified": "تم التحقق", "shipped": "شُحن للمشتري", "delivered": "تم التسليم", "cancelled": "ملغي"}
 BRAND_NAME = "براند لعبتنا"
 
 # ---------- Object storage ----------
@@ -67,6 +72,7 @@ class Contract(BaseModel):
     discount_percent: float = Field(0, ge=0, le=90)
     start_date: str
     notes: str = ""
+    monthly_fee: float = Field(0, ge=0, le=1000000)  # informational only, no billing
 
 
 class Partner(BaseDocument):
@@ -85,7 +91,32 @@ class Partner(BaseDocument):
     contract: Optional[Contract] = None
     decision_notes: str = ""
     decided_at: Optional[str] = None
+    logo: str = ""
+    cover: str = ""
+    description: str = ""
     created_at: str = Field(default_factory=now_iso)
+
+
+class StorefrontIn(BaseModel):
+    logo: str = Field("", max_length=300)
+    cover: str = Field("", max_length=300)
+    description: str = Field("", max_length=1000)
+
+
+class Category(BaseDocument):
+    key: str
+    name: str
+    icon: str = "tag-outline"
+    image: str = ""
+    order: int = 0
+    hidden: bool = False
+
+
+class CategoryIn(BaseModel):
+    name: str = Field(min_length=2, max_length=40)
+    icon: str = Field("tag-outline", max_length=60)
+    image: str = Field("", max_length=300)
+    hidden: bool = False
 
 
 class PartnerApplyIn(BaseModel):
@@ -109,6 +140,7 @@ class Product(BaseDocument):
     price: float
     discount_percent: float = 0
     category: str
+    sports: List[str] = []
     sizes: List[str] = []
     stock: int = 0
     images: List[str] = []
@@ -123,6 +155,7 @@ class ProductIn(BaseModel):
     price: float = Field(gt=0, le=100000)
     discount_percent: float = Field(0, ge=0, le=90)
     category: str
+    sports: List[str] = Field([], max_length=10)
     sizes: List[str] = []
     stock: int = Field(0, ge=0, le=100000)
     images: List[str] = Field(min_length=1, max_length=6)
@@ -155,7 +188,10 @@ class OrderItem(BaseModel):
     partner_name: str
     commission_percent: float = 0
     commission: float = 0
-    status: str = "pending"
+    status: str = "new"
+    received_qty: Optional[int] = None
+    shortage_qty: int = 0
+    refund_amount: float = 0
 
 
 class Shipping(BaseModel):
@@ -180,6 +216,7 @@ class Order(BaseDocument):
     session_id: Optional[str] = None
     stock_reserved: bool = False
     refund_required: bool = False
+    timeline: List[dict] = []
     created_at: str = Field(default_factory=now_iso)
 
 
@@ -200,11 +237,36 @@ def final_price(p: Product) -> float:
     return round(p.price * (1 - p.discount_percent / 100), 2)
 
 
-def product_out(p: Product) -> dict:
+async def cat_names() -> dict:
+    return {d["key"]: d["name"] async for d in db.categories.find({}, {"key": 1, "name": 1})}
+
+
+def product_out(p: Product, names: dict) -> dict:
     d = p.model_dump()
     d["final_price"] = final_price(p)
-    d["category_name"] = CATEGORIES.get(p.category, p.category)
+    d["category_name"] = names.get(p.category, p.category)
     return d
+
+
+def event(status: str, note: str = "") -> dict:
+    return {"status": status, "label": STATUS_AR.get(status, status), "note": note, "at": now_iso()}
+
+
+async def notify_owners(type_: str, title: str, body: str, ref: Optional[str] = None):
+    async for o in db.users.find({"role": "owner"}):
+        await notify(str(o["_id"]), type_, title, body, ref)
+
+
+async def partner_user(partner_id: str) -> Optional[str]:
+    doc = await db.partners.find_one({"_id": ObjectId(partner_id)}, {"user_id": 1})
+    return doc["user_id"] if doc else None
+
+
+async def seed_categories():
+    for i, (k, name, icon) in enumerate(DEFAULT_CATEGORIES):
+        await db.categories.update_one({"key": k}, {"$setOnInsert": {"key": k, "name": name, "icon": icon, "image": "", "order": i, "hidden": False}}, upsert=True)
+    for old, new in LEGACY_CATEGORY.items():
+        await db.products.update_many({"category": old}, {"$set": {"category": new}})
 
 
 async def my_partner(user: User) -> Optional[Partner]:
@@ -220,7 +282,8 @@ def require_owner(user: User):
 # ---------- Meta ----------
 @router.get("/store/meta")
 async def store_meta():
-    return {"categories": [{"key": k, "name": v} for k, v in CATEGORIES.items()], "business_types": BUSINESS_TYPES,
+    cats = await db.categories.find({"hidden": False}).sort("order", 1).to_list(100)
+    return {"categories": [Category.from_mongo(c).model_dump() for c in cats], "business_types": BUSINESS_TYPES,
             "order_statuses": [{"key": k, "name": STATUS_AR[k]} for k in ORDER_STATUSES], "brand_name": BRAND_NAME}
 
 
@@ -283,6 +346,24 @@ async def admin_decide(pid: str, body: DecisionIn, user: CurrentUser):
     return {"ok": True}
 
 
+@router.put("/admin/partners/{pid}/contract")
+async def admin_update_contract(pid: str, body: Contract, user: CurrentUser):
+    require_owner(user)
+    doc = await db.partners.find_one_and_update({"_id": oid(pid), "status": "approved"}, {"$set": {"contract": body.model_dump()}})
+    if not doc:
+        raise HTTPException(404, "الشريك غير موجود")
+    await notify(doc["user_id"], "partner_contract", "تم تحديث شروط العقد",
+                 f"العمولة {body.commission_percent:g}% • الخصم {body.discount_percent:g}%" + (f" • رسوم شهرية {body.monthly_fee:g} ر.س" if body.monthly_fee else ""), None)
+    return {"ok": True}
+
+
+async def commission_of(partner_id: Optional[str]) -> float:
+    if not partner_id:
+        return 0.0
+    pdoc = await db.partners.find_one({"_id": ObjectId(partner_id)})
+    return float(((pdoc or {}).get("contract") or {}).get("commission_percent", 0))
+
+
 # ---------- Uploads ----------
 MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "heic": "image/heic"}
 
@@ -316,14 +397,108 @@ async def get_file(path: str):
 
 # ---------- Products ----------
 @router.get("/products")
-async def list_products(source: Optional[str] = None, category: Optional[str] = None):
+async def list_products(source: Optional[str] = None, category: Optional[str] = None, sport: Optional[str] = None,
+                        partner: Optional[str] = None, limit: int = 500):
     q: dict[str, Any] = {"active": True}
     if source in ("brand", "partner"):
         q["source"] = source
     if category:
         q["category"] = category
-    docs = await db.products.find(q).sort("created_at", -1).to_list(500)
-    return [product_out(Product.from_mongo(d)) for d in docs]
+    if sport:
+        q["sports"] = sport
+    if partner:
+        q["partner_id"] = partner
+    docs = await db.products.find(q).sort("created_at", -1).to_list(min(limit, 500))
+    names = await cat_names()
+    return [product_out(Product.from_mongo(d), names) for d in docs]
+
+
+# ---------- Categories (owner-managed) ----------
+@router.get("/store/categories")
+async def list_categories():
+    docs = await db.categories.find({"hidden": False}).sort("order", 1).to_list(100)
+    return [Category.from_mongo(d).model_dump() for d in docs]
+
+
+@router.get("/admin/categories")
+async def admin_categories(user: CurrentUser):
+    require_owner(user)
+    docs = await db.categories.find().sort("order", 1).to_list(100)
+    counts = {d["_id"]: d["n"] async for d in db.products.aggregate([{"$group": {"_id": "$category", "n": {"$sum": 1}}}])}
+    return [{**Category.from_mongo(d).model_dump(), "products_count": counts.get(d["key"], 0)} for d in docs]
+
+
+@router.post("/admin/categories")
+async def create_category(body: CategoryIn, user: CurrentUser):
+    require_owner(user)
+    last = await db.categories.find_one(sort=[("order", -1)])
+    c = Category(key=f"c{uuid.uuid4().hex[:8]}", order=(last or {}).get("order", 0) + 1, **body.model_dump())
+    res = await db.categories.insert_one(c.to_mongo())
+    c.id = str(res.inserted_id)
+    return c.model_dump()
+
+
+@router.put("/admin/categories/{cid}")
+async def update_category(cid: str, body: CategoryIn, user: CurrentUser):
+    require_owner(user)
+    res = await db.categories.find_one_and_update({"_id": oid(cid)}, {"$set": body.model_dump()}, return_document=True)
+    if not res:
+        raise HTTPException(404, "التصنيف غير موجود")
+    return Category.from_mongo(res).model_dump()
+
+
+class ReorderIn(BaseModel):
+    ids: List[str] = Field(min_length=1, max_length=100)
+
+
+@router.post("/admin/categories/reorder")
+async def reorder_categories(body: ReorderIn, user: CurrentUser):
+    require_owner(user)
+    for i, cid in enumerate(body.ids):
+        await db.categories.update_one({"_id": oid(cid)}, {"$set": {"order": i}})
+    return {"ok": True}
+
+
+# ---------- Partner storefronts ----------
+def storefront_out(p: Partner, count: int = 0) -> dict:
+    return {"id": p.id, "company_name": p.company_name, "business_type": p.business_type, "city": p.city, "logo": p.logo,
+            "cover": p.cover, "description": p.description or p.offering,
+            "discount_percent": (p.contract.discount_percent if p.contract else 0), "products_count": count}
+
+
+@router.get("/store/partners")
+async def store_partners():
+    docs = await db.partners.find({"status": "approved"}).sort("decided_at", 1).to_list(200)
+    counts = {d["_id"]: d["n"] async for d in db.products.aggregate([{"$match": {"active": True}}, {"$group": {"_id": "$partner_id", "n": {"$sum": 1}}}])}
+    out = [storefront_out(Partner.from_mongo(d), counts.get(str(d["_id"]), 0)) for d in docs]
+    return [p for p in out if p["products_count"] or p["business_type"] not in VENUE_TYPES]  # venues without products live under الملاعب
+
+
+@router.get("/store/partners/{pid}")
+async def store_partner(pid: str):
+    doc = await db.partners.find_one({"_id": oid(pid), "status": "approved"})
+    if not doc:
+        raise HTTPException(404, "الشريك غير موجود")
+    n = await db.products.count_documents({"partner_id": pid, "active": True})
+    return storefront_out(Partner.from_mongo(doc), n)
+
+
+@router.put("/partners/me/storefront")
+async def update_storefront(body: StorefrontIn, user: CurrentUser):
+    partner = await my_partner(user)
+    if not partner:
+        raise HTTPException(403, "هذه الصفحة للشركاء المعتمدين")
+    await db.partners.update_one({"_id": ObjectId(partner.id)}, {"$set": body.model_dump()})
+    return {"ok": True}
+
+
+@router.get("/store/home")
+async def store_home():
+    cats = await list_categories()
+    partners = [p for p in await store_partners()]
+    brand = await list_products(source="brand", limit=12)
+    latest = await list_products(limit=20)
+    return {"categories": cats, "partners": partners, "brand": brand, "latest": latest}
 
 
 @router.get("/products/{pid}")
@@ -343,7 +518,7 @@ async def get_product(pid: str, request: Request):
                               or (p.partner_id and await db.partners.find_one({"_id": ObjectId(p.partner_id), "user_id": viewer.id})))
         if not allowed:
             raise HTTPException(404, "المنتج غير موجود")
-    return product_out(p)
+    return product_out(p, await cat_names())
 
 
 async def manage_scope(user: User) -> tuple[dict, Optional[Partner]]:
@@ -355,34 +530,41 @@ async def manage_scope(user: User) -> tuple[dict, Optional[Partner]]:
     return {"partner_id": partner.id}, partner
 
 
+async def check_product_refs(body: ProductIn):
+    if not await db.categories.find_one({"key": body.category}):
+        raise HTTPException(400, "التصنيف غير صحيح")
+    body.sports = list(dict.fromkeys(body.sports))
+    if body.sports and await db.games.count_documents({"key": {"$in": body.sports}}) != len(body.sports):
+        raise HTTPException(400, "الرياضة غير صحيحة")
+
+
 @router.get("/manage/products")
 async def manage_products(user: CurrentUser):
     scope, _ = await manage_scope(user)
     docs = await db.products.find(scope).sort("created_at", -1).to_list(500)
-    return [product_out(Product.from_mongo(d)) for d in docs]
+    names = await cat_names()
+    return [product_out(Product.from_mongo(d), names) for d in docs]
 
 
 @router.post("/manage/products")
 async def create_product(body: ProductIn, user: CurrentUser):
     _, partner = await manage_scope(user)
-    if body.category not in CATEGORIES:
-        raise HTTPException(400, "التصنيف غير صحيح")
+    await check_product_refs(body)
     p = Product(source="partner" if partner else "brand", partner_id=partner.id if partner else None,
                 partner_name=partner.company_name if partner else BRAND_NAME, created_by=user.id, **body.model_dump())
     res = await db.products.insert_one(p.to_mongo())
     p.id = str(res.inserted_id)
-    return product_out(p)
+    return product_out(p, await cat_names())
 
 
 @router.put("/manage/products/{pid}")
 async def update_product(pid: str, body: ProductIn, user: CurrentUser):
     scope, _ = await manage_scope(user)
-    if body.category not in CATEGORIES:
-        raise HTTPException(400, "التصنيف غير صحيح")
+    await check_product_refs(body)
     res = await db.products.find_one_and_update({"_id": oid(pid), **scope}, {"$set": body.model_dump()}, return_document=True)
     if not res:
         raise HTTPException(404, "المنتج غير موجود")
-    return product_out(Product.from_mongo(res))
+    return product_out(Product.from_mongo(res), await cat_names())
 
 
 @router.delete("/manage/products/{pid}")
@@ -432,29 +614,15 @@ async def create_order(body: OrderIn, request: Request, user: CurrentUser):
     total = round(sum(i.line_total for i in items), 2)
     order = Order(user_id=user.id, user_name=user.name, items=items, partner_ids=sorted({i.partner_id for i in items if i.partner_id}),
                   total=total, commission_total=round(sum(i.commission for i in items), 2), shipping=body.shipping,
-                  payment_method=body.payment_method, status="pending_payment" if body.payment_method == "stripe" else "pending")
+                  payment_method=body.payment_method, status="pending_payment" if body.payment_method == "stripe" else "new")
     for i in items:
         i.status = order.status
+    order.timeline = [event(order.status)]
     oid_ = ObjectId()
     order.id = str(oid_)
     session = None
     if body.payment_method == "stripe":  # create the session first so a Stripe failure leaves no order/stock change
-        ret = body.return_url or ""
-        if ret.startswith("http"):
-            sep = "&" if "?" in ret else "?"
-            success = f"{ret}{sep}session_id={{CHECKOUT_SESSION_ID}}&order_id={order.id}"
-            cancel = f"{ret}{sep}cancelled=1&order_id={order.id}"
-        else:
-            base = public_base(request)
-            success = f"{base}/api/payments/return?session_id={{CHECKOUT_SESSION_ID}}&order_id={order.id}&to={quote(ret, safe='')}"
-            cancel = f"{base}/api/payments/return?cancelled=1&order_id={order.id}&to={quote(ret, safe='')}"
-        try:
-            session = await stripe_client(request).create_checkout_session(CheckoutSessionRequest(
-                amount=float(total), currency="sar", success_url=success, cancel_url=cancel,
-                metadata={"order_id": order.id, "user_id": user.id}))
-        except Exception as exc:
-            logging.getLogger(__name__).error("stripe checkout failed: %s", exc)
-            raise HTTPException(400, "تعذر بدء الدفع الإلكتروني، حاول مرة أخرى أو اختر الدفع عند الاستلام")
+        session = await start_checkout(request, total, body.return_url, "order", order.id, user.id)
         order.session_id = session.session_id
     if not session:
         if not await reserve_stock(items):
@@ -463,14 +631,52 @@ async def create_order(body: OrderIn, request: Request, user: CurrentUser):
     await db.orders.insert_one({"_id": oid_, **order.to_mongo()})
 
     if not session:
-        await notify(user.id, "order_status", "تم استلام طلبك", f"طلبك #{order.id[-6:]} بقيمة {total:g} ر.س قيد المراجعة (الدفع عند الاستلام)", None)
+        await notify(user.id, "order_status", "تم استلام طلبك", f"طلبك #{order.id[-6:]} بقيمة {total:g} ر.س (الدفع عند الاستلام)", None)
+        await announce_new_order(order)
         return {"order": order.model_dump(), "checkout_url": None}
-
-    await db.payment_transactions.insert_one({"session_id": session.session_id, "order_id": order.id, "user_id": user.id,
-                                              "amount": float(total), "currency": "sar", "status": "initiated",
-                                              "payment_status": "pending", "created_at": now_iso(), "updated_at": now_iso()})
-    order.session_id = session.session_id
+    await record_tx(session.session_id, "order", order.id, user.id, total)
     return {"order": order.model_dump(), "checkout_url": session.url, "session_id": session.session_id}
+
+
+async def start_checkout(request: Request, amount: float, return_url: Optional[str], kind: str, ref: str, user_id: str):
+    ret = return_url or ""
+    tail = f"kind={kind}&ref={ref}" + (f"&order_id={ref}" if kind == "order" else "")
+    if ret.startswith("http"):
+        sep = "&" if "?" in ret else "?"
+        success = f"{ret}{sep}session_id={{CHECKOUT_SESSION_ID}}&{tail}"
+        cancel = f"{ret}{sep}cancelled=1&{tail}"
+    else:
+        base = public_base(request)
+        success = f"{base}/api/payments/return?session_id={{CHECKOUT_SESSION_ID}}&kind={kind}&ref={ref}&to={quote(ret, safe='')}"
+        cancel = f"{base}/api/payments/return?cancelled=1&kind={kind}&ref={ref}&to={quote(ret, safe='')}"
+    try:
+        return await stripe_client(request).create_checkout_session(CheckoutSessionRequest(
+            amount=float(amount), currency="sar", success_url=success, cancel_url=cancel,
+            metadata={"kind": kind, "ref_id": ref, "user_id": user_id}))
+    except Exception as exc:
+        logging.getLogger(__name__).error("stripe checkout failed: %s", exc)
+        raise HTTPException(400, "تعذر بدء الدفع الإلكتروني، حاول مرة أخرى أو اختر طريقة دفع أخرى")
+
+
+async def record_tx(session_id: str, kind: str, ref: str, user_id: str, amount: float):
+    await db.payment_transactions.insert_one({"session_id": session_id, "kind": kind, "ref_id": ref, "user_id": user_id,
+                                              **({"order_id": ref} if kind == "order" else {}),
+                                              "amount": float(amount), "currency": "sar", "status": "initiated",
+                                              "payment_status": "pending", "created_at": now_iso(), "updated_at": now_iso()})
+
+
+# kind -> handler(tx); venues registers booking/subscription handlers
+PAID_HANDLERS: dict = {}
+EXPIRE_HANDLERS: dict = {}
+
+
+async def announce_new_order(order: Order):
+    short = f"#{order.id[-6:]}"
+    for pid in order.partner_ids:
+        uid = await partner_user(pid)
+        if uid:
+            await notify(uid, "partner_order", "طلب جديد", f"طلب {short}: جهّز منتجاتك وأرسلها إلى لعبتنا للتحقق", None)
+    await notify_owners("admin_order", "طلب جديد في المتجر", f"طلب {short} بقيمة {order.total:g} ر.س", None)
 
 
 async def reserve_stock(items: List[OrderItem]) -> bool:
@@ -496,15 +702,21 @@ async def mark_paid(session_id: str):
         {"$set": {"payment_status": "paid", "status": "completed", "updated_at": now_iso()}})
     if not tx:  # already processed
         return
+    kind = tx.get("kind", "order")
+    if kind != "order":
+        await PAID_HANDLERS[kind](tx)
+        return
     odoc = await db.orders.find_one({"_id": ObjectId(tx["order_id"])})
     items = [OrderItem(**i) for i in odoc["items"]]
     short = f"#{tx['order_id'][-6:]}"
     if await reserve_stock(items):  # card orders take stock only once paid (re-checked atomically here)
         for i in items:
-            i.status = "pending"
-        await db.orders.update_one({"_id": odoc["_id"]}, {"$set": {"payment_status": "paid", "status": "pending", "stock_reserved": True,
-                                                                     "items": [i.model_dump() for i in items]}})
-        await notify(tx["user_id"], "order_status", "تم الدفع بنجاح", f"تم استلام دفعة طلبك {short} وهو الآن قيد المراجعة", None)
+            i.status = "new"
+        await db.orders.update_one({"_id": odoc["_id"]}, {"$set": {"payment_status": "paid", "status": "new", "stock_reserved": True,
+                                                                     "items": [i.model_dump() for i in items]},
+                                                          "$push": {"timeline": event("new", "تم الدفع")}})
+        await notify(tx["user_id"], "order_status", "تم الدفع بنجاح", f"تم استلام دفعة طلبك {short}", None)
+        await announce_new_order(Order.from_mongo(await db.orders.find_one({"_id": odoc["_id"]})))
     else:
         for i in items:
             i.status = "cancelled"
@@ -512,8 +724,7 @@ async def mark_paid(session_id: str):
                                                                      "items": [i.model_dump() for i in items]}})
         await notify(tx["user_id"], "order_status", "نعتذر، نفدت الكمية",
                      f"تم إلغاء طلبك {short} لنفاد الكمية وسيتم استرداد المبلغ كاملاً", None)
-        async for o in db.users.find({"role": "owner"}):
-            await notify(str(o["_id"]), "order_status", "طلب يحتاج استرداد", f"الطلب {short} مدفوع لكن الكمية نفدت — يلزم استرداد المبلغ", None)
+        await notify_owners("admin_order", "طلب يحتاج استرداد", f"الطلب {short} مدفوع لكن الكمية نفدت — يلزم استرداد المبلغ", None)
 
 
 @router.get("/payments/status/{session_id}")
@@ -527,19 +738,26 @@ async def payment_status(session_id: str, request: Request, user: CurrentUser):
             await mark_paid(session_id)
         elif st.status == "expired":
             await db.payment_transactions.update_one({"session_id": session_id}, {"$set": {"status": "expired", "payment_status": "expired"}})
-            await db.orders.update_one({"_id": ObjectId(tx["order_id"]), "status": "pending_payment"},
-                                       {"$set": {"status": "cancelled", "items.$[].status": "cancelled"}})
+            if tx.get("kind", "order") == "order":
+                await db.orders.update_one({"_id": ObjectId(tx["order_id"]), "status": "pending_payment"},
+                                           {"$set": {"status": "cancelled", "items.$[].status": "cancelled"}})
+            else:
+                await EXPIRE_HANDLERS[tx["kind"]](tx)
         tx = await db.payment_transactions.find_one({"session_id": session_id})
-    order = await db.orders.find_one({"_id": ObjectId(tx["order_id"])})
-    return {"session_id": session_id, "status": tx["status"], "payment_status": tx["payment_status"], "order_id": tx["order_id"],
-            "order_status": order["status"] if order else None}
+    kind = tx.get("kind", "order")
+    ref = tx.get("ref_id") or tx.get("order_id")
+    coll = {"order": db.orders, "booking": db.bookings, "subscription": db.subscriptions}[kind]
+    ref_doc = await coll.find_one({"_id": ObjectId(ref)})
+    return {"session_id": session_id, "status": tx["status"], "payment_status": tx["payment_status"], "kind": kind, "ref_id": ref,
+            "order_id": tx.get("order_id"), "order_status": ref_doc["status"] if ref_doc else None}
 
 
 @router.get("/payments/return", response_class=HTMLResponse)
-async def payment_return(to: str = "", session_id: str = "", order_id: str = "", cancelled: str = ""):
+async def payment_return(to: str = "", session_id: str = "", order_id: str = "", cancelled: str = "", kind: str = "order", ref: str = ""):
     if not to.startswith(("exp://", "exps://", "mobile://", "leabatna://")):
         to = ""
-    params = f"session_id={quote(session_id)}&order_id={quote(order_id)}" + ("&cancelled=1" if cancelled else "")
+    ref = ref or order_id
+    params = f"session_id={quote(session_id)}&kind={quote(kind)}&ref={quote(ref)}&order_id={quote(order_id)}" + ("&cancelled=1" if cancelled else "")
     target = f"{to}{'&' if '?' in to else '?'}{params}" if to else ""
     msg = "تم إلغاء الدفع" if cancelled else "تم إرسال الدفع، ارجع إلى تطبيق لعبتنا"
     return f"""<!doctype html><html dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -588,6 +806,7 @@ async def manage_orders(user: CurrentUser):
     out = []
     for d in docs:
         o = Order.from_mongo(d).model_dump()
+        o["items"] = [{**i, "index": n} for n, i in enumerate(o["items"])]
         if user.role != "owner":  # partner sees only their own lines
             o["items"] = [i for i in o["items"] if i["partner_id"] == q["partner_ids"]]
             o["total"] = round(sum(i["line_total"] for i in o["items"]), 2)
@@ -597,57 +816,160 @@ async def manage_orders(user: CurrentUser):
     return out
 
 
-class StatusIn(BaseModel):
-    status: str
-
-
-RANK = {"pending": 0, "processing": 1, "shipped": 2, "delivered": 3}
+RANK = {"new": 0, "sent": 1, "shortage": 1, "verified": 2, "shipped": 3, "delivered": 4}
 
 
 def derive_status(statuses: List[str]) -> str:
-    """Overall = least-advanced live line; a mix of pending + advanced lines counts as processing."""
+    """Overall = least-advanced live line; any open shortage flags the whole order."""
     live = [x for x in statuses if x != "cancelled"]
     if not live:
         return "cancelled"
-    low = min(live, key=lambda x: RANK.get(x, 0))
-    if low == "pending" and any(RANK.get(x, 0) > 0 for x in live):
-        return "processing"
-    return low
+    if "shortage" in live:
+        return "shortage"
+    return min(live, key=lambda x: RANK.get(x, 0))
 
 
-@router.patch("/manage/orders/{order_id}")
-async def update_order_status(order_id: str, body: StatusIn, user: CurrentUser):
-    """Owner sets the whole order; a partner only updates their own lines. Overall status is derived from lines."""
-    if body.status not in ORDER_STATUSES or body.status == "pending_payment":
-        raise HTTPException(400, "حالة غير صحيحة")
+async def load_order(order_id: str) -> Order:
     doc = await db.orders.find_one({"_id": oid(order_id)})
-    partner = None
-    if user.role != "owner":
-        partner = await my_partner(user)
-        if not partner or not doc or partner.id not in doc.get("partner_ids", []):
-            raise HTTPException(404, "الطلب غير موجود")
     if not doc:
         raise HTTPException(404, "الطلب غير موجود")
-    order = Order.from_mongo(doc)
-    if order.payment_method == "stripe" and order.payment_status != "paid" and body.status != "cancelled":
+    o = Order.from_mongo(doc)
+    if o.status == "pending_payment" or (o.payment_method == "stripe" and o.payment_status != "paid"):
         raise HTTPException(400, "لم يتم الدفع لهذا الطلب بعد")
-    targets = [i for i in order.items if partner is None or i.partner_id == partner.id]
-    if body.status != "cancelled":  # cancelled lines stay cancelled; update only the live ones
-        targets = [i for i in targets if i.status != "cancelled"]
-        if not targets:
-            raise HTTPException(400, "لا يمكن تعديل عناصر ملغاة")
-    newly_cancelled = [i for i in targets if body.status == "cancelled" and i.status != "cancelled"]
+    return o
+
+
+async def save_order(o: Order, note_status: Optional[str] = None, note: str = "", extra: Optional[dict] = None) -> str:
+    overall = derive_status([i.status for i in o.items])
+    update: dict[str, Any] = {"$set": {"status": overall, "items": [i.model_dump() for i in o.items], "total": o.total,
+                                       "commission_total": round(sum(i.commission for i in o.items if i.status != "cancelled"), 2),
+                                       "refund_required": o.refund_required, **(extra or {})}}
+    if note_status:
+        update["$push"] = {"timeline": event(note_status, note)}
+    await db.orders.update_one({"_id": ObjectId(o.id)}, update)
+    return overall
+
+
+@router.post("/manage/orders/{order_id}/sent")
+async def partner_mark_sent(order_id: str, user: CurrentUser):
+    partner = await my_partner(user)
+    if not partner:
+        raise HTTPException(403, "هذه الصفحة للشركاء المعتمدين")
+    o = await load_order(order_id)
+    targets = [i for i in o.items if i.partner_id == partner.id and i.status in ("new", "shortage")]
+    if not targets:
+        raise HTTPException(400, "لا توجد منتجات بانتظار الإرسال")
     for i in targets:
-        i.status = body.status
-    if order.stock_reserved and newly_cancelled:
-        await release_stock(newly_cancelled)  # return stock for cancelled lines
-    overall = derive_status([i.status for i in order.items])
-    refund = order.refund_required or bool(newly_cancelled and order.payment_status == "paid")
-    await db.orders.update_one({"_id": doc["_id"]}, {"$set": {"status": overall, "refund_required": refund, "items": [i.model_dump() for i in order.items]}})
-    if newly_cancelled and order.payment_status == "paid":
-        amount = round(sum(i.line_total for i in newly_cancelled), 2)
-        async for o in db.users.find({"role": "owner"}):
-            await notify(str(o["_id"]), "order_status", "طلب يحتاج استرداد", f"أُلغي جزء من الطلب المدفوع #{order_id[-6:]} — استرداد {amount:g} ر.س", None)
-    who = f" ({partner.company_name})" if partner and len(order.partner_ids) > 1 else ""
-    await notify(order.user_id, "order_status", "تحديث حالة طلبك", f"طلبك #{order_id[-6:]}{who} أصبح: {STATUS_AR[body.status]}", None)
+        i.status = "sent"
+    await save_order(o, "sent", partner.company_name)
+    await notify_owners("admin_order", "شحنة شريك بانتظار التحقق", f"«{partner.company_name}» أرسل منتجات الطلب #{order_id[-6:]} — استلم وتحقق من الكمية", None)
+    await notify(o.user_id, "order_status", "تحديث طلبك", f"طلبك #{order_id[-6:]}: أرسل الشريك المنتجات إلى لعبتنا للتحقق", None)
+    return {"ok": True}
+
+
+class VerifyLine(BaseModel):
+    index: int = Field(ge=0)
+    received_qty: int = Field(ge=0, le=100000)
+
+
+class VerifyIn(BaseModel):
+    lines: List[VerifyLine] = Field(min_length=1)
+
+
+@router.post("/admin/orders/{order_id}/verify")
+async def admin_verify(order_id: str, body: VerifyIn, user: CurrentUser):
+    """Owner enters the received quantity per line: equal → verified, less → shortage (partner notified)."""
+    require_owner(user)
+    o = await load_order(order_id)
+    shortages = []
+    for ln in body.lines:
+        if ln.index >= len(o.items):
+            raise HTTPException(400, "عنصر غير موجود")
+        i = o.items[ln.index]
+        if not (i.status in ("sent", "shortage") or (i.status == "new" and not i.partner_id)):
+            raise HTTPException(400, f"«{i.name}» ليس بانتظار التحقق")
+        i.received_qty = min(ln.received_qty, i.qty)
+        i.shortage_qty = i.qty - i.received_qty
+        i.status = "verified" if i.shortage_qty == 0 else "shortage"
+        if i.shortage_qty:
+            shortages.append(i)
+    overall = await save_order(o, "shortage" if shortages else "verified",
+                               "، ".join(f"{i.name}: استلمنا {i.received_qty} من {i.qty}" for i in shortages))
+    for i in shortages:
+        uid = await partner_user(i.partner_id) if i.partner_id else None
+        if uid:
+            await notify(uid, "partner_order", "نقص في الكمية",
+                         f"طلب #{order_id[-6:]}: استلمنا {i.received_qty} من {i.qty} من «{i.name}» — ينقص {i.shortage_qty}. أرسل الباقي ثم اضغط «أرسلت إلى لعبتنا».", None)
+    if not shortages:
+        for pid in {i.partner_id for i in o.items if i.partner_id}:
+            uid = await partner_user(pid)
+            if uid:
+                await notify(uid, "partner_order", "الكمية مطابقة", f"طلب #{order_id[-6:]}: تم التحقق من منتجاتك والكمية مطابقة", None)
+    if overall == "verified":
+        await notify(o.user_id, "order_status", "تم التحقق من طلبك", f"طلبك #{order_id[-6:]} تم فحصه والتحقق منه في لعبتنا", None)
     return {"ok": True, "status": overall}
+
+
+class ProceedIn(BaseModel):
+    index: int = Field(ge=0)
+
+
+@router.post("/admin/orders/{order_id}/proceed")
+async def admin_proceed_available(order_id: str, body: ProceedIn, user: CurrentUser):
+    """Owner proceeds with the available quantity of a short line; the missing part is marked for refund."""
+    require_owner(user)
+    o = await load_order(order_id)
+    if body.index >= len(o.items) or o.items[body.index].status != "shortage":
+        raise HTTPException(400, "هذا العنصر ليس فيه نقص")
+    i = o.items[body.index]
+    i.refund_amount = round(i.unit_price * i.shortage_qty, 2)
+    i.status = "verified" if i.received_qty else "cancelled"
+    i.line_total = round(i.unit_price * (i.received_qty or 0), 2)  # line now reflects what is actually sold
+    i.commission = round(i.line_total * i.commission_percent / 100, 2)
+    if o.payment_status == "paid":
+        o.refund_required = True
+    else:  # cash on delivery: the buyer simply pays less
+        o.total = round(o.total - i.refund_amount, 2)
+    note = f"{i.name}: متابعة بالكمية المتوفرة {i.received_qty} — {'استرداد' if o.payment_status == 'paid' else 'خصم'} {i.refund_amount:g} ر.س"
+    overall = await save_order(o, "verified" if i.received_qty else "cancelled", note)
+    await notify(o.user_id, "order_status", "تحديث طلبك",
+                 f"طلبك #{order_id[-6:]}: توفر {i.received_qty} من {i.qty} من «{i.name}»، " +
+                 (f"وسيتم استرداد {i.refund_amount:g} ر.س" if o.payment_status == "paid" else f"وتم خصم {i.refund_amount:g} ر.س من المبلغ"), None)
+    if i.partner_id and (uid := await partner_user(i.partner_id)):
+        await notify(uid, "partner_order", "تمت المتابعة بالكمية المتوفرة", f"طلب #{order_id[-6:]}: تم اعتماد {i.received_qty} من «{i.name}»", None)
+    return {"ok": True, "status": overall}
+
+
+class StatusIn(BaseModel):
+    status: Literal["shipped", "delivered", "cancelled"]
+
+
+@router.post("/admin/orders/{order_id}/status")
+async def admin_order_status(order_id: str, body: StatusIn, user: CurrentUser):
+    """Only the owner ships / delivers / cancels. Shipping requires every live line to be verified."""
+    require_owner(user)
+    doc = await db.orders.find_one({"_id": oid(order_id)})
+    if not doc:
+        raise HTTPException(404, "الطلب غير موجود")
+    o = Order.from_mongo(doc)
+    live = [i for i in o.items if i.status != "cancelled"]
+    if body.status == "shipped":
+        if o.status != "verified" or any(i.status != "verified" for i in live):
+            raise HTTPException(400, "يجب التحقق من جميع المنتجات قبل الشحن")
+    elif body.status == "delivered":
+        if o.status != "shipped":
+            raise HTTPException(400, "يجب شحن الطلب أولاً")
+    else:
+        if o.status in ("delivered", "cancelled"):
+            raise HTTPException(400, "لا يمكن إلغاء هذا الطلب")
+        if o.stock_reserved:
+            await release_stock(live)
+        if o.payment_status == "paid":
+            o.refund_required = True
+            await notify_owners("admin_order", "طلب يحتاج استرداد", f"أُلغي الطلب المدفوع #{order_id[-6:]} — يلزم استرداد المبلغ", None)
+    for i in live:
+        i.status = body.status
+    extra = {"payment_status": "paid"} if body.status == "delivered" and o.payment_method == "cod" else None  # cash collected on delivery
+    await save_order(o, body.status, extra=extra)
+    await notify(o.user_id, "order_status", "تحديث حالة طلبك", f"طلبك #{order_id[-6:]} أصبح: {STATUS_AR[body.status]}", None)
+    return {"ok": True, "status": body.status}

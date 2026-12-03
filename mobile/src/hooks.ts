@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import "dayjs/locale/ar";
 
-import { api, Game, Region } from "@/src/api";
+import { api, Category, Game, Region } from "@/src/api";
 import { useAuth } from "@/src/auth";
 
 dayjs.locale("ar");
@@ -11,6 +11,10 @@ export const RIYADH = { lat: 24.7136, lng: 46.6753 };
 
 export function useGames() {
   return useQuery({ queryKey: ["games"], queryFn: () => api<Game[]>("/games"), staleTime: Infinity });
+}
+
+export function useCategories() {
+  return useQuery({ queryKey: ["categories"], queryFn: () => api<Category[]>("/store/categories"), staleTime: 60000 });
 }
 
 export function useRegions() {

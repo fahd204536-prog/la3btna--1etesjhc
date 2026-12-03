@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
-import { Activity, api } from "@/src/api";
+import { Activity, api, Venue } from "@/src/api";
 import { GameCard } from "@/src/components/GameCard";
 import LeafletMap from "@/src/components/LeafletMap";
 import { SelectField } from "@/src/components/SelectField";
@@ -15,6 +15,8 @@ import { useToast } from "@/src/toast";
 import { Button, Chip, FONT, HScroll, Icon, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
 
 const DAYS = Array.from({ length: 21 }, (_, i) => dayjs().startOf("day").add(i, "day"));
+// Activity times are Saudi local time (UTC+3) regardless of the device timezone.
+const ksaTime = (day: dayjs.Dayjs, t: { h: number; m: number }) => dayjs(`${day.format("YYYY-MM-DD")}T${String(t.h).padStart(2, "0")}:${String(t.m).padStart(2, "0")}:00+03:00`);
 const TIMES = Array.from({ length: 36 }, (_, i) => ({ h: 6 + Math.floor(i / 2), m: (i % 2) * 30 })).filter((t) => t.h < 24);
 
 const initial = {
@@ -57,6 +59,36 @@ export default function Create() {
   );
   const { data: regions } = useRegions();
   const [f, setF] = useState(initial);
+  // Prefill from a venue booking ("أنشئ نشاطاً لهذا الحجز")
+  const params = useLocalSearchParams<{ venue_id?: string; sport?: string; date?: string; start?: string; audience?: string; title?: string; max?: string }>();
+  useEffect(() => {
+    if (!params.venue_id) return;
+    api<Venue>(`/venues/${params.venue_id}`)
+      .then((v) => {
+        // booking date/hour are Saudi local time; keep them as-is regardless of device timezone
+        const day = Math.max(0, Math.min(DAYS.length - 1, dayjs(params.date).startOf("day").diff(dayjs().startOf("day"), "day")));
+        const time = TIMES.findIndex((t) => t.h === parseInt(params.start ?? "", 10) && t.m === 0);
+        const max = parseInt(params.max ?? "", 10);
+        setF({
+          ...initial,
+          game: params.sport ?? "",
+          title: (params.title ?? "").slice(0, 80),
+          description: `حجز مؤكد في ${v.name}`,
+          region: v.region,
+          city: v.city,
+          district: v.district,
+          pin: { lat: v.lat, lng: v.lng },
+          day,
+          time,
+          max: max >= 2 ? Math.min(100, max) : initial.max,
+          audience: params.audience === "men" || params.audience === "women" ? params.audience : "",
+        });
+        setErrors({});
+        toast("تم تعبئة بيانات الحجز — عدّل ما تريد", "info");
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.venue_id, params.date, params.start]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof typeof initial>(k: K, v: (typeof initial)[K]) => {
@@ -85,7 +117,7 @@ export default function Create() {
     if (f.time < 0) e.time = "اختر الوقت";
     else {
       const t = TIMES[f.time];
-      if (DAYS[f.day].hour(t.h).minute(t.m).isBefore(dayjs())) e.time = "الوقت المختار مضى";
+      if (ksaTime(DAYS[f.day], t).isBefore(dayjs())) e.time = "الوقت المختار مضى";
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -109,7 +141,7 @@ export default function Create() {
           lat: f.pin?.lat ?? null,
           lng: f.pin?.lng ?? null,
           platform: f.platform.trim(),
-          starts_at: DAYS[f.day].hour(t.h).minute(t.m).toISOString(),
+          starts_at: ksaTime(DAYS[f.day], t).toISOString(),
           max_participants: f.max,
           audience: separate ? f.audience : null,
         },

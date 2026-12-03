@@ -8,7 +8,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, fileUrl, Product, uploadImage } from "@/src/api";
-import { CATEGORIES } from "@/src/cart";
+import { useCategories, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
 import { Button, Chip, Icon, IconName, Input, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
@@ -22,8 +22,15 @@ export default function ProductForm() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const qc = useQueryClient();
+  const { data: categories } = useCategories();
+  const { data: games } = useGames();
+  const mine = useQuery({ queryKey: ["partner-me"], queryFn: () => api<{ contract: { discount_percent: number } | null } | null>("/partners/me"), enabled: !id });
+  useEffect(() => {
+    const d = mine.data?.contract?.discount_percent;
+    if (!id && d) setF((p) => (p.discount === "0" ? { ...p, discount: String(d) } : p));
+  }, [mine.data, id]);
   const existing = useQuery({ queryKey: ["product", id], queryFn: () => api<Product>(`/products/${id}`), enabled: !!id });
-  const [f, setF] = useState({ name: "", description: "", price: "", discount: "0", category: "", stock: "1", sizes: [] as string[], images: [] as string[], active: true });
+  const [f, setF] = useState({ name: "", description: "", price: "", discount: "0", category: "", stock: "1", sizes: [] as string[], sports: [] as string[], images: [] as string[], active: true });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -31,7 +38,7 @@ export default function ProductForm() {
 
   useEffect(() => {
     const p = existing.data;
-    if (p) setF({ name: p.name, description: p.description, price: String(p.price), discount: String(p.discount_percent), category: p.category, stock: String(p.stock), sizes: p.sizes, images: p.images, active: p.active });
+    if (p) setF({ name: p.name, description: p.description, price: String(p.price), discount: String(p.discount_percent), category: p.category, stock: String(p.stock), sizes: p.sizes, sports: p.sports ?? [], images: p.images, active: p.active });
   }, [existing.data]);
 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
@@ -76,7 +83,7 @@ export default function ProductForm() {
     if (Object.keys(e).length) return;
     setSaving(true);
     try {
-      const body = { name: f.name.trim(), description: f.description.trim(), price, discount_percent: discount, category: f.category, sizes: f.sizes, stock, images: f.images, active: f.active };
+      const body = { name: f.name.trim(), description: f.description.trim(), price, discount_percent: discount, category: f.category, sports: f.sports, sizes: f.sizes, stock, images: f.images, active: f.active };
       await api(id ? `/manage/products/${id}` : "/manage/products", { method: id ? "PUT" : "POST", body });
       qc.invalidateQueries({ queryKey: ["manage-products"] });
       qc.invalidateQueries({ queryKey: ["products"] });
@@ -148,11 +155,20 @@ export default function ProductForm() {
           التصنيف
         </Txt>
         <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
-          {CATEGORIES.map((c) => (
+          {(categories ?? []).map((c) => (
             <Chip key={c.key} tall testID={`product-form-cat-${c.key}`} label={c.name} icon={c.icon as IconName} selected={f.category === c.key} onPress={() => set("category", c.key)} />
           ))}
         </View>
         {errors.category ? <Txt size={12} color={colors.error}>{errors.category}</Txt> : null}
+
+        <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
+          الرياضات المرتبطة (اختياري)
+        </Txt>
+        <View style={{ flexDirection: ROW, flexWrap: "wrap", gap: 8 }}>
+          {(games ?? []).map((g) => (
+            <Chip key={g.key} tall testID={`product-form-sport-${g.key}`} label={g.name} icon={g.icon as IconName} selected={f.sports.includes(g.key)} onPress={() => set("sports", f.sports.includes(g.key) ? f.sports.filter((x) => x !== g.key) : [...f.sports, g.key])} />
+          ))}
+        </View>
 
         <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
           المقاسات (اختياري)

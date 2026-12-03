@@ -69,6 +69,8 @@ export default function Profile() {
           {[
             { id: "profile-edit-link", icon: "account-edit-outline" as IconName, label: "تعديل الملف", href: "/profile-edit" as const },
             { id: "profile-orders-link", icon: "package-variant" as IconName, label: "طلباتي", href: "/orders" as const },
+            { id: "profile-bookings-link", icon: "calendar-check" as IconName, label: "حجوزاتي", href: "/bookings" as const },
+            { id: "profile-subscriptions-link", icon: "card-account-details-star-outline" as IconName, label: "اشتراكاتي ومفاوضاتي", href: "/subscriptions" as const },
             user.role === "owner"
               ? { id: "profile-admin-link", icon: "shield-crown-outline" as IconName, label: "إدارة المتجر", href: "/admin" as const }
               : user.role === "partner"

@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import * as Location from "expo-location";
-import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { FlatList, Linking, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Activity, api } from "@/src/api";
+import { Activity, api, Venue } from "@/src/api";
+import { VenueCard } from "@/src/components/VenueCard";
 import { ActivityCard } from "@/src/components/ActivityCard";
 import LeafletMap from "@/src/components/LeafletMap";
 import { SelectField } from "@/src/components/SelectField";
@@ -15,7 +16,7 @@ import { useAuth } from "@/src/auth";
 import { GameCard } from "@/src/components/GameCard";
 import { RIYADH, useGames, useRegions, useUnread } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Button, EmptyState, HScroll, Icon, Loader, ROW, ScreenBackground, Txt } from "@/src/ui";
+import { Button, EmptyState, HScroll, Icon, Loader, ROW, ScreenBackground, Segmented, Txt } from "@/src/ui";
 
 const HERO = "https://static.prod-images.emergentagent.com/jobs/7bd86eab-e6cb-4c81-80fb-5fe6b2359c26/images/d750cb44179428679ac7f8b665aa97a6cc599068558307b498573a7e0b996b3a.jpeg";
 
@@ -26,6 +27,11 @@ export default function Explore() {
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<"list" | "map">("list");
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<"activities" | "venues">(params.mode === "venues" ? "venues" : "activities");
+  useEffect(() => {
+    if (params.mode === "venues") setMode("venues");
+  }, [params.mode]);
   const [game, setGame] = useState("");
   const [region, setRegion] = useState("");
   const [city, setCity] = useState("");
@@ -45,6 +51,11 @@ export default function Explore() {
       api<Activity[]>(`/activities?${new URLSearchParams({ ...(game && { game }), ...(region && { region }), ...(city && { city }), ...(gender && { for_gender: gender }) })}`),
   });
 
+  const venues = useQuery({
+    queryKey: ["venues", game, region, city],
+    queryFn: () => api<Venue[]>(`/venues?${new URLSearchParams({ ...(game && { sport: game }), ...(region && { region }), ...(city && { city }) })}`),
+    enabled: mode === "venues",
+  });
   const selRegion = regions?.find((r) => r.name === region);
   const regionOptions = useMemo(() => [{ value: "", label: "كل المناطق" }, ...(regions ?? []).map((r) => ({ value: r.name, label: r.name, hint: `${r.cities.length} محافظة` }))], [regions]);
   const cityOptions = useMemo(
@@ -104,13 +115,26 @@ export default function Explore() {
             لعبتنا
           </Txt>
           <View style={{ flex: 1 }} />
-          <Pressable testID="explore-view-toggle" onPress={() => (view === "map" ? setView("list") : openMap())} style={s.iconBtn}>
-            <Icon name={view === "map" ? "format-list-bulleted" : "map-outline"} size={22} color={colors.brand} />
-          </Pressable>
+          {mode === "activities" && (
+            <Pressable testID="explore-view-toggle" onPress={() => (view === "map" ? setView("list") : openMap())} style={s.iconBtn}>
+              <Icon name={view === "map" ? "format-list-bulleted" : "map-outline"} size={22} color={colors.brand} />
+            </Pressable>
+          )}
           <Pressable testID="explore-bell-button" onPress={() => router.push("/(tabs)/notifications")} style={s.iconBtn}>
             <Icon name="bell-outline" size={22} color={colors.brand} />
             {unread.data?.count ? <View style={s.dot} /> : null}
           </Pressable>
+        </View>
+        <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+          <Segmented
+            testID="explore-mode"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { key: "activities", label: "الأنشطة" },
+              { key: "venues", label: "الملاعب" },
+            ]}
+          />
         </View>
         <HScroll style={s.chipRow} contentContainerStyle={s.chipContent}>
           <GameCard testID="game-filter-all" selected={!game} onPress={() => setGame("")} width={84} height={96} />
@@ -148,7 +172,26 @@ export default function Explore() {
         </View>
       </View>
 
-      {view === "list" ? (
+      {mode === "venues" ? (
+        venues.isLoading ? (
+          <Loader />
+        ) : (
+          <FlatList
+            testID="venues-list"
+            data={venues.data}
+            keyExtractor={(v) => v.id}
+            contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
+            refreshControl={<RefreshControl refreshing={venues.isRefetching} onRefresh={() => { venues.refetch(); }} tintColor={colors.brand} colors={[colors.brand]} />}
+            ListHeaderComponent={
+              <Txt weight="bold" size={18} color={colors.brand}>
+                احجز ملعبك بالساعة
+              </Txt>
+            }
+            renderItem={({ item }) => <VenueCard v={item} />}
+            ListEmptyComponent={<EmptyState testID="venues-empty" icon="stadium-variant" title="لا توجد ملاعب بهذه التصفية" subtitle="جرّب رياضة أو مدينة أخرى" />}
+          />
+        )
+      ) : view === "list" ? (
         q.isLoading ? (
           <Loader />
         ) : q.isError ? (

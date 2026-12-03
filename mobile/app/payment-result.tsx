@@ -11,7 +11,7 @@ import { Button, Icon, ScreenBackground, Txt } from "@/src/ui";
 type State = "checking" | "paid" | "failed" | "cancelled" | "timeout" | "refund";
 
 export default function PaymentResult() {
-  const { session_id, cancelled } = useLocalSearchParams<{ session_id?: string; cancelled?: string }>();
+  const { session_id, cancelled, kind = "order" } = useLocalSearchParams<{ session_id?: string; cancelled?: string; kind?: string }>();
   const { colors } = useTheme();
   const s = useStyles();
   const cart = useCart();
@@ -28,8 +28,11 @@ export default function PaymentResult() {
       try {
         const r = await api<{ payment_status: string; status: string; order_status: string | null }>(`/payments/status/${session_id}`);
         if (r.payment_status === "paid") {
-          cart.clear();
+          if (kind === "order") cart.clear();
           qc.invalidateQueries({ queryKey: ["my-orders"] });
+          qc.invalidateQueries({ queryKey: ["my-bookings"] });
+          qc.invalidateQueries({ queryKey: ["my-subscriptions"] });
+          qc.invalidateQueries({ queryKey: ["my-negotiations"] });
           return setState(r.order_status === "cancelled" ? "refund" : "paid");
         }
         if (r.status === "expired") return setState("failed");
@@ -46,10 +49,10 @@ export default function PaymentResult() {
 
   const cfg = {
     checking: { icon: "timer-sand" as const, title: "جارٍ التحقق من الدفع...", color: colors.brand },
-    paid: { icon: "check-decagram" as const, title: "تم الدفع بنجاح", color: colors.success },
+    paid: { icon: "check-decagram" as const, title: kind === "booking" ? "تم الدفع وتأكيد حجزك" : kind === "subscription" ? "تم الدفع وتفعيل اشتراكك" : "تم الدفع بنجاح", color: colors.success },
     failed: { icon: "close-octagon" as const, title: "فشل الدفع أو انتهت الجلسة", color: colors.error },
     cancelled: { icon: "cancel" as const, title: "تم إلغاء الدفع", color: colors.warning },
-    refund: { icon: "package-variant-remove" as const, title: "تم الدفع لكن نفدت الكمية — سيتم استرداد المبلغ", color: colors.warning },
+    refund: { icon: "package-variant-remove" as const, title: kind === "booking" ? "تم الدفع لكن الموعد حُجز — سيتم استرداد المبلغ" : "تم الدفع لكن نفدت الكمية — سيتم استرداد المبلغ", color: colors.warning },
     timeout: { icon: "clock-alert-outline" as const, title: "لم يتأكد الدفع بعد — تحقق من طلباتي لاحقاً", color: colors.warning },
   }[state];
 
@@ -63,8 +66,14 @@ export default function PaymentResult() {
         </Txt>
         {state !== "checking" && (
           <View style={{ alignSelf: "stretch", gap: 10, marginTop: 8 }}>
-            <Button testID="payment-result-orders-button" title="طلباتي" icon="package-variant" onPress={() => router.replace("/orders")} />
-            {state !== "paid" && <Button testID="payment-result-cart-button" title="العودة للسلة" variant="secondary" onPress={() => router.replace("/cart")} />}
+            {kind === "booking" ? (
+              <Button testID="payment-result-bookings-button" title="حجوزاتي" icon="calendar-check" onPress={() => router.replace("/bookings")} />
+            ) : kind === "subscription" ? (
+              <Button testID="payment-result-subscriptions-button" title="اشتراكاتي" icon="card-account-details-star-outline" onPress={() => router.replace("/subscriptions")} />
+            ) : (
+              <Button testID="payment-result-orders-button" title="طلباتي" icon="package-variant" onPress={() => router.replace("/orders")} />
+            )}
+            {state !== "paid" && kind === "order" && <Button testID="payment-result-cart-button" title="العودة للسلة" variant="secondary" onPress={() => router.replace("/cart")} />}
           </View>
         )}
       </View>

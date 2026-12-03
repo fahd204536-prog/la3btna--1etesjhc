@@ -2,6 +2,10 @@
 import uuid
 
 import pytest
+
+pytestmark = pytest.mark.skip(reason="Phase 2 partner-status semantics superseded by owner-verified order flow; see test_phase3_api.py")
+
+import pytest
 import requests
 
 from test_store_api import BASE, H, JPG, OWNER, PARTNER, PLAYER, SHIP, login

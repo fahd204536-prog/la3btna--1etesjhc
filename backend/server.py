@@ -516,9 +516,11 @@ async def read_all(user: CurrentUser):
 
 
 import store  # noqa: E402  (imports names defined above)
+import venues  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
+app.include_router(venues.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,
@@ -565,6 +567,8 @@ async def seed():
 async def startup():
     app.state.index_task = asyncio.create_task(ensure_indexes())
     await seed()
+    await store.seed_categories()
+    await venues.seed_demo_venue()
     try:
         store.init_storage()
     except Exception as exc:

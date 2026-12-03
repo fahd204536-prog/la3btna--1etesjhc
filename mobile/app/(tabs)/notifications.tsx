@@ -140,6 +140,13 @@ export default function Notifications() {
               onPress={() => {
                 if (item.type === "join_request") setTab("requests");
                 else if (item.type === "order_status") router.push("/orders");
+                else if (item.type === "partner_order") router.push("/partner/dashboard");
+                else if (item.type === "admin_order") router.push("/admin");
+                else if (item.type === "booking") router.push("/bookings");
+                else if (item.type === "subscription") router.push("/subscriptions");
+                else if (item.type === "negotiation" && item.activity_id) router.push(`/negotiation/${item.activity_id}`);
+                else if (item.type === "venue_booking" || item.type === "venue_subscription") router.push("/venue/manage");
+                else if (item.type === "partner_contract") router.push("/partner/dashboard");
                 else if (item.type === "partner_application") router.push("/admin");
                 else if (item.type === "partner_approved") refresh().then(() => router.push("/partner/dashboard"));
                 else if (item.type === "partner_rejected") router.push("/partner/apply");

@@ -63,24 +63,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
 export const useCart = () => useContext(CartContext);
 
-export const CATEGORIES = [
-  { key: "kits", name: "أطقم", icon: "tshirt-crew" },
-  { key: "shoes", name: "جزم", icon: "shoe-cleat" },
-  { key: "trophies", name: "كؤوس", icon: "trophy" },
-  { key: "medals", name: "ميداليات", icon: "medal" },
-  { key: "designs", name: "تصاميم", icon: "palette-outline" },
-  { key: "accessories", name: "إكسسوارات", icon: "watch" },
-] as const;
-
 export const BUSINESS_TYPES = ["متجر رياضي", "نادي", "ملعب", "مصنع", "مستثمر"];
+
+export const VENUE_TYPES = ["ملعب", "نادي"];
 
 export const ORDER_STATUS: Record<string, string> = {
   pending_payment: "بانتظار الدفع",
-  pending: "قيد المراجعة",
-  processing: "قيد التجهيز",
-  shipped: "تم الشحن",
+  new: "جديد",
+  sent: "أرسله الشريك إلى لعبتنا",
+  shortage: "نقص في الكمية",
+  verified: "تم التحقق",
+  shipped: "شُحن للمشتري",
   delivered: "تم التسليم",
   cancelled: "ملغي",
 };
+
+export const AUDIENCE_LABEL: Record<string, string> = { men: "رجال", women: "نساء", open: "مفتوح" };
+export const durationLabel = (v: number, unit: "days" | "months") => (unit === "days" ? `${v} يوم` : v === 1 ? "شهر" : `${v} أشهر`);
 
 export const sar = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2)} ر.س`;

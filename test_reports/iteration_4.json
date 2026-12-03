@@ -1,0 +1,48 @@
+{
+  "summary": "Phase 3 testing (store sections, owner order verification, venues/bookings, venue management, negotiations/subscriptions). Backend: new suite /app/backend/tests/test_phase3_api.py, 21/21 pass after test-side fixes. A full negotiation was paid on real Stripe checkout with card 4242: payment status paid, subscription active 2026-12-03 to 2027-01-03, negotiation status paid. Parallel bookings of the same slot: exactly 1x200 and 5x409. Gender, commission and contract checks all pass. Frontend (390x844), all flows pass: store home sections, sport filter, category list, partner storefront, partner 'أرسلت المنتجات', owner verify/shortage/proceed/ship/deliver, buyer timeline, Explore الملاعب to booking (slot hidden afterwards), female user blocked from men courts, prefill of 'أنشئ نشاطاً لهذا الحجز', venue manage tabs, negotiation thread on both sides up to Stripe redirect, اشتراكاتي, admin chip tabs (التصنيفات reorder, تعديل العقد, الملاعب), and COD checkout regression. Main bug: after 'متابعة بالكمية المتوفرة' the commission is not recalculated.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/orders/{id}/proceed", "issue": "Only order.total is reduced. The item's line_total, commission and order.commission_total stay at the full quantity. Example: received 2 of 3 at 120 SAR with 10% commission, commission stays 36 instead of 24. The partner view (/manage/orders) also sums the old line_total, so the partner sees 360 while the buyer pays 240 for that line. Recalculate line_total, commission and commission_total for the received quantity."},
+      {"endpoint": "POST /api/admin/orders/{id}/status cancelled", "issue": "release_stock(live) returns the full ordered qty even after a proceed reduced the received qty. Minor stock inflation in edge cases."},
+      {"endpoint": "POST /api/negotiations/{id}/pay", "issue": "Each call creates a new pending subscription and a new Stripe session (no reuse or idempotency), so repeated taps leave orphan pending_payment subscriptions."},
+      {"endpoint": "POST /api/auth/login", "issue": "No brute-force lockout: 6 consecutive failed logins all returned 401 and never 429."},
+      {"endpoint": "PUT /api/admin/partners/{pid}/contract", "issue": "Body validation runs before the owner check, so a non-owner sending an invalid body gets 422 instead of 403 (cosmetic)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "OrderCard (owner/partner/buyer)", "issue": "After proceeding with a shortage, the line still shows 3x ... 360 ر.س and the commission still shows 36. For COD the note says 'يُسترد 120 ر.س' even though nothing was paid; it should say the amount was deducted.", "testID": "order-commission-{id}", "priority": "medium"},
+      {"component": "OrderCard timeline", "issue": "A brand-only order (no partner items) still shows the 'أرسله الشريك' step. A delivered COD order still shows 'غير مدفوع'.", "testID": "order-timeline-{id}", "priority": "low"},
+      {"component": "Venue manage > bookings cancel", "issue": "A single tap on إلغاء cancels the customer's booking immediately, with no confirmation and no reason input. Owner 'متابعة بالكمية المتوفرة' also has no confirmation.", "testID": "booking-cancel-{id}", "priority": "medium"}
+    ],
+    "integration_issues": [
+      {"flow": "أنشئ نشاطاً لهذا الحجز", "issue": "create.tsx parses `starts` with dayjs in the device's local timezone. On a non-KSA device or browser the hour is preselected wrong (UTC browser: 17:00 instead of 20:00 KSA). Convert using Asia/Riyadh (+03:00).", "affected_testIDs": ["create-time-*", "create-day-*"]}
+    ],
+    "design_issues": [
+      {"screen": "Partner storefront / store partner card", "issues": ["The contract discount badge (15%) shows, but product prices on the storefront are not discounted. Buyers may expect the discount to apply."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase3_api.py", "/app/backend/tests/ui_seed_phase3.py", "/app/test_reports/pytest/phase3_results.xml"],
+  "action_items": [
+    "Recalculate line_total, commission and commission_total in /admin/orders/{id}/proceed, and show the adjusted amounts in OrderCard. For COD, use deduction wording instead of refund wording.",
+    "Add a confirmation (and optional reason) before a venue cancels a booking and before owner proceed or cancel.",
+    "Interpret booking `starts` in KSA time in the create.tsx prefill.",
+    "Make /negotiations/{id}/pay reuse the existing pending subscription/session.",
+    "Add the venue@leabatna.com / Venue123 account to /app/memory/test_credentials.md (currently missing).",
+    "Update the stale regression tests: test_leabatna_api.py (register now requires dob/gender; football create requires audience) and test_store_fixes.py (old category keys, removed PATCH /manage/orders). 10 of their tests fail because of these schema changes, not app bugs."
+  ],
+  "critical_code_review_comments": [
+    "store.py (971 lines) and venues.py (831 lines) exceed 700 lines. Split them into orders, categories and payments modules, and venues, bookings and negotiations modules.",
+    "Admin categories have no delete endpoint (hide only). Fine by design, but test data can't be cleaned through the API.",
+    "on_booking_paid re-acquires an expired hold via the unique index. Good. Refunds are flagged only (refund_required); there is no actual Stripe refund."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase3_api.py (new)", "/app/backend/tests/ui_seed_phase3.py (new)"],
+  "success_rate": {"backend": "100% (21/21 new Phase 3 tests). Older suites: 11/21 pass, failures are stale tests", "frontend": "100% of requested flows work; 4 UI/UX issues"},
+  "seed_data_creation": "Created TEST_ products, orders, bookings, negotiations, subscriptions, a category, a court and a plan, and deleted them all by id afterwards. Demo venue contract was restored to commission 0, and storefront and category order were restored. Some Stripe payment_transactions rows from pytest booking/order sessions remain (harmless orphans). Main agent's existing agreed negotiation and pending subscription were left untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && pytest tests/test_phase3_api.py -n 0 (pytest.ini enables xdist; -n 0 is required). The test negotiates on venue plans[-1] (player) and plans[0] (player2), so it fails with 400 if an open/agreed negotiation already exists for that user and plan. Stripe checkout can be completed with Playwright by clicking coordinates (fields at 1920x1080, scale 1920/1568): email(1004,176) card(950,313) exp(930,344) cvc(1060,344) name(1004,398) zip(1004,486) pay(1004,557).",
+  "rca_of_issue": "Commission mismatch: store.py admin_proceed_available changes only i.refund_amount, i.status and o.total. save_order persists items and total but never recalculates commission or line_total."
+}

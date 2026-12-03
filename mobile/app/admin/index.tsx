@@ -8,11 +8,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, Partner } from "@/src/api";
 import { useAuth } from "@/src/auth";
+import { AdminTabs, CategoriesManager, ContractEditor, VenuesActivity } from "@/src/components/AdminPanels";
 import { OrdersManager, ProductsManager } from "@/src/components/StoreManagers";
+import { VENUE_TYPES } from "@/src/cart";
 import { formatAgo, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Badge, Button, EmptyState, Input, Loader, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
+import { Badge, Button, EmptyState, Input, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
 
 function ApplicationCard({ p }: { p: Partner }) {
   const { colors } = useTheme();
@@ -20,7 +22,7 @@ function ApplicationCard({ p }: { p: Partner }) {
   const toast = useToast();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [c, setC] = useState({ commission: "10", discount: String(p.proposed_discount || 0), start: dayjs().format("YYYY-MM-DD"), notes: "" });
+  const [c, setC] = useState({ commission: VENUE_TYPES.includes(p.business_type) ? "0" : "10", discount: String(p.proposed_discount || 0), start: dayjs().format("YYYY-MM-DD"), notes: "" });
   const m = useMutation({
     mutationFn: (approve: boolean) =>
       api(`/admin/partners/${p.id}/decide`, {
@@ -104,9 +106,10 @@ function PartnersList({ status }: { status: "pending" | "approved" }) {
           </Txt>
           {p.contract && (
             <Txt size={13} color={colors.brand}>
-              عمولة {p.contract.commission_percent}% • خصم {p.contract.discount_percent}% • من {p.contract.start_date}
+              عمولة {p.contract.commission_percent}% • خصم {p.contract.discount_percent}%{p.contract.monthly_fee ? ` • رسوم شهرية ${p.contract.monthly_fee} ر.س` : ""} • من {p.contract.start_date}
             </Txt>
           )}
+          {p.contract && <ContractEditor p={p} />}
         </View>
       ))}
     </View>
@@ -162,34 +165,33 @@ export default function Admin() {
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const [tab, setTab] = useState<"applications" | "partners" | "products" | "orders" | "games">("applications");
+  const [tab, setTab] = useState<"applications" | "partners" | "products" | "orders" | "categories" | "games" | "venues">("applications");
   if (!user) return <Redirect href="/auth" />;
   if (user.role !== "owner") return <Redirect href="/(tabs)/store" />;
   return (
     <View style={s.root}>
       <ScreenBackground variant="silk" />
-      <ScreenHeader title="إدارة المتجر" subtitle="الشراكات، البراند، الطلبات وإعدادات الألعاب" onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/store"))} />
-      <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}>
-        <View>
-          <Segmented
-            testID="admin-tabs"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { key: "applications", label: "الشراكات" },
-              { key: "partners", label: "الشركاء" },
-              { key: "products", label: "البراند" },
-              { key: "orders", label: "المبيعات" },
-              { key: "games", label: "الألعاب" },
-            ]}
-          />
-        </View>
-      </View>
+      <ScreenHeader title="إدارة المتجر" subtitle="الشراكات، الطلبات، التصنيفات والملاعب" onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/store"))} />
+      <AdminTabs
+        value={tab}
+        onChange={setTab}
+        options={[
+          { key: "applications", label: "الشراكات", icon: "inbox-outline" },
+          { key: "partners", label: "الشركاء", icon: "handshake-outline" },
+          { key: "orders", label: "الطلبات والتحقق", icon: "package-variant" },
+          { key: "products", label: "البراند", icon: "crown-outline" },
+          { key: "categories", label: "التصنيفات", icon: "shape-outline" },
+          { key: "venues", label: "الملاعب", icon: "stadium-variant" },
+          { key: "games", label: "الألعاب", icon: "gamepad-variant-outline" },
+        ]}
+      />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 24 }}>
         {tab === "applications" && <PartnersList status="pending" />}
         {tab === "partners" && <PartnersList status="approved" />}
         {tab === "products" && <ProductsManager emptyTitle="لا توجد منتجات براند بعد" />}
-        {tab === "orders" && <OrdersManager showCommission />}
+        {tab === "orders" && <OrdersManager role="owner" />}
+        {tab === "categories" && <CategoriesManager />}
+        {tab === "venues" && <VenuesActivity />}
         {tab === "games" && <GamesSettings />}
       </KeyboardAwareScrollView>
     </View>

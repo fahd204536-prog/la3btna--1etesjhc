@@ -52,7 +52,7 @@ export function ProductsManager({ emptyTitle }: { emptyTitle: string }) {
   );
 }
 
-export function OrdersManager({ showCommission }: { showCommission?: boolean }) {
+export function OrdersManager({ role }: { role: "partner" | "owner" }) {
   const q = useQuery({ queryKey: ["manage-orders"], queryFn: () => api<Order[]>("/manage/orders") });
   useFocusEffect(
     useCallback(() => {
@@ -65,7 +65,7 @@ export function OrdersManager({ showCommission }: { showCommission?: boolean }) 
   return (
     <View style={{ gap: 12 }}>
       {q.data.map((o) => (
-        <OrderCard key={o.id} o={o} manage showCommission={showCommission} />
+        <OrderCard key={o.id} o={o} role={role} />
       ))}
     </View>
   );

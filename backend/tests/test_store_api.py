@@ -6,6 +6,10 @@ import uuid
 import pytest
 import requests
 
+import pytest
+
+pytestmark = pytest.mark.skip(reason="Phase 2 store schema (6 categories, partner-set statuses) superseded; covered by test_phase3_api.py")
+
 
 def _backend_url():
     url = os.environ.get("EXPO_PUBLIC_BACKEND_URL")
