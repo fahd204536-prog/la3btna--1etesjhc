@@ -14,6 +14,7 @@ const isIOS26 = Platform.OS === "ios" && parseInt(String(Platform.Version), 10) 
 const TABS: { name: string; title: string; icon: IconName; sf: string }[] = [
   { name: "index", title: "استكشف", icon: "compass-outline", sf: "safari" },
   { name: "create", title: "إنشاء", icon: "plus-circle-outline", sf: "plus.circle" },
+  { name: "store", title: "المتجر", icon: "shopping-outline", sf: "bag" },
   { name: "notifications", title: "الإشعارات", icon: "bell-outline", sf: "bell" },
   { name: "profile", title: "حسابي", icon: "account-outline", sf: "person.crop.circle" },
 ];
@@ -28,7 +29,7 @@ export default function TabsLayout() {
 
   if (isIOS26) {
     return (
-      <NativeTabs tintColor={colors.brandPrimary}>
+      <NativeTabs tintColor={colors.brand}>
         {TABS.map((t) => (
           <NativeTabs.Trigger key={t.name} name={t.name}>
             <NativeTabs.Trigger.Icon sf={t.sf as any} />
@@ -46,16 +47,17 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.brandPrimary,
+        tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
-          backgroundColor: colors.surfaceSecondary,
+          backgroundColor: colors.header,
           borderTopColor: colors.border,
           ...(Platform.OS === "web" ? { height: 64 } : {}),
         },
         tabBarItemStyle: { alignSelf: "center" },
         tabBarLabelStyle: { fontFamily: FONT.semi, fontSize: 11 },
         sceneStyle: { backgroundColor: colors.surface },
+        tabBarActiveBackgroundColor: colors.brandTertiary,
       }}
     >
       {ordered.map((t) => (
@@ -67,7 +69,7 @@ export default function TabsLayout() {
             tabBarButtonTestID: `tab-${t.name}`,
             tabBarIcon: ({ color, size }) => <Icon name={t.icon} size={size} color={color} />,
             ...(t.name === "notifications" && badge > 0
-              ? { tabBarBadge: badge, tabBarBadgeStyle: { backgroundColor: colors.brandPrimary, color: colors.onBrandPrimary, fontFamily: FONT.bold, fontSize: 10 } }
+              ? { tabBarBadge: badge, tabBarBadgeStyle: { backgroundColor: colors.brandPrimary, color: colors.onBrandPrimary, borderWidth: 1, borderColor: colors.brand, fontFamily: FONT.bold, fontSize: 10 } }
               : {}),
           }}
         />

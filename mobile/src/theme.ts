@@ -5,39 +5,41 @@ import { Appearance, StyleSheet, TextStyle, ViewStyle } from "react-native";
 export type ColorScheme = "light" | "dark";
 
 const dark = {
-  surface: "#09090B",
-  onSurface: "#FAFAFA",
-  surfaceSecondary: "#18181B",
-  onSurfaceSecondary: "#A1A1AA",
-  surfaceTertiary: "#27272A",
-  onSurfaceTertiary: "#D4D4D8",
-  surfaceInverse: "#FAFAFA",
-  onSurfaceInverse: "#09090B",
-  muted: "#71717A",
+  surface: "#0E0C0D",
+  onSurface: "#F5EFE6",
+  surfaceSecondary: "rgba(26,21,23,0.82)", // translucent cards so the luxury background shows through
+  onSurfaceSecondary: "#CFC5B8",
+  surfaceTertiary: "rgba(44,36,39,0.92)",
+  onSurfaceTertiary: "#E6DDD0",
+  surfaceInverse: "#F5EFE6",
+  onSurfaceInverse: "#0E0C0D",
+  muted: "#A0958A",
 
-  brand: "#00FF66",
-  onBrand: "#000000",
-  brandPrimary: "#00E65B",
-  onBrandPrimary: "#000000",
-  brandSecondary: "#00B347",
-  onBrandSecondary: "#000000",
-  brandTertiary: "#003314",
-  onBrandTertiary: "#00FF66",
+  brand: "#D9B46C", // champagne gold accent (text, icons, active states)
+  onBrand: "#1A1214",
+  brandPrimary: "#7D1A35", // deep burgundy (عنابي) primary CTA
+  onBrandPrimary: "#FFFFFF",
+  brandSecondary: "#B8924A",
+  onBrandSecondary: "#120E0F",
+  brandTertiary: "rgba(125,26,53,0.38)",
+  onBrandTertiary: "#EBD39C",
 
-  success: "#10B981",
+  success: "#3FB57A",
   onSuccess: "#FFFFFF",
-  warning: "#F59E0B",
+  warning: "#E0A43A",
   onWarning: "#000000",
-  error: "#EF4444",
+  error: "#F0646A",
   onError: "#FFFFFF",
-  info: "#3B82F6",
-  onInfo: "#FFFFFF",
+  info: "#7FA7E0",
+  onInfo: "#0E0C0D",
 
-  border: "#27272A",
-  borderStrong: "#3F3F46",
-  divider: "#27272A",
+  border: "rgba(217,180,108,0.28)",
+  borderStrong: "rgba(217,180,108,0.6)",
+  divider: "rgba(255,255,255,0.08)",
   scrim: "rgba(0,0,0,0.6)",
-  logoSurface: "#23282E", // background baked into the brand logo artwork
+  overlay: "rgba(10,7,8,0.62)", // dark overlay above background photos
+  header: "rgba(14,12,13,0.9)", // sticky chrome over background
+  logoSurface: "#22292F", // background baked into the brand logo artwork
 };
 
 export type ThemeColors = typeof dark;

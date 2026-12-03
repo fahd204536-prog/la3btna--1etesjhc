@@ -1,0 +1,51 @@
+{
+  "summary": "Ran the backend regression for the new store fixes and the full UI E2E on the Expo web preview (375x667). Backend: 17 of 18 tests pass. The 1 failure is a real business-logic bug: the owner is blocked from progressing a mixed order once one partner has cancelled its line. UI E2E: every requested flow works end to end. Stripe hosted checkout with 4242 card -> /payment-result shows 'تم الدفع بنجاح', the order shows as paid with status قيد المراجعة, and stock dropped 5->4. COD -> redirected to /orders with status قيد المراجعة, cart cleared, stock reserved. Partner flow: fresh signup -> apply (bad email blocked) -> owner approves with contract -> 'تم قبول شراكتك' notification -> partner dashboard -> product with real image upload via the web file chooser -> product shows in the store with partner name and a 20% discount badge. Partner sets 'تم الشحن' -> player sees the new status and a notification. Owner المبيعات tab shows orders with commission. 'Paid but out of stock' path checked with a real Stripe payment: order cancelled, refund_required true, player and owner notified, refund note shown in طلباتي. Phase 1 regression passes: 8 game photo cards, 44pt time chips, in-person create with map pin, هايكنق/جري filters, map toggle, join -> accept -> count 1/5 -> 2/5 and player notified.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PATCH /api/manage/orders/{id} (owner)", "issue": "On a multi-partner order where one partner cancelled its line, the owner cannot set any other status on the order (400 'لا يمكن تعديل عناصر ملغاة'). Owner targets = all lines, and the cancelled-line guard rejects the whole request. The remaining live lines are stuck for the owner. Fix: when the owner sets a non-cancelled status, skip lines that are already cancelled instead of raising. Raise only if every target line is cancelled. Reproduced by test_store_fixes.py::test_owner_can_progress_order_with_cancelled_line.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PATCH /api/manage/orders/{id}", "issue": "Cancelling a card-PAID order (or a partner's line of it) gives stock back but never sets refund_required or tells the owner a refund is needed. Only the out-of-stock-at-payment path flags refunds."},
+      {"endpoint": "Orders (stripe)", "issue": "Abandoned Stripe checkouts stay 'بانتظار الدفع / غير مدفوع' in طلباتي forever. There is no expiry cleanup and no cancel or resume action for the buyer. Every abandoned attempt adds a dead order card."},
+      {"endpoint": "POST/PUT /api/manage/products", "issue": "A partner can set discount_percent different from the contract discount (contract 15%, product saved with 20%). Confirm whether the contract discount should be enforced or used as the default."},
+      {"endpoint": "derive_status", "issue": "Lines {shipped, delivered} show the overall order as 'processing' (قيد التجهيز), which looks like a step backwards to the buyer. Consider showing the lowest progressed status, e.g. shipped."},
+      {"endpoint": "PATCH /api/manage/orders/{id}", "issue": "A player (non-partner) now gets 404 instead of 403. This is acceptable, and the test was updated to match."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "admin/index.tsx application review", "issue": "The approve button label 'قبول وإرسال العقد' wraps to 2 lines and is clipped inside the small button at 375px width.", "testID": "application-approve-{id}", "priority": "low"}
+    ],
+    "integration_issues": [
+      {"flow": "Owner المبيعات status chips", "issue": "The owner tapping any non-cancel chip on a mixed order with a partner-cancelled line gets an error toast (backend bug above).", "affected_testIDs": ["order-set-shipped-{id}"]}
+    ],
+    "design_issues": [
+      {"screen": "Explore / Store", "issues": ["activity-card join pill is 36pt tall and store category chips are 36pt. Both are below the 44pt minimum.", "Segmented controls (auth-mode, store-source) are 40pt.", "auth-toggle-password is 20x21 plus hitSlop 8, so the effective target is about 36pt."]},
+      {"screen": "Partner dashboard contract card", "issues": ["Start date breaks inside the RTL line as '2026-' / '12-03'. Wrap the date in its own non-breaking Text or isolate the direction."]},
+      {"screen": "Toasts", "issues": ["The toast sits on top of the screen header title, e.g. on partner/apply after submit and on the dashboard."]},
+      {"screen": "Store brand filter", "issues": ["Empty brand filter (no category selected) shows 'لا توجد منتجات بهذا التصنيف حالياً', which is misleading copy."]},
+      {"screen": "Store / Orders images", "issues": ["Product images are served at full size (~520KB jpg), so cards and thumbnails stay blank for 1-3s on first load. Consider resizing on upload or serving thumbnails."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_store_api.py", "/app/backend/tests/test_store_fixes.py", "/app/backend/tests/refund_setup.py", "/app/test_reports/pytest/pytest_iter2.xml"],
+  "action_items": [
+    "Fix owner PATCH /api/manage/orders/{id} so the owner skips already-cancelled lines instead of returning 400 on mixed orders.",
+    "Set refund_required and notify the owner when a paid card order or line is cancelled.",
+    "Handle abandoned Stripe orders: expire or cancel them after a timeout, or give the buyer a resume/cancel action. Optionally hide them from طلباتي.",
+    "Minor UI: make chips and join pills at least 44pt; fix the approve button label wrapping; fix the RTL date wrap in the contract card; offset toasts below the header; fix the empty-brand-filter copy."
+  ],
+  "critical_code_review_comments": [
+    "store.py update_order_status: the cancelled-line guard applies to all owner targets, which causes the HIGH bug above.",
+    "Cart keeps a stock snapshot taken at add time. Server-side checks are correct (400 on short stock), but the cart can show a qty that is no longer available.",
+    "store.py runs sync requests.put/get for object storage inside async endpoints (upload, get_file). This blocks the event loop on large uploads. Use run_in_threadpool or httpx.AsyncClient.",
+    "COD orders keep payment_status 'unpaid' even after delivered."
+  ],
+  "updated_files": ["/app/backend/tests/test_store_api.py (aligned with new behavior: non-partner PATCH -> 404, mixed-line status -> processing, payments/status requires auth)", "/app/backend/tests/test_store_fixes.py (new)", "/app/backend/tests/refund_setup.py (new helper for the paid-but-out-of-stock scenario)"],
+  "success_rate": {"backend": "94% (17/18; 1 real bug)", "frontend": "100% of requested E2E flows pass; minor design issues only"},
+  "seed_data_creation": "Not cleaned up, as requested. Created: partner user test_partner_1796282604@example.com / Test12345 (approved, company TEST_متجر الصقر) and its product TEST_طقم الصقر (6b11191ba4240d2b78908449); activity TEST_هايكنق جبل طويق (6b1119cba4240d2b7890844b) with player accepted; product TEST_refund_case. Orders by player@leabatna.com: 1 paid Stripe order (M), 1 COD order of qty 2 (L, now shipped), 2-3 abandoned pending_payment Stripe orders, 1 paid+cancelled refund_required order and 1 COD order on TEST_refund_case. pytest TEST_ products are auto-deleted, but their orders stay. Seed product 'طقم تجريبي' stock went 5 -> 2 (1 card + 2 COD).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Stripe hosted checkout card fields are inside an iframe: page.frame_locator('iframe[src*=\"elements-inner-habanero\"]') with #paymentForm-emailInput, #payment-numberInput, #payment-expiryInput, #payment-cvcInput, #payment-nameInput, #payment-postalCodeInput, and submit [data-testid=payment-form-submit-button]. The email field is required. Use normal clicks (not force) on product-size and add-to-cart; with force=True the item was not added. Stack screens (partner/dashboard, admin) hide the tab bar, so navigate back or use a fresh session. Web image upload works with page.expect_file_chooser() around product-form-add-image. The store-source 'all' testID is 'store-source-' (empty key).",
+  "rca_of_issue": "Owner order PATCH: in update_order_status, targets = all items when partner is None. The guard `any(i.status=='cancelled' for i in targets) and body.status!='cancelled'` therefore always triggers once any line is cancelled. Steps to reproduce: COD order with a brand line and a partner line -> partner PATCH cancelled -> owner PATCH shipped -> 400. Mitigation: for the owner, targets = [i for i in items if i.status != 'cancelled'] when body.status != 'cancelled'; return 400 only if targets is empty."
+}

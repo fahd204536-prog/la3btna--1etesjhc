@@ -44,6 +44,12 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("organizer_id", ASCENDING), ("status", ASCENDING)], name="organizer_status"),
     ],
     "notifications": [IndexModel([("user_id", ASCENDING), ("created_at", ASCENDING)], name="user_created")],
+    "partners": [IndexModel([("user_id", ASCENDING)], name="user"), IndexModel([("status", ASCENDING)], name="status")],
+    "products": [IndexModel([("active", ASCENDING), ("source", ASCENDING), ("category", ASCENDING)], name="browse"),
+                 IndexModel([("partner_id", ASCENDING)], name="partner")],
+    "orders": [IndexModel([("user_id", ASCENDING)], name="user"), IndexModel([("partner_ids", ASCENDING)], name="partners"),
+               IndexModel([("session_id", ASCENDING)], name="session")],
+    "files": [IndexModel([("storage_path", ASCENDING)], name="path", unique=True)],
 }
 
 
@@ -85,6 +91,7 @@ class User(BaseDocument):
     name: str
     email: str
     password_hash: str = ""
+    role: Literal["user", "partner", "owner"] = "user"
     created_at: str = Field(default_factory=now_iso)
 
 
@@ -92,6 +99,7 @@ class Game(BaseDocument):
     key: str
     name: str
     icon: str
+    image: str = ""
     order: int = 0
 
 
@@ -415,7 +423,10 @@ async def read_all(user: CurrentUser):
     return {"ok": True}
 
 
+import store  # noqa: E402  (imports names defined above)
+
 app.include_router(api)
+app.include_router(store.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,
@@ -435,7 +446,8 @@ async def seed():
     for u in SEED_USERS:
         doc = await db.users.find_one({"email": u["email"]})
         if not doc:
-            res = await db.users.insert_one(User(name=u["name"], email=u["email"], password_hash=hash_password(u["password"])).to_mongo())
+            res = await db.users.insert_one(User(name=u["name"], email=u["email"], password_hash=hash_password(u["password"]),
+                                                 role="owner" if u["role"] == "owner" else "user").to_mongo())
             ids[u["role"]] = (str(res.inserted_id), u["name"])
         else:
             ids[u["role"]] = (str(doc["_id"]), doc["name"])
@@ -450,6 +462,10 @@ async def seed():
 async def startup():
     app.state.index_task = asyncio.create_task(ensure_indexes())
     await seed()
+    try:
+        store.init_storage()
+    except Exception as exc:
+        logger.error("Storage init failed: %s", exc)
 
 
 @app.on_event("shutdown")

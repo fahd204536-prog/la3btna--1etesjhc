@@ -15,6 +15,7 @@ export function SelectField({
   onChange,
   disabled,
   testID,
+  compact,
 }: {
   label: string;
   placeholder: string;
@@ -23,6 +24,7 @@ export function SelectField({
   onChange: (v: string) => void;
   disabled?: boolean;
   testID: string;
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { colors } = useTheme();
@@ -32,10 +34,12 @@ export function SelectField({
 
   return (
     <View style={{ gap: 6 }}>
-      <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
-        {label}
-      </Txt>
-      <Pressable testID={testID} disabled={disabled} onPress={() => setOpen(true)} style={[s.field, disabled && { opacity: 0.5 }]}>
+      {!compact && (
+        <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
+          {label}
+        </Txt>
+      )}
+      <Pressable testID={testID} disabled={disabled} onPress={() => setOpen(true)} style={[s.field, compact && { height: 44 }, disabled && { opacity: 0.5 }]}>
         <Txt size={15} color={selected ? colors.onSurface : colors.muted} style={{ flex: 1 }} numberOfLines={1}>
           {selected?.label ?? placeholder}
         </Txt>
@@ -99,7 +103,9 @@ const useStyles = makeStyles((c) => ({
   backdrop: { flex: 1, backgroundColor: c.scrim },
   sheet: {
     maxHeight: "70%",
-    backgroundColor: c.surfaceSecondary,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingTop: 8,

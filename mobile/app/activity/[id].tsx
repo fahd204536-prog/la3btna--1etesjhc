@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { Image } from "expo-image";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActivityDetail, api, JoinRequest } from "@/src/api";
@@ -11,7 +12,7 @@ import LeafletMap from "@/src/components/LeafletMap";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, EmptyState, GameIcon, Icon, IconName, Loader, ROW, ScreenHeader, Txt } from "@/src/ui";
+import { Button, EmptyState, GameIcon, Icon, IconName, Loader, ROW, ScreenBackground, ScreenHeader, Txt } from "@/src/ui";
 import { RequestRow } from "../(tabs)/notifications";
 
 function InfoRow({ icon, label, value, testID }: { icon: IconName; label: string; value: string; testID?: string }) {
@@ -99,12 +100,16 @@ export default function ActivityScreen() {
 
   return (
     <View style={s.root}>
+      <ScreenBackground variant="silk" />
       <ScrollView
         contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
-        refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brandPrimary} />}
+        refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brand} />}
       >
-        <LinearGradient colors={[colors.brandTertiary, colors.surface]} style={{ paddingBottom: 16 }}>
-          <ScreenHeader title="" onBack={back} transparent />
+        <View style={{ paddingBottom: 16 }}>
+          <Image source={{ uri: game?.image }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <LinearGradient colors={["rgba(14,12,13,0.35)", "rgba(14,12,13,0.7)", colors.surface]} locations={[0, 0.6, 1]} style={StyleSheet.absoluteFill} />
+          <ScreenHeader title="" onBack={back} />
+          <View style={{ height: 80 }} />
           <View style={s.hero}>
             <GameIcon icon={game?.icon} size={64} />
             <View style={{ flex: 1, gap: 4 }}>
@@ -125,7 +130,7 @@ export default function ActivityScreen() {
               </Txt>
             </View>
           </View>
-        </LinearGradient>
+        </View>
 
         <View style={{ paddingHorizontal: 16, gap: 16 }}>
           {a.description ? (
@@ -164,7 +169,7 @@ export default function ActivityScreen() {
               </Txt>
             </View>
             <View style={s.track}>
-              <View style={[s.fill, { width: `${pct * 100}%`, backgroundColor: a.is_full ? colors.warning : colors.brandPrimary }]} />
+              <View style={[s.fill, { width: `${pct * 100}%`, backgroundColor: a.is_full ? colors.warning : colors.brand }]} />
             </View>
             {a.players.map((p) => (
               <View key={p.id} style={s.player} testID={`activity-player-${p.id}`}>
@@ -236,7 +241,7 @@ const useStyles = makeStyles((c) => ({
     right: 0,
     paddingHorizontal: 16,
     paddingTop: 12,
-    backgroundColor: c.surface,
+    backgroundColor: c.header,
     borderTopWidth: 1,
     borderTopColor: c.border,
   },

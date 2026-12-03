@@ -1,5 +1,4 @@
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { Redirect } from "expo-router";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
@@ -8,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/src/auth";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Button, FONT, Icon, IconName, ROW, Segmented, Txt } from "@/src/ui";
+import { Button, FONT, Icon, IconName, ROW, ScreenBackground, Segmented, Txt } from "@/src/ui";
 
 function Field({ icon, testID, ...p }: { icon: IconName; testID: string } & React.ComponentProps<typeof TextInput>) {
   const { colors } = useTheme();
@@ -54,7 +53,7 @@ export default function AuthScreen() {
 
   return (
     <View style={s.root}>
-      <LinearGradient colors={[colors.brandTertiary, colors.surface]} locations={[0, 0.55]} style={s.glow} />
+      <ScreenBackground />
       <KeyboardAwareScrollView
         bottomOffset={24}
         keyboardShouldPersistTaps="handled"
@@ -65,7 +64,7 @@ export default function AuthScreen() {
         </View>
         <View style={s.divider}>
           <View style={s.line} />
-          <Txt weight="semi" size={12} color={colors.onSurfaceSecondary}>
+          <Txt weight="semi" size={12} color={colors.brand}>
             منصّة اللاعبين في المملكة
           </Txt>
           <View style={s.line} />
@@ -130,16 +129,15 @@ export default function AuthScreen() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  glow: { position: "absolute", top: 0, left: 0, right: 0, height: 420 },
   logoCard: {
     backgroundColor: c.logoSurface,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: c.brandTertiary,
+    borderColor: c.borderStrong,
     paddingVertical: 8,
     alignItems: "center",
   },
-  logoImg: { width: "100%", aspectRatio: 684 / 450 },
+  logoImg: { width: "48%", aspectRatio: 544 / 690 },
   divider: { flexDirection: ROW, alignItems: "center", gap: 12, marginVertical: 24 },
   line: { flex: 1, height: 1, backgroundColor: c.border },
   field: {

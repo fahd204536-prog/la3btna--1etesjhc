@@ -8,7 +8,7 @@ import { useAuth } from "@/src/auth";
 import { ActivityCard } from "@/src/components/ActivityCard";
 import { formatAgo } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Button, EmptyState, Icon, Loader, ROW, ScreenHeader, Segmented, Txt } from "@/src/ui";
+import { Button, EmptyState, Icon, IconName, Loader, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
 
 const STATUS = {
   pending: { label: "قيد المراجعة", icon: "clock-outline" },
@@ -17,7 +17,7 @@ const STATUS = {
 } as const;
 
 export default function Profile() {
-  const { user, logout } = useAuth();
+  const { user, logout, refresh } = useAuth();
   const { colors } = useTheme();
   const s = useStyles();
   const [tab, setTab] = useState<"organized" | "joined" | "requests">("organized");
@@ -29,6 +29,7 @@ export default function Profile() {
   useFocusEffect(
     useCallback(() => {
       q.refetch();
+      refresh();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
@@ -38,10 +39,11 @@ export default function Profile() {
 
   return (
     <View style={s.root}>
+      <ScreenBackground variant="silk" />
       <ScreenHeader title="حسابي" />
       <ScrollView
         contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}
-        refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brandPrimary} />}
+        refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brand} />}
       >
         <View style={s.profileCard}>
           <View style={s.avatar}>
@@ -57,6 +59,25 @@ export default function Profile() {
               {user.email}
             </Txt>
           </View>
+        </View>
+
+        <View style={{ gap: 8 }}>
+          {[
+            { id: "profile-orders-link", icon: "package-variant" as IconName, label: "طلباتي", href: "/orders" as const },
+            user.role === "owner"
+              ? { id: "profile-admin-link", icon: "shield-crown-outline" as IconName, label: "إدارة المتجر", href: "/admin" as const }
+              : user.role === "partner"
+                ? { id: "profile-partner-dashboard-link", icon: "view-dashboard-outline" as IconName, label: "لوحة الشريك", href: "/partner/dashboard" as const }
+                : { id: "profile-apply-partner-link", icon: "handshake-outline" as IconName, label: "انضم كشريك", href: "/partner/apply" as const },
+          ].map((l) => (
+            <Pressable key={l.id} testID={l.id} onPress={() => router.push(l.href)} style={s.link}>
+              <Icon name={l.icon} size={22} color={colors.brand} />
+              <Txt weight="semi" size={15} style={{ flex: 1 }}>
+                {l.label}
+              </Txt>
+              <Icon name="chevron-left" size={20} color={colors.muted} />
+            </Pressable>
+          ))}
         </View>
 
         <View style={s.stats}>
@@ -144,11 +165,12 @@ const useStyles = makeStyles((c) => ({
     borderRadius: 32,
     backgroundColor: c.brandTertiary,
     borderWidth: 2,
-    borderColor: c.brandPrimary,
+    borderColor: c.brand,
     alignItems: "center",
     justifyContent: "center",
   },
   stats: { flexDirection: ROW, gap: 8 },
+  link: { flexDirection: ROW, alignItems: "center", gap: 12, height: 52, paddingHorizontal: 14, borderRadius: 12, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
   stat: { flex: 1, backgroundColor: c.surfaceSecondary, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: c.border },
   reqRow: {
     flexDirection: ROW,

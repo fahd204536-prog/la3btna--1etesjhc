@@ -1,4 +1,5 @@
 import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
+import { Image } from "expo-image";
 import { ComponentProps, ReactNode, useRef } from "react";
 import {
   ActivityIndicator,
@@ -9,6 +10,8 @@ import {
   StyleProp,
   StyleSheet,
   Text,
+  TextInput,
+  TextInputProps,
   TextProps,
   View,
   ViewStyle,
@@ -50,7 +53,7 @@ export function HScroll({ children, contentContainerStyle, ...p }: ScrollViewPro
       onContentSizeChange={() => {
         if (!I18nManager.isRTL) ref.current?.scrollToEnd({ animated: false });
       }}
-      contentContainerStyle={[{ flexDirection: ROW }, contentContainerStyle]}
+      contentContainerStyle={[{ flexDirection: ROW, flexGrow: 1 }, contentContainerStyle]}
       {...p}
     >
       {children}
@@ -101,17 +104,30 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
   );
 }
 
-export function Chip({ label, selected, onPress, icon, testID }: { label: string; selected?: boolean; onPress?: () => void; icon?: IconName; testID?: string }) {
+const BG = { main: require("../assets/images/bg-main.jpg"), silk: require("../assets/images/bg-silk.jpg") };
+
+// Full-bleed luxury background photo + dark overlay. Place as first child of a screen root.
+export function ScreenBackground({ variant = "main" }: { variant?: keyof typeof BG }) {
+  const { colors } = useTheme();
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Image source={BG[variant]} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]} />
+    </View>
+  );
+}
+
+export function Chip({ label, selected, onPress, icon, testID, tall }: { label: string; selected?: boolean; onPress?: () => void; icon?: IconName; testID?: string; tall?: boolean }) {
   const { colors } = useTheme();
   const s = useStyles();
   return (
     <Pressable
       testID={testID}
       onPress={onPress}
-      style={[s.chip, selected ? { backgroundColor: colors.brandTertiary, borderColor: colors.brandPrimary } : null]}
+      style={[s.chip, tall && { height: 44 }, selected ? { backgroundColor: colors.brandPrimary, borderColor: colors.brand } : null]}
     >
       {icon && <Icon name={icon} size={16} color={selected ? colors.brand : colors.onSurfaceSecondary} />}
-      <Txt weight="semi" size={13} color={selected ? colors.onBrandTertiary : colors.onSurfaceSecondary} numberOfLines={1}>
+      <Txt weight="semi" size={13} color={selected ? colors.onBrandPrimary : colors.onSurfaceSecondary} numberOfLines={1}>
         {label}
       </Txt>
     </Pressable>
@@ -121,18 +137,18 @@ export function Chip({ label, selected, onPress, icon, testID }: { label: string
 export function GameIcon({ icon, size = 44 }: { icon?: string; size?: number }) {
   const { colors } = useTheme();
   return (
-    <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: colors.brandTertiary, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: colors.brandTertiary, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}>
       <Icon name={(icon ?? "trophy-outline") as IconName} size={size * 0.55} color={colors.brand} />
     </View>
   );
 }
 
-export function ScreenHeader({ title, subtitle, left, onBack, transparent }: { title: string; subtitle?: string; left?: ReactNode; onBack?: () => void; transparent?: boolean }) {
+export function ScreenHeader({ title, subtitle, left, onBack, transparent = true }: { title: string; subtitle?: string; left?: ReactNode; onBack?: () => void; transparent?: boolean }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const s = useStyles();
   return (
-    <View style={[s.header, { paddingTop: insets.top + 8 }, transparent && { backgroundColor: "transparent" }]}>
+    <View style={[s.header, { paddingTop: insets.top + 8 }, transparent ? { backgroundColor: "transparent" } : null]}>
       {onBack && (
         <Pressable testID="header-back-button" onPress={onBack} style={s.iconBtn} hitSlop={8}>
           <Icon name={I18nManager.isRTL ? "arrow-left" : "arrow-right"} size={24} color={colors.onSurface} />
@@ -199,11 +215,58 @@ export function EmptyState({ icon, title, subtitle, action, testID }: { icon: Ic
   );
 }
 
+export function Input({ label, error, testID, style, ...p }: TextInputProps & { label: string; error?: string; testID: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
+        {label}
+      </Txt>
+      <TextInput
+        testID={testID}
+        placeholderTextColor={colors.muted}
+        style={[
+          {
+            minHeight: 50,
+            borderRadius: 12,
+            backgroundColor: colors.surfaceTertiary,
+            borderWidth: 1,
+            borderColor: error ? colors.error : colors.border,
+            paddingHorizontal: 14,
+            color: colors.onSurface,
+            fontFamily: FONT.regular,
+            fontSize: 15,
+            textAlign: "right",
+          },
+          p.multiline ? { height: 96, paddingTop: 12, textAlignVertical: "top" } : null,
+          style,
+        ]}
+        {...p}
+      />
+      {error ? (
+        <Txt size={12} color={colors.error} testID={`${testID}-error`}>
+          {error}
+        </Txt>
+      ) : null}
+    </View>
+  );
+}
+
+export function Badge({ label, color, testID }: { label: string; color: string; testID?: string }) {
+  return (
+    <View testID={testID} style={{ borderWidth: 1, borderColor: color, borderRadius: 999, paddingHorizontal: 10, height: 24, justifyContent: "center", alignSelf: "flex-start" }}>
+      <Txt weight="bold" size={11} color={color}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
 export function Loader() {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32 }}>
-      <ActivityIndicator color={colors.brandPrimary} size="large" />
+      <ActivityIndicator color={colors.brand} size="large" />
     </View>
   );
 }
@@ -237,7 +300,7 @@ const useStyles = makeStyles((c) => ({
     gap: 12,
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: c.surface,
+    backgroundColor: c.header,
   },
   iconBtn: {
     width: 44,

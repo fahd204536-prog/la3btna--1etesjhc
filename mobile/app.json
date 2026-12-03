@@ -11,13 +11,14 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.emergent.labtna.tr5bd9",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Show sports activities happening near you"
+        "NSLocationWhenInUseUsageDescription": "Show sports activities happening near you",
+        "NSPhotoLibraryUsageDescription": "Add photos of your products to the store"
       }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#23282E"
+        "backgroundColor": "#22292F"
       },
       "package": "com.emergent.labtna.tr5bd9",
       "permissions": [
@@ -36,9 +37,9 @@
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-image.png",
-          "imageWidth": 240,
+          "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#23282E"
+          "backgroundColor": "#22292F"
         }
       ],
       "expo-font",
@@ -52,11 +53,17 @@
         {
           "locationWhenInUsePermission": "Show sports activities happening near you"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Add photos of your products to the store"
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true
     },
-    "backgroundColor": "#23282E"
+    "backgroundColor": "#22292F"
   }
 }

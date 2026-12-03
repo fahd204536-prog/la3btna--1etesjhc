@@ -1,0 +1,78 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, View } from "react-native";
+
+import { api } from "@/src/api";
+import { useCart } from "@/src/cart";
+import { makeStyles, useTheme } from "@/src/theme";
+import { Button, Icon, ScreenBackground, Txt } from "@/src/ui";
+
+type State = "checking" | "paid" | "failed" | "cancelled" | "timeout" | "refund";
+
+export default function PaymentResult() {
+  const { session_id, cancelled } = useLocalSearchParams<{ session_id?: string; cancelled?: string }>();
+  const { colors } = useTheme();
+  const s = useStyles();
+  const cart = useCart();
+  const qc = useQueryClient();
+  const [state, setState] = useState<State>(cancelled || !session_id ? "cancelled" : "checking");
+
+  useEffect(() => {
+    if (state !== "checking" || !session_id) return;
+    let tries = 0;
+    let stop = false;
+    const poll = async () => {
+      if (stop) return;
+      tries += 1;
+      try {
+        const r = await api<{ payment_status: string; status: string; order_status: string | null }>(`/payments/status/${session_id}`);
+        if (r.payment_status === "paid") {
+          cart.clear();
+          qc.invalidateQueries({ queryKey: ["my-orders"] });
+          return setState(r.order_status === "cancelled" ? "refund" : "paid");
+        }
+        if (r.status === "expired") return setState("failed");
+      } catch {}
+      if (tries >= 10) return setState("timeout");
+      setTimeout(poll, 2000);
+    };
+    poll();
+    return () => {
+      stop = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session_id]);
+
+  const cfg = {
+    checking: { icon: "timer-sand" as const, title: "جارٍ التحقق من الدفع...", color: colors.brand },
+    paid: { icon: "check-decagram" as const, title: "تم الدفع بنجاح", color: colors.success },
+    failed: { icon: "close-octagon" as const, title: "فشل الدفع أو انتهت الجلسة", color: colors.error },
+    cancelled: { icon: "cancel" as const, title: "تم إلغاء الدفع", color: colors.warning },
+    refund: { icon: "package-variant-remove" as const, title: "تم الدفع لكن نفدت الكمية — سيتم استرداد المبلغ", color: colors.warning },
+    timeout: { icon: "clock-alert-outline" as const, title: "لم يتأكد الدفع بعد — تحقق من طلباتي لاحقاً", color: colors.warning },
+  }[state];
+
+  return (
+    <View style={s.root}>
+      <ScreenBackground />
+      <View style={s.card} testID="payment-result">
+        {state === "checking" ? <ActivityIndicator color={colors.brand} size="large" /> : <Icon name={cfg.icon} size={64} color={cfg.color} />}
+        <Txt weight="bold" size={20} style={{ textAlign: "center", lineHeight: 32 }} testID="payment-result-title">
+          {cfg.title}
+        </Txt>
+        {state !== "checking" && (
+          <View style={{ alignSelf: "stretch", gap: 10, marginTop: 8 }}>
+            <Button testID="payment-result-orders-button" title="طلباتي" icon="package-variant" onPress={() => router.replace("/orders")} />
+            {state !== "paid" && <Button testID="payment-result-cart-button" title="العودة للسلة" variant="secondary" onPress={() => router.replace("/cart")} />}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface, justifyContent: "center", padding: 24 },
+  card: { alignItems: "center", gap: 12, padding: 24, borderRadius: 20, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surfaceSecondary },
+}));

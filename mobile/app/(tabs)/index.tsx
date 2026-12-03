@@ -2,16 +2,21 @@ import { useQuery } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { FlatList, Linking, Pressable, RefreshControl, View } from "react-native";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import { FlatList, Linking, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Activity, api } from "@/src/api";
 import { ActivityCard } from "@/src/components/ActivityCard";
 import LeafletMap from "@/src/components/LeafletMap";
 import { SelectField } from "@/src/components/SelectField";
-import { RIYADH, useGames, useRegions } from "@/src/hooks";
+import { GameCard } from "@/src/components/GameCard";
+import { RIYADH, useGames, useRegions, useUnread } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
-import { Button, Chip, EmptyState, HScroll, Icon, IconName, Loader, ROW, Segmented, Txt } from "@/src/ui";
+import { Button, EmptyState, HScroll, Icon, Loader, ROW, ScreenBackground, Txt } from "@/src/ui";
+
+const HERO = "https://static.prod-images.emergentagent.com/jobs/7bd86eab-e6cb-4c81-80fb-5fe6b2359c26/images/d750cb44179428679ac7f8b665aa97a6cc599068558307b498573a7e0b996b3a.jpeg";
 
 type LocState = "unknown" | "granted" | "denied" | "blocked";
 
@@ -29,6 +34,7 @@ export default function Explore() {
   const [locLoading, setLocLoading] = useState(false);
 
   const { data: games } = useGames();
+  const unread = useUnread();
   const { data: regions } = useRegions();
   const q = useQuery({
     queryKey: ["activities", game, region, city],
@@ -84,31 +90,34 @@ export default function Explore() {
 
   return (
     <View style={s.root}>
-      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
+      <ScreenBackground />
+      <View style={[s.header, { paddingTop: insets.top + 6 }]}>
         <View style={s.titleRow}>
-          <View style={{ flex: 1 }}>
-            <Txt weight="bold" size={26} style={{ lineHeight: 40 }}>
-              استكشف
-            </Txt>
-            <Txt size={13} color={colors.brand}>
-              نلقى بعض ونلعب
-            </Txt>
+          <View style={s.logoBox}>
+            <Image source={require("../../assets/images/logo-emblem.png")} style={{ width: 44, height: 44 }} contentFit="cover" />
           </View>
-          <View style={{ width: 150 }}>
-            <Segmented
-              testID="explore-view-toggle"
-              value={view}
-              onChange={(v) => (v === "map" ? openMap() : setView("list"))}
-              options={[
-                { key: "list", label: "قائمة" },
-                { key: "map", label: "خريطة" },
-              ]}
-            />
-          </View>
+          <Txt weight="bold" size={22} color={colors.brand} style={{ lineHeight: 34 }} testID="explore-brand">
+            لعبتنا
+          </Txt>
+          <View style={{ flex: 1 }} />
+          <Pressable testID="explore-view-toggle" onPress={() => (view === "map" ? setView("list") : openMap())} style={s.iconBtn}>
+            <Icon name={view === "map" ? "format-list-bulleted" : "map-outline"} size={22} color={colors.brand} />
+          </Pressable>
+          <Pressable testID="explore-bell-button" onPress={() => router.push("/(tabs)/notifications")} style={s.iconBtn}>
+            <Icon name="bell-outline" size={22} color={colors.brand} />
+            {unread.data?.count ? <View style={s.dot} /> : null}
+          </Pressable>
         </View>
+        <HScroll style={s.chipRow} contentContainerStyle={s.chipContent}>
+          <GameCard testID="game-filter-all" selected={!game} onPress={() => setGame("")} width={84} height={96} />
+          {(games ?? []).map((g) => (
+            <GameCard key={g.key} testID={`game-filter-${g.key}`} game={g} selected={game === g.key} onPress={() => setGame(g.key)} width={84} height={96} />
+          ))}
+        </HScroll>
         <View style={s.filterRow}>
           <View style={{ flex: 1 }}>
             <SelectField
+              compact
               testID="explore-region-filter"
               label="المنطقة"
               placeholder="كل المناطق"
@@ -122,9 +131,10 @@ export default function Explore() {
           </View>
           <View style={{ flex: 1 }}>
             <SelectField
+              compact
               testID="explore-city-filter"
               label="المحافظة / المدينة"
-              placeholder={region ? "كل المحافظات" : "اختر المنطقة أولاً"}
+              placeholder={region ? "كل المحافظات" : "المحافظة"}
               disabled={!region}
               value={city}
               options={cityOptions}
@@ -132,12 +142,6 @@ export default function Explore() {
             />
           </View>
         </View>
-        <HScroll style={s.chipRow} contentContainerStyle={s.chipContent}>
-          <Chip testID="game-filter-all" label="الكل" icon="apps" selected={!game} onPress={() => setGame("")} />
-          {(games ?? []).map((g) => (
-            <Chip key={g.key} testID={`game-filter-${g.key}`} label={g.name} icon={g.icon as IconName} selected={game === g.key} onPress={() => setGame(g.key)} />
-          ))}
-        </HScroll>
       </View>
 
       {view === "list" ? (
@@ -157,7 +161,26 @@ export default function Explore() {
             data={q.data}
             keyExtractor={(a) => a.id}
             contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
-            refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brandPrimary} colors={[colors.brandPrimary]} />}
+            ListHeaderComponent={
+              <View style={{ gap: 16 }}>
+                <View style={s.hero} testID="explore-hero">
+                  <Image source={{ uri: HERO }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+                  <LinearGradient colors={["transparent", "rgba(14,12,13,0.55)", "rgba(14,12,13,0.95)"]} locations={[0.2, 0.6, 1]} style={StyleSheet.absoluteFill} />
+                  <View style={s.heroText}>
+                    <Txt weight="bold" size={24} color={colors.onSurface} style={{ lineHeight: 36 }}>
+                      مرحباً بك في لعبتنا!
+                    </Txt>
+                    <Txt size={13} color={colors.onSurfaceSecondary}>
+                      اكتشف وتحدّى وكن جزءاً من مجتمع الرياضة والألعاب
+                    </Txt>
+                  </View>
+                </View>
+                <Txt weight="bold" size={18} color={colors.brand}>
+                  الأنشطة المقترحة
+                </Txt>
+              </View>
+            }
+            refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brand} colors={[colors.brand]} />}
             renderItem={({ item }) => <ActivityCard a={item} />}
             ListEmptyComponent={
               <EmptyState
@@ -220,11 +243,16 @@ export default function Explore() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  header: { backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.border },
-  filterRow: { flexDirection: ROW, gap: 8, paddingHorizontal: 16, marginTop: 4 },
-  titleRow: { flexDirection: ROW, alignItems: "center", gap: 12, paddingHorizontal: 16 },
-  chipRow: { height: 56, flexGrow: 0 },
-  chipContent: { gap: 8, paddingHorizontal: 16, alignItems: "center", flexDirection: ROW },
+  header: { backgroundColor: c.header, borderBottomWidth: 1, borderBottomColor: c.border, paddingBottom: 10 },
+  titleRow: { flexDirection: ROW, alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  logoBox: { backgroundColor: c.logoSurface, borderRadius: 22, borderWidth: 1, borderColor: c.border, overflow: "hidden" },
+  iconBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
+  dot: { position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: c.brandPrimary, borderWidth: 1, borderColor: c.brand },
+  chipRow: { height: 112, flexGrow: 0 },
+  chipContent: { gap: 8, paddingHorizontal: 16, alignItems: "center" },
+  filterRow: { flexDirection: ROW, gap: 8, paddingHorizontal: 16 },
+  hero: { height: 190, borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: c.borderStrong, justifyContent: "flex-end" },
+  heroText: { padding: 16, gap: 2 },
   mapOverlayTop: { position: "absolute", top: 12, left: 12, right: 12, gap: 8 },
   locCard: {
     flexDirection: ROW,

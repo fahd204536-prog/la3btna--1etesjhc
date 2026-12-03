@@ -4,15 +4,20 @@ import { useCallback, useState } from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
 
 import { api, JoinRequest, Notification } from "@/src/api";
+import { useAuth } from "@/src/auth";
 import { formatAgo, useUnread } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, EmptyState, Icon, IconName, Loader, ROW, ScreenHeader, Segmented, Txt } from "@/src/ui";
+import { Button, EmptyState, Icon, IconName, Loader, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
 
 const NOTIF_ICON: Record<string, IconName> = {
   join_request: "account-plus",
   request_accepted: "check-decagram",
   request_rejected: "close-octagon",
+  partner_application: "handshake-outline",
+  partner_approved: "handshake",
+  partner_rejected: "close-octagon",
+  order_status: "package-variant",
 };
 
 export function RequestRow({ r }: { r: JoinRequest }) {
@@ -82,6 +87,7 @@ export default function Notifications() {
   const s = useStyles();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"notifications" | "requests">("notifications");
+  const { refresh } = useAuth();
   const unread = useUnread();
   const notifs = useQuery({ queryKey: ["notifications"], queryFn: () => api<Notification[]>("/notifications") });
   const reqs = useQuery({ queryKey: ["requests", "incoming"], queryFn: () => api<JoinRequest[]>("/requests/incoming") });
@@ -90,6 +96,7 @@ export default function Notifications() {
     useCallback(() => {
       notifs.refetch();
       reqs.refetch();
+      refresh();
       // Opening the screen marks notifications as read; list keeps its dots until next refresh.
       api("/notifications/read-all", { method: "POST" }).then(() => qc.invalidateQueries({ queryKey: ["unread"] }));
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,6 +107,7 @@ export default function Notifications() {
 
   return (
     <View style={s.root}>
+      <ScreenBackground variant="silk" />
       <ScreenHeader title="الإشعارات" />
       <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
         <Segmented
@@ -120,13 +128,17 @@ export default function Notifications() {
           data={notifs.data}
           keyExtractor={(n) => n.id}
           contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 8, paddingBottom: 24 }}
-          refreshControl={<RefreshControl refreshing={notifs.isRefetching} onRefresh={() => { notifs.refetch(); }} tintColor={colors.brandPrimary} />}
+          refreshControl={<RefreshControl refreshing={notifs.isRefetching} onRefresh={() => { notifs.refetch(); }} tintColor={colors.brand} />}
           ListEmptyComponent={<EmptyState testID="notifications-empty" icon="bell-sleep-outline" title="لا توجد إشعارات حالياً" />}
           renderItem={({ item }) => (
             <Pressable
               testID={`notification-${item.id}`}
               onPress={() => {
                 if (item.type === "join_request") setTab("requests");
+                else if (item.type === "order_status") router.push("/orders");
+                else if (item.type === "partner_application") router.push("/admin");
+                else if (item.type === "partner_approved") refresh().then(() => router.push("/partner/dashboard"));
+                else if (item.type === "partner_rejected") router.push("/partner/apply");
                 else if (item.activity_id) router.push(`/activity/${item.activity_id}`);
               }}
               style={({ pressed }) => [s.notif, !item.read && { borderColor: colors.brandSecondary }, pressed && { opacity: 0.8 }]}
@@ -159,7 +171,7 @@ export default function Notifications() {
           data={reqs.data}
           keyExtractor={(r) => r.id}
           contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 12, paddingBottom: 24 }}
-          refreshControl={<RefreshControl refreshing={reqs.isRefetching} onRefresh={() => { reqs.refetch(); }} tintColor={colors.brandPrimary} />}
+          refreshControl={<RefreshControl refreshing={reqs.isRefetching} onRefresh={() => { reqs.refetch(); }} tintColor={colors.brand} />}
           ListEmptyComponent={<EmptyState testID="requests-empty" icon="account-clock-outline" title="لا توجد طلبات انضمام" subtitle="ستظهر هنا طلبات اللاعبين للانضمام إلى فعالياتك" />}
           renderItem={({ item }) => <RequestRow r={item} />}
         />

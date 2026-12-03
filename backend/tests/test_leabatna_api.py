@@ -81,7 +81,7 @@ class TestAuth:
 class TestRef:
     def test_games(self):
         g = requests.get(f"{BASE}/games").json()
-        assert len(g) == 6
+        assert len(g) == 8
 
     def test_regions(self):
         r = requests.get(f"{BASE}/regions").json()

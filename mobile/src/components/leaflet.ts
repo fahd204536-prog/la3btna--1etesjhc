@@ -26,14 +26,14 @@ function buildHtml(cfg: object) {
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-html,body,#map{margin:0;padding:0;height:100%;width:100%;background:${colors.surfaceSecondary}}
+html,body,#map{margin:0;padding:0;height:100%;width:100%;background:#1a1617}
 .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
 .leaflet-control-attribution{font-size:8px;background:rgba(0,0,0,.55)!important;color:#888}
 .leaflet-control-attribution a{color:#aaa}
-.pin{width:18px;height:18px;border-radius:50%;background:${colors.brandPrimary};border:3px solid ${colors.surface};box-shadow:0 0 0 4px rgba(0,230,91,.35),0 0 14px ${colors.brandPrimary}}
-.pin.sel{width:22px;height:22px;background:${colors.brand};box-shadow:0 0 0 6px rgba(0,255,102,.35),0 0 20px ${colors.brand}}
-.leaflet-tooltip{background:${colors.surfaceTertiary};color:${colors.onSurface};border:1px solid ${colors.brandPrimary};font-family:sans-serif;direction:rtl}
-.leaflet-tooltip-top:before{border-top-color:${colors.brandPrimary}}
+.pin{width:18px;height:18px;border-radius:50%;background:${colors.brandPrimary};border:3px solid ${colors.brand};box-shadow:0 0 0 4px rgba(217,180,108,.3),0 0 14px rgba(125,26,53,.9)}
+.pin.sel{width:22px;height:22px;background:${colors.brand};border-color:${colors.brandPrimary};box-shadow:0 0 0 6px rgba(217,180,108,.35),0 0 20px ${colors.brand}}
+.leaflet-tooltip{background:${colors.surfaceTertiary};color:${colors.onSurface};border:1px solid ${colors.brand};font-family:sans-serif;direction:rtl}
+.leaflet-tooltip-top:before{border-top-color:${colors.brand}}
 </style></head><body><div id="map"></div><script>
 var cfg=${JSON.stringify(cfg)};
 function post(m){var s=JSON.stringify(m);if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(s)}else{window.parent.postMessage(s,'*')}}

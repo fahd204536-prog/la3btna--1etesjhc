@@ -1,17 +1,22 @@
 from datetime import timedelta
 
+IMG = "https://static.prod-images.emergentagent.com/jobs/7bd86eab-e6cb-4c81-80fb-5fe6b2359c26/images/"
+
 GAMES = [
-    {"key": "football", "name": "كرة القدم", "icon": "soccer", "order": 1},
-    {"key": "volleyball", "name": "الكرة الطائرة", "icon": "volleyball", "order": 2},
-    {"key": "padel", "name": "البادل", "icon": "tennis", "order": 3},
-    {"key": "chess", "name": "الشطرنج", "icon": "chess-knight", "order": 4},
-    {"key": "baloot", "name": "البلوت", "icon": "cards-playing-outline", "order": 5},
-    {"key": "gaming", "name": "بلايستيشن / ألعاب أونلاين", "icon": "gamepad-variant", "order": 6},
+    {"key": "football", "name": "كرة القدم", "icon": "soccer", "image": IMG + "4f65596de17f6e4d8fc7c5edb6a09d5059d9c6a211ca653b28bb7d48204b5071.jpeg", "order": 1},
+    {"key": "volleyball", "name": "الكرة الطائرة", "icon": "volleyball", "image": IMG + "24f200db09f25c6188f76406750e1141c06a5e18b66f2a16c9c20b7eff226df2.jpeg", "order": 2},
+    {"key": "padel", "name": "البادل", "icon": "tennis", "image": IMG + "3b6c6901d845111940c0efa5b2b173c8dc4fa8b888492dccaae45fb368347130.jpeg", "order": 3},
+    {"key": "chess", "name": "الشطرنج", "icon": "chess-knight", "image": IMG + "f58bd9bf6991c5dcb06e863c5252e547b78e37e3e04cbdba63d2f30338bed593.jpeg", "order": 4},
+    {"key": "baloot", "name": "البلوت", "icon": "cards-playing-outline", "image": IMG + "d76304bc5e8a4844021ed3cb4532d9a55f9947f7188c5ce463f9c64bc1370c73.jpeg", "order": 5},
+    {"key": "gaming", "name": "بلايستيشن / ألعاب أونلاين", "icon": "gamepad-variant", "image": IMG + "c69f590ef29fc7e3d3fe4293567f8173cf9b814d3ffb24aea88d4ecd6777c2d3.jpeg", "order": 6},
+    {"key": "hiking", "name": "هايكنق", "icon": "hiking", "image": IMG + "30ef419bf20fa5568ce7ff529eb8884fc279579b442c32f935e063e09ac9bca5.jpeg", "order": 7},
+    {"key": "running", "name": "جري", "icon": "run", "image": IMG + "6866baf2916ba8f1ab34aa626e38ba70a25970aa0a25213bcb412c48daa49856.jpeg", "order": 8},
 ]
 
 SEED_USERS = [
     {"role": "organizer", "name": "فيصل المنظم", "email": "organizer@leabatna.com", "password": "Organizer123"},
     {"role": "player", "name": "سعد اللاعب", "email": "player@leabatna.com", "password": "Player123"},
+    {"role": "owner", "name": "مالك لعبتنا", "email": "owner@leabatna.com", "password": "Owner123"},
 ]
 
 

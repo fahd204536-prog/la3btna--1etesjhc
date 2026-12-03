@@ -6,12 +6,13 @@ import { Pressable, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Activity, api } from "@/src/api";
+import { GameCard } from "@/src/components/GameCard";
 import LeafletMap from "@/src/components/LeafletMap";
 import { SelectField } from "@/src/components/SelectField";
 import { RIYADH, useGames, useRegions } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Chip, FONT, GameIcon, HScroll, Icon, ROW, ScreenHeader, Segmented, Txt } from "@/src/ui";
+import { Button, Chip, FONT, HScroll, Icon, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
 
 const DAYS = Array.from({ length: 21 }, (_, i) => dayjs().startOf("day").add(i, "day"));
 const TIMES = Array.from({ length: 36 }, (_, i) => ({ h: 6 + Math.floor(i / 2), m: (i % 2) * 30 })).filter((t) => t.h < 24);
@@ -124,26 +125,14 @@ export default function Create() {
 
   return (
     <View style={s.root}>
+      <ScreenBackground variant="silk" />
       <ScreenHeader title="إنشاء فعالية" subtitle="اجمع فريقك وحدد الموعد" />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
         <Section title="اللعبة">
           <View style={s.gameGrid}>
-            {(games ?? []).map((g) => {
-              const active = f.game === g.key;
-              return (
-                <Pressable
-                  key={g.key}
-                  testID={`create-game-${g.key}`}
-                  onPress={() => set("game", g.key)}
-                  style={[s.gameTile, active && { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary }]}
-                >
-                  <GameIcon icon={g.icon} size={40} />
-                  <Txt weight="semi" size={12} style={{ textAlign: "center" }} numberOfLines={2} color={active ? colors.brand : colors.onSurface}>
-                    {g.name}
-                  </Txt>
-                </Pressable>
-              );
-            })}
+            {(games ?? []).map((g) => (
+              <GameCard key={g.key} testID={`create-game-${g.key}`} game={g} selected={f.game === g.key} onPress={() => set("game", g.key)} width="31.5%" height={104} />
+            ))}
           </View>
           <Err k="game" />
         </Section>
@@ -293,7 +282,7 @@ export default function Create() {
           </HScroll>
           <HScroll contentContainerStyle={s.hRow}>
             {TIMES.map((t, i) => (
-              <Chip key={i} testID={`create-time-${i}`} label={dayjs().hour(t.h).minute(t.m).format("h:mm A")} selected={f.time === i} onPress={() => set("time", i)} />
+              <Chip key={i} testID={`create-time-${i}`} label={dayjs().hour(t.h).minute(t.m).format("h:mm A")} selected={f.time === i} onPress={() => set("time", i)} tall />
             ))}
           </HScroll>
           <Err k="time" />

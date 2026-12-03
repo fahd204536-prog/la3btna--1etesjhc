@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 import { storage } from "@/src/utils/storage";
 
 const BASE = `${process.env.EXPO_PUBLIC_BACKEND_URL}/api`;
@@ -46,8 +48,8 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   return data as T;
 }
 
-export type User = { id: string; name: string; email: string };
-export type Game = { key: string; name: string; icon: string };
+export type User = { id: string; name: string; email: string; role: "user" | "partner" | "owner" };
+export type Game = { key: string; name: string; icon: string; image: string };
 export type City = { name: string; lat: number; lng: number; districts: string[] };
 export type Region = { name: string; cities: City[] };
 export type Activity = {
@@ -92,5 +94,89 @@ export type Notification = {
   body: string;
   activity_id: string | null;
   read: boolean;
+  created_at: string;
+};
+
+export const fileUrl = (p?: string) => (!p ? undefined : p.startsWith("http") ? p : `${BASE}/files/${p}`);
+
+export async function uploadImage(uri: string, mime?: string | null, name?: string | null): Promise<string> {
+  const form = new FormData();
+  if (Platform.OS === "web") {
+    const blob = await (await fetch(uri)).blob();
+    form.append("file", blob, name ?? "photo.jpg");
+  } else {
+    form.append("file", { uri, name: name ?? "photo.jpg", type: mime ?? "image/jpeg" } as any);
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/upload`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
+  } catch {
+    throw new Error("تعذر رفع الصورة");
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(formatDetail(data?.detail));
+  return data.path as string;
+}
+
+export type Product = {
+  id: string;
+  source: "brand" | "partner";
+  partner_id: string | null;
+  partner_name: string;
+  name: string;
+  description: string;
+  price: number;
+  discount_percent: number;
+  final_price: number;
+  category: string;
+  category_name: string;
+  sizes: string[];
+  stock: number;
+  images: string[];
+  active: boolean;
+};
+export type Contract = { commission_percent: number; discount_percent: number; start_date: string; notes: string };
+export type Partner = {
+  id: string;
+  user_id: string;
+  user_name: string;
+  company_name: string;
+  contact_name: string;
+  phone: string;
+  email: string;
+  city: string;
+  business_type: string;
+  offering: string;
+  proposed_discount: number;
+  notes: string;
+  status: "pending" | "approved" | "rejected";
+  contract: Contract | null;
+  decision_notes: string;
+  created_at: string;
+};
+export type OrderItem = {
+  product_id: string;
+  name: string;
+  image: string;
+  size: string;
+  qty: number;
+  unit_price: number;
+  line_total: number;
+  partner_name: string;
+  commission_percent: number;
+  commission: number;
+  status: string;
+};
+export type Order = {
+  id: string;
+  user_name: string;
+  items: OrderItem[];
+  total: number;
+  commission_total: number;
+  shipping: { name: string; phone: string; region: string; city: string; address: string };
+  payment_method: "stripe" | "cod";
+  payment_status: "unpaid" | "paid" | "failed";
+  status: string;
+  refund_required: boolean;
   created_at: string;
 };

@@ -10,6 +10,7 @@ type AuthState = {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  refresh: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState>(null as unknown as AuthState);
@@ -44,12 +45,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(res.user);
   };
 
+  const refresh = async () => {
+    try {
+      setUser(await api<User>("/auth/me"));
+    } catch {}
+  };
+
   const login = async (email: string, password: string) =>
     finish(await api("/auth/login", { method: "POST", body: { email: email.trim(), password } }));
   const register = async (name: string, email: string, password: string) =>
     finish(await api("/auth/register", { method: "POST", body: { name, email: email.trim(), password } }));
 
-  return <AuthContext.Provider value={{ user, login, register, logout }}>{user === null ? <Loader /> : children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, login, register, logout, refresh }}>{user === null ? <Loader /> : children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
