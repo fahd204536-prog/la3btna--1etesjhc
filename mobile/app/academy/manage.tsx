@@ -9,15 +9,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Academy, AcademyRegistration, Announcement, api, fileUrl, Program } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { AdminTabs } from "@/src/components/AdminPanels";
-import LeafletMap from "@/src/components/LeafletMap";
+import { PinPaste, SmartMap } from "@/src/components/MapTools";
 import { SelectField } from "@/src/components/SelectField";
 import { formatAgo, RIYADH, useGames, useRegions } from "@/src/hooks";
+import { payByCard } from "@/src/payments";
 import { usePickImage } from "@/src/pickImage";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
 import { Badge, Button, Chip, EmptyState, HScroll, Icon, Input, Loader, ROW, ScreenBackground, ScreenHeader, Segmented, Txt } from "@/src/ui";
 
-type Data = { academy: Academy | null; partner: { company_name: string; city: string; phone: string }; programs?: Program[]; announcements?: Announcement[] };
+type Data = { week_price?: number; academy: Academy | null; partner: { company_name: string; city: string; phone: string }; programs?: Program[]; announcements?: Announcement[] };
 type Tab = "registrations" | "profile" | "programs" | "announcements";
 const KINDS = [
   { key: "tryouts", label: "اختبارات قبول" },
@@ -118,7 +119,8 @@ function ProfileForm({ data }: { data: Data }) {
       <Input testID="academy-district-input" label="الحي" value={f.district} onChangeText={(v) => set("district", v)} />
       <Input testID="academy-phone-input" label="الجوال" keyboardType="phone-pad" value={f.phone} onChangeText={(v) => set("phone", v)} />
       <Txt size={12} color={colors.muted}>{f.pin ? "تم تحديد الموقع — اضغط لتغييره" : "اضغط على الخريطة لتحديد موقع الأكاديمية"}</Txt>
-      <LeafletMap testID="academy-form-map" style={s.map} center={center} zoom={f.pin ? 14 : city ? 12 : 10} picker picked={f.pin} onPick={(p) => set("pin", p)} />
+      <SmartMap testID="academy-form-map" style={s.map} center={center} zoom={f.pin ? 14 : city ? 12 : 10} picker picked={f.pin} onPick={(p) => set("pin", p)} />
+      <PinPaste testID="academy-pin-paste" onPin={(p) => set("pin", p)} />
       <Button testID="academy-profile-save" title="حفظ الملف" icon="content-save-outline" loading={busy} disabled={!valid} onPress={submit} />
     </View>
   );
@@ -175,6 +177,37 @@ function AnnouncementForm({ x, onDone }: { x?: Announcement; onDone: () => void 
       <Input testID={`ann-title-${tid}`} label="العنوان" value={f.title} onChangeText={(v) => setF({ ...f, title: v })} />
       <Input testID={`ann-body-${tid}`} label="التفاصيل" multiline value={f.body} onChangeText={(v) => setF({ ...f, body: v })} />
       <Button testID={`ann-save-${tid}`} title="نشر الإعلان" small disabled={f.title.length < 3} onPress={submit} />
+    </View>
+  );
+}
+
+function FeatureAnnouncement({ x, price }: { x: Announcement; price: number }) {
+  const { colors } = useTheme();
+  const toast = useToast();
+  const [weeks, setWeeks] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const paidUntil = x.featured_until && x.featured_until > new Date().toISOString() ? x.featured_until.slice(0, 10) : null;
+  const buy = async () => {
+    setBusy(true);
+    try {
+      await payByCard(`/manage/academy/announcements/${x.id}/feature`, { weeks }, "ann_feature", "purchase");
+    } catch (e: any) {
+      toast(e.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ gap: 8 }} testID={`ann-feature-${x.id}`}>
+      <Txt size={12} color={paidUntil ? colors.success : colors.muted}>
+        {paidUntil ? `مميز حتى ${paidUntil} — الشراء يمدّد المدة` : "تمييز الإعلان يظهره بشارة «مميز» في الاستكشاف لمستخدمي منطقتك"}
+      </Txt>
+      <View style={{ flexDirection: ROW, gap: 8 }}>
+        {[1, 2, 3, 4].map((w) => (
+          <Chip key={w} testID={`ann-weeks-${x.id}-${w}`} label={w === 1 ? "أسبوع" : w === 2 ? "أسبوعان" : `${w} أسابيع`} selected={weeks === w} onPress={() => setWeeks(w)} />
+        ))}
+      </View>
+      <Button testID={`ann-feature-buy-${x.id}`} title={`تمييز الإعلان • ${price * weeks} ر.س`} small icon="crown-outline" loading={busy} onPress={buy} />
     </View>
   );
 }
@@ -296,7 +329,7 @@ export default function ManageAcademy() {
                       <View style={{ flex: 1 }}>
                         <View style={{ flexDirection: ROW, gap: 6 }}>
                           <Badge label={x.kind_label} color={colors.brand} />
-                          {x.featured && <Badge label="مميز على الاستكشاف" color={colors.success} />}
+                          {x.is_featured && <Badge label="مميز على الاستكشاف" color={colors.success} />}
                         </View>
                         <Txt weight="bold" style={{ marginTop: 4 }}>{x.title}</Txt>
                       </View>
@@ -308,6 +341,7 @@ export default function ManageAcademy() {
                       </Pressable>
                     </View>
                     {open === x.id && <AnnouncementForm x={x} onDone={() => setOpen(null)} />}
+                    <FeatureAnnouncement x={x} price={d.week_price ?? 30} />
                   </View>
                 ))}
               </>
@@ -325,5 +359,5 @@ const useStyles = makeStyles((c) => ({
   iconBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
   imgPick: { height: 110, borderRadius: 14, overflow: "hidden", borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surfaceTertiary, justifyContent: "flex-end" },
   imgOverlay: { flexDirection: ROW, alignItems: "center", justifyContent: "center", gap: 4, padding: 6, backgroundColor: c.scrim },
-  map: { height: 220, borderRadius: 16, overflow: "hidden" },
+  map: { height: 260, borderRadius: 16, overflow: "hidden" },
 }));

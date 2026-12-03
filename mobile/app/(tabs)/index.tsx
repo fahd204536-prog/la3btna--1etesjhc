@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import * as Location from "expo-location";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Image } from "expo-image";
@@ -11,7 +10,8 @@ import { AcademyCard, FeaturedAnnouncements, HomeBanners } from "@/src/component
 import { VenueCard } from "@/src/components/VenueCard";
 import { WomenFeatured } from "@/src/components/WomenFeatured";
 import { ActivityCard } from "@/src/components/ActivityCard";
-import LeafletMap from "@/src/components/LeafletMap";
+import { SmartMap } from "@/src/components/MapTools";
+import { kmTo, useUserLocation } from "@/src/geo";
 import { SelectField } from "@/src/components/SelectField";
 import { useAuth } from "@/src/auth";
 import { GameCard } from "@/src/components/GameCard";
@@ -22,7 +22,7 @@ import { Button, Chip, EmptyState, HScroll, Icon, Loader, ROW, ScreenBackground,
 const AGES = [6, 8, 10, 12, 14, 16, 18];
 type Mode = "activities" | "venues" | "academies";
 
-type LocState = "unknown" | "granted" | "denied" | "blocked";
+const RADII = [5, 10, 25, 50];
 
 export default function Explore() {
   const { colors } = useTheme();
@@ -40,9 +40,10 @@ export default function Explore() {
   const [region, setRegion] = useState("");
   const [city, setCity] = useState("");
   const [selectedPin, setSelectedPin] = useState<string | null>(null);
-  const [userLoc, setUserLoc] = useState<{ lat: number; lng: number } | null>(null);
-  const [locState, setLocState] = useState<LocState>("unknown");
+  const { loc: userLoc, state: locState, locate } = useUserLocation();
   const [locLoading, setLocLoading] = useState(false);
+  const [near, setNear] = useState(false);
+  const [radius, setRadius] = useState<number | null>(null);
 
   const { data: games } = useGames();
   const unread = useUnread();
@@ -86,30 +87,21 @@ export default function Explore() {
 
   const enableLocation = async () => {
     setLocLoading(true);
-    try {
-      let perm = await Location.getForegroundPermissionsAsync();
-      if (perm.status !== "granted" && perm.canAskAgain) perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status !== "granted") {
-        setLocState(perm.canAskAgain ? "denied" : "blocked");
-        return;
-      }
-      setLocState("granted");
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setUserLoc({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-    } catch {
-      setLocState("denied");
-    } finally {
-      setLocLoading(false);
-    }
+    await locate();
+    setLocLoading(false);
   };
-
-  const openMap = async () => {
-    setView("map");
-    if (locState === "unknown") {
-      const perm = await Location.getForegroundPermissionsAsync().catch(() => null);
-      if (perm?.status === "granted") enableLocation();
-    }
-  };
+  const openMap = () => setView("map");
+  // distance origin: GPS if allowed, else the selected city/region center
+  const origin = userLoc ?? cityCenter;
+  function arrange<T extends { lat?: number | null; lng?: number | null }>(items: T[] | undefined) {
+    let out = (items ?? []).map((it) => ({ it, km: kmTo(origin, it) }));
+    if (radius != null && origin) out = out.filter((x) => x.km != null && x.km <= radius);
+    if (near && origin) out = [...out].sort((x, y) => (x.km ?? 1e9) - (y.km ?? 1e9));
+    return out;
+  }
+  const actList = arrange(q.data);
+  const venueList = arrange(venues.data);
+  const academyList = arrange(academies.data);
 
   const center = cityCenter ?? userLoc ?? RIYADH;
 
@@ -181,9 +173,36 @@ export default function Explore() {
             />
           </View>
         </View>
-        {mode === "academies" && (
-          <HScroll style={s.subChips} contentContainerStyle={s.chipContent} testID="academy-filters">
-            {[
+        {view === "list" && (
+          <HScroll style={s.subChips} contentContainerStyle={s.chipContent} testID="explore-filters">
+            <Chip
+              tall
+              testID="sort-nearest"
+              icon="map-marker-distance"
+              label="الأقرب"
+              selected={near}
+              onPress={() => {
+                if (!origin) enableLocation();
+                setNear((v) => !v);
+              }}
+            />
+            <Chip tall testID="radius-all" label="كل المسافات" selected={radius == null} onPress={() => setRadius(null)} />
+            {RADII.map((k) => (
+              <Chip
+                tall
+                key={k}
+                testID={`radius-${k}`}
+                label={`${k} كم`}
+                selected={radius === k}
+                onPress={() => {
+                  if (!origin) enableLocation();
+                  setRadius(k);
+                }}
+              />
+            ))}
+            {mode === "academies" && (
+              <>
+                {[
               { k: "", l: "بنين وبنات" },
               { k: "boys", l: "بنين" },
               { k: "girls", l: "بنات" },
@@ -194,6 +213,8 @@ export default function Explore() {
             {AGES.map((a) => (
               <Chip key={a} testID={`academy-age-${a}`} label={`عمر ${a}`} selected={age === a} onPress={() => setAge(a)} />
             ))}
+              </>
+            )}
           </HScroll>
         )}
       </View>
@@ -204,8 +225,8 @@ export default function Explore() {
         ) : (
           <FlatList
             testID="academies-list"
-            data={academies.data}
-            keyExtractor={(a) => a.id}
+            data={academyList}
+            keyExtractor={(x) => x.it.id}
             contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
             refreshControl={<RefreshControl refreshing={academies.isRefetching} onRefresh={() => { academies.refetch(); }} tintColor={colors.brand} colors={[colors.brand]} />}
             ListHeaderComponent={
@@ -213,7 +234,7 @@ export default function Explore() {
                 أكاديميات التدريب
               </Txt>
             }
-            renderItem={({ item }) => <AcademyCard a={item} />}
+            renderItem={({ item }) => <AcademyCard a={item.it} km={item.km} />}
             ListEmptyComponent={<EmptyState testID="academies-empty" icon="school-outline" title="لا توجد أكاديميات بهذه التصفية" subtitle="جرّب رياضة أو مدينة أو عمراً آخر" />}
           />
         )
@@ -223,8 +244,8 @@ export default function Explore() {
         ) : (
           <FlatList
             testID="venues-list"
-            data={venues.data}
-            keyExtractor={(v) => v.id}
+            data={venueList}
+            keyExtractor={(x) => x.it.id}
             contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
             refreshControl={<RefreshControl refreshing={venues.isRefetching} onRefresh={() => { venues.refetch(); }} tintColor={colors.brand} colors={[colors.brand]} />}
             ListHeaderComponent={
@@ -232,7 +253,7 @@ export default function Explore() {
                 احجز ملعبك بالساعة
               </Txt>
             }
-            renderItem={({ item }) => <VenueCard v={item} />}
+            renderItem={({ item }) => <VenueCard v={item.it} km={item.km} />}
             ListEmptyComponent={<EmptyState testID="venues-empty" icon="stadium-variant" title="لا توجد ملاعب بهذه التصفية" subtitle="جرّب رياضة أو مدينة أخرى" />}
           />
         )
@@ -250,21 +271,21 @@ export default function Explore() {
         ) : (
           <FlatList
             testID="activities-list"
-            data={q.data}
-            keyExtractor={(a) => a.id}
+            data={actList}
+            keyExtractor={(x) => x.it.id}
             contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
             ListHeaderComponent={
               <View style={{ gap: 16 }}>
                 <WomenFeatured />
                 <HomeBanners />
-                <FeaturedAnnouncements />
+                <FeaturedAnnouncements region={region} city={city} loc={userLoc} />
                 <Txt weight="bold" size={18} color={colors.brand}>
                   الأنشطة المقترحة
                 </Txt>
               </View>
             }
             refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.brand} colors={[colors.brand]} />}
-            renderItem={({ item }) => <ActivityCard a={item} />}
+            renderItem={({ item }) => <ActivityCard a={item.it} km={item.km} />}
             ListEmptyComponent={
               <EmptyState
                 testID="explore-empty"
@@ -278,7 +299,7 @@ export default function Explore() {
         )
       ) : (
         <View style={{ flex: 1 }}>
-          <LeafletMap testID="explore-map" style={{ flex: 1 }} center={center} zoom={city ? 12 : region ? 9 : 11} pins={pins} userLoc={userLoc} onPinPress={setSelectedPin} />
+          <SmartMap testID="explore-map" style={{ flex: 1 }} center={center} zoom={city ? 12 : region ? 9 : 11} pins={pins} userLoc={userLoc} onPinPress={setSelectedPin}>
           <View style={s.mapOverlayTop} pointerEvents="box-none">
             {locState !== "granted" && (
               <View style={s.locCard} testID="location-prompt">
@@ -301,6 +322,7 @@ export default function Explore() {
               </Txt>
             </View>
           </View>
+          </SmartMap>
           {pinned && (
             <View style={s.pinCardWrap}>
               <Pressable testID="map-pin-close" onPress={() => setSelectedPin(null)} style={s.pinClose} hitSlop={8}>
@@ -335,7 +357,7 @@ const useStyles = makeStyles((c) => ({
   chipContent: { gap: 8, paddingHorizontal: 16, alignItems: "center" },
   subChips: { height: 56, flexGrow: 0 },
   filterRow: { flexDirection: ROW, gap: 8, paddingHorizontal: 16 },
-  mapOverlayTop: { position: "absolute", top: 12, left: 12, right: 12, gap: 8 },
+  mapOverlayTop: { position: "absolute", top: 62, left: 12, right: 12, gap: 8 },
   locCard: {
     flexDirection: ROW,
     alignItems: "center",

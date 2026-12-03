@@ -1,0 +1,44 @@
+{
+  "summary": "Phase 6a one-pass test. Backend: 15/15 pytest pass (geo resolve all formats + invalid 400 + auth; geo search via Nominatim + cache; week price default 30 / owner edit / validation / 403; ann_feature checkout (Stripe URL, tx kind ann_feature, price=weeks*price); on_feature_paid start-now 2w, idempotent, extension +1w; featured list gender/city/region/100km filters; stats academy_ads label). Frontend (390x844, player/academy): Explore map layer toggle -> satellite Esri tiles + attribution OK; address search returns results; locate on web shows permission toast; create-activity PinPaste (invalid -> error toast; google @lat,lng -> pin + create-pin-coords) OK; picker satellite OK; distance labels with Riyadh city fallback, nearest sort, radius 5/25/50/all OK; directions buttons present; share modal story (300x533) + square (300x300) render without overflow; academy weeks chips update price (2w=60) and buy redirects to Stripe test checkout; gold مميز featured announcement on Explore, hidden when Riyadh region selected. FAILURES: web share image download and share-link do nothing; map search results hidden under location-prompt card.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/geo/search", "issue": "Nominatim returns [] for multi-word Arabic queries like 'حي الملقا الرياض' (works for 'الملقا'). Could retry by dropping the 'حي' prefix or a trailing city word when the result is empty."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ShareCard.tsx shareImage (web)", "issue": "The تنزيل الصورة button does nothing on web. No download happens and no anchor click fires. Root cause: react-native-view-shot 6.1.1 needs the optional peer dependency html2canvas-pro on web, and it is not installed, so captureRef rejects. The error toast is also hidden behind the RN Modal, so the user sees no feedback.", "testID": "activity-share-image", "priority": "HIGH"},
+      {"component": "ShareCard.tsx shareText (web)", "issue": "On web, Share.share({message}) needs navigator.share. Desktop Chromium does not have it, so the call rejects and .catch(()=>{}) swallows it. Nothing happens and the clipboard stays empty. Fall back to navigator.clipboard.writeText(info.text) plus a toast «تم نسخ الرابط».", "testID": "activity-share-link", "priority": "MEDIUM"},
+      {"component": "Explore map SmartMap search results", "issue": "The search results dropdown (searchWrap, top:10) renders UNDER the location-prompt card and the map-pins-count pill. The first two results are covered and clicking result-0 hits the prompt card, so the results list stays open. Give searchWrap a higher zIndex/elevation or render it after the overlays (or hide the prompt while results are shown).", "testID": "explore-map-search-result-0", "priority": "HIGH"},
+      {"component": "Toast vs Modal", "issue": "Toasts fired inside RN Modals (share modal) are not visible on web because the toast host sits under the Modal.", "testID": "activity-share-modal", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create activity picker", "issues": ["create-pin-coords text is bidi-reversed in RTL and shows '46.73850,24.77410' (lng,lat). Add writingDirection:'ltr' or wrap with \\u200E."]},
+      {"screen": "Activity detail", "issues": ["activity-share-button sits right above the sticky bottom action bar and is partly hidden until scrolled. It works once scrolled."]},
+      {"screen": "Explore filters", "issues": ["Distance chips (radius-*) are about 36px tall, below the 44px touch target."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase6a.py", "/app/test_reports/pytest/pytest_iter14.xml"],
+  "action_items": [
+    "Install html2canvas-pro (yarn add html2canvas-pro) so captureRef works on web. Verify activity-share-image / venue-share-image download a PNG.",
+    "Web fallback for share link: clipboard copy + toast when navigator.share is unavailable.",
+    "Make the toast visible above Modals on web, or show the error inline inside the share modal.",
+    "Raise the zIndex of the SmartMap search results above the location-prompt and pins-count overlays on the Explore map.",
+    "Optional: LTR direction for create-pin-coords; retry geo search with a simplified query when it returns empty."
+  ],
+  "critical_code_review_comments": [
+    "academies.featured_announcements: with only a region selected, the Explore distance origin is the region's first city (cityCenter fallback), not the region capital. This works for Riyadh but may be arbitrary elsewhere.",
+    "geo_resolve: the short-link follow is limited to Google hosts (good, no SSRF to arbitrary hosts). The COORD fallback also matches any 'x.y, z.w' in the text, which is acceptable.",
+    "store circular import: importing academies/featured without importing server first raises a partial-init AttributeError. This only matters for tests."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase6a.py (new)"],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "~80% (share image/link on web and map search overlay failing)"},
+  "seed_data_creation": "None persisted. Purchases, payment_transactions (ann_feature), featured_until, settings.ann_week_price and new notifications were all cleaned up by id. The one UI-created pending purchase and its tx were also deleted.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n 0 (pytest.ini enables xdist and the tests are order dependent). In tests, import server before academies. To click activity-share-button, scroll_into_view first; a force click hits the sticky bottom bar. Seed boys announcements: 6b114a6c5c76b215ccdd6a6f (manual featured), 6b114a6c5c76b215ccdd6a70 (used for paid tests). Academy is in Jeddah.",
+  "rca_of_issue": "Share image on web: node_modules/react-native-view-shot/src/RNViewShot.web.ts dynamically imports html2canvas-pro, which is missing from package.json/node_modules. The import throws, the catch shows an error toast, and the toast is hidden under the Modal."
+}

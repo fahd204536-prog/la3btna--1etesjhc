@@ -7,7 +7,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Activity, api, Venue } from "@/src/api";
 import { GameCard } from "@/src/components/GameCard";
-import LeafletMap from "@/src/components/LeafletMap";
+import { PinPaste, SmartMap } from "@/src/components/MapTools";
 import { SelectField } from "@/src/components/SelectField";
 import { RIYADH, useGames, useRegions } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -99,7 +99,7 @@ export default function Create() {
 
   const region = regions?.find((r) => r.name === f.region);
   const city = region?.cities.find((c) => c.name === f.city);
-  const mapCenter = useMemo(() => (city ? { lat: city.lat, lng: city.lng } : RIYADH), [city]);
+  const mapCenter = useMemo(() => f.pin ?? (city ? { lat: city.lat, lng: city.lng } : RIYADH), [city, f.pin]);
 
   const selGame = games?.find((g) => g.key === f.game);
   const separate = selGame?.gender_policy === "separate";
@@ -301,17 +301,18 @@ export default function Create() {
                   {f.pin ? "تم تحديد الموقع — اضغط لتغييره" : "اضغط على الخريطة لتحديد موقع الملعب"}
                 </Txt>
               </View>
-              <LeafletMap
+              <SmartMap
                 testID="create-map-picker"
                 style={s.map}
                 center={mapCenter}
-                zoom={city ? 12 : 10}
+                zoom={f.pin ? 15 : city ? 12 : 10}
                 picker
                 picked={f.pin}
                 onPick={(p) => set("pin", p)}
               />
+              <PinPaste testID="create-pin-paste" onPin={(p) => set("pin", p)} />
               {f.pin && (
-                <Txt size={11} color={colors.muted} testID="create-pin-coords">
+                <Txt size={11} color={colors.muted} testID="create-pin-coords" style={{ writingDirection: "ltr" }}>
                   {f.pin.lat.toFixed(5)}, {f.pin.lng.toFixed(5)}
                 </Txt>
               )}

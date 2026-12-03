@@ -11,7 +11,10 @@ import { api, Court, fileUrl, Venue } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { AUDIENCE_LABEL, durationLabel, sar } from "@/src/cart";
 import { FeePrompt, FeeResult } from "@/src/components/FeePrompt";
+import * as Linking from "expo-linking";
 import LeafletMap from "@/src/components/LeafletMap";
+import { DirectionsButtons } from "@/src/components/MapTools";
+import { ShareButton } from "@/src/components/ShareCard";
 import { SUBSCRIPTIONS_ENABLED } from "@/src/flags";
 import { useGames } from "@/src/hooks";
 import { payByCard } from "@/src/payments";
@@ -232,6 +235,21 @@ export default function VenueDetail() {
             center={{ lat: v.lat, lng: v.lng }}
             zoom={14}
             pins={[{ id: v.id, lat: v.lat, lng: v.lng, label: v.name }]}
+          />
+          <DirectionsButtons lat={v.lat} lng={v.lng} testID="venue-directions" />
+          <ShareButton
+            testID="venue-share"
+            info={{
+              image: v.image,
+              title: v.name,
+              badge: v.is_featured ? "مميز" : undefined,
+              lines: [
+                { icon: "map-marker-outline", text: [v.district, v.city].filter(Boolean).join("، ") },
+                { icon: "trophy-outline", text: v.sports.map(gameName).join(" • ") },
+              ],
+              highlight: v.min_price ? `يبدأ من ${sar(v.min_price)} للساعة` : "احجز بالساعة",
+              text: `احجز في ${v.name} عبر لعبتنا: ${Linking.createURL(`venue/${v.id}`)}`,
+            }}
           />
 
           <Section title="احجز ملعباً" testID="venue-booking">

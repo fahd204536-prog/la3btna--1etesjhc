@@ -621,6 +621,7 @@ import featured  # noqa: E402
 import admin_control  # noqa: E402
 import stats  # noqa: E402
 import academies  # noqa: E402
+import geo  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
@@ -631,6 +632,7 @@ app.include_router(featured.router)
 app.include_router(admin_control.router)
 app.include_router(stats.router)
 app.include_router(academies.router)
+app.include_router(geo.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,

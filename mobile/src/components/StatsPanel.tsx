@@ -26,6 +26,7 @@ const SOURCE_KEYS = [
   { key: "confirm_fees", label: "رسوم الجدية" },
   { key: "featured_fees", label: "التمييز/لاعب" },
   { key: "featured_packages", label: "الباقات" },
+  { key: "academy_ads", label: "إعلانات الأكاديميات" },
   { key: "contracts", label: "العقود" },
   { key: "other", label: "أخرى" },
 ];

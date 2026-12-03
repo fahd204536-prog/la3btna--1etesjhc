@@ -744,7 +744,7 @@ async def payment_status(session_id: str, request: Request, user: CurrentUser):
         tx = await db.payment_transactions.find_one({"session_id": session_id})
     kind = tx.get("kind", "order")
     ref = tx.get("ref_id") or tx.get("order_id")
-    coll = {"order": db.orders, "booking": db.bookings, "subscription": db.subscriptions, "share": db.share_payments, "dues": db.dues_payments, "featured": db.featured_purchases}[kind]
+    coll = {"order": db.orders, "booking": db.bookings, "subscription": db.subscriptions, "share": db.share_payments, "dues": db.dues_payments, "featured": db.featured_purchases, "ann_feature": db.ann_feature_purchases}[kind]
     ref_doc = await coll.find_one({"_id": ObjectId(ref)})
     return {"activity_id": (ref_doc or {}).get("activity_id"), "session_id": session_id, "status": tx["status"], "payment_status": tx["payment_status"], "kind": kind, "ref_id": ref,
             "order_id": tx.get("order_id"), "order_status": ref_doc["status"] if ref_doc else None}

@@ -13,7 +13,7 @@ from server import CurrentUser, db, now_iso
 router = APIRouter(prefix="/api")
 KSA = timezone(timedelta(hours=3))
 SOURCES = {"store": "عمولة المتجر", "confirm_fees": "رسوم الجدية", "featured_fees": "رسوم التمييز (لكل لاعب)",
-           "featured_packages": "باقات التمييز", "contracts": "رسوم العقود الشهرية", "other": "أخرى"}
+           "featured_packages": "باقات التمييز", "academy_ads": "تمييز إعلانات الأكاديميات", "contracts": "رسوم العقود الشهرية", "other": "أخرى"}
 
 
 def month_range(month: str) -> tuple[str, str]:
@@ -63,6 +63,7 @@ async def admin_stats(user: CurrentUser, month: str = ""):
                               - await total(db.fee_ledger, {"kind": "refund", "created_at": in_month}, "amount"), 2),
         "featured_fees": await total(db.venue_fees, {"month": month}, "amount"),
         "featured_packages": await total(db.featured_purchases, {"status": "paid", "paid_at": in_month}, "price"),
+        "academy_ads": await total(db.ann_feature_purchases, {"status": "paid", "paid_at": in_month}, "price"),
         "contracts": round(contracts, 2),
     }
     manual_by_source: dict = {}
@@ -109,7 +110,7 @@ async def admin_stats(user: CurrentUser, month: str = ""):
 
 class EntryIn(BaseModel):
     month: str
-    source: Literal["store", "confirm_fees", "featured_fees", "featured_packages", "contracts", "other"]
+    source: Literal["store", "confirm_fees", "featured_fees", "featured_packages", "academy_ads", "contracts", "other"]
     amount: float = Field(ge=-1000000, le=1000000)  # negative = correction
     reason: str = Field(min_length=3, max_length=300)
 

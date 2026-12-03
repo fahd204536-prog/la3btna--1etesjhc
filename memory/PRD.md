@@ -23,7 +23,8 @@ Arabic (RTL) Expo mobile app + FastAPI + MongoDB for finding and organizing spor
 | 3 | Store sections (owner categories, sport tags, partner storefronts) + owner-verified orders + venue booking | ✅ Done |
 | 4 | Activity chat + play confirmation + cost-split info + profile photo privacy + ratings/comments + complaints & owner bans + pledge + booking confirmation fee (رسوم الجدية) | ✅ Done (2026-12-03) |
 | 5 | Academies + featured (paid) venue placement (featured venue pays the owner 0.5 SAR per player per booking, regardless of duration) + revenue & stats dashboard (monthly revenue per source, charts, users, participants/activities, partners) + featured women's events | Next |
-| 6 | Improved free map (GPS, satellite, address search, paste coords/Google link, open in Google/Apple Maps, distances & sort by nearest, radius) + edit/cancel activity + unlimited participants + share image (story & square) + security (lockout, strong password, email OTP via Emergent-managed Resend) + player level per game & age range + fee credit bundles | Planned |
+| 6a | Accurate free map (satellite, GPS, address search, paste coords/links, directions, distance/nearest/radius) + share image (story/square) + paid weekly academy announcement featuring | ✅ Done (2026-12-03) |
+| 6b | Organizer edit/cancel activity + unlimited participants + security (lockout, strong password, email OTP via Emergent-managed Resend) + player level per game & age range + G ads + fee credit bundles | Next |
 | 7 | English + web version | Planned |
 
 ## Phase 4 implementation (2026-12-03)
@@ -74,9 +75,26 @@ Iteration 12 covered Phase 5 part 2 (`tests/test_phase5_part2.py`). Iteration 11
   - Marking a month paid stores the paid amount, so fees added later stay owed.
   - The reminder reads «مباراتك قريباً» when the match is less than 55 minutes away.
 
+## Phase 6a implementation (2026-12-03)
+- **Map** (`MapTools.tsx`, `geo.ts`, backend `geo.py`), free services only:
+  - Toggle between خريطة (dark OSM) and قمر صناعي (Esri World Imagery, attribution shown).
+  - «موقعي»: high-accuracy GPS with a blue dot; «الإعدادات» shortcut when the permission is blocked.
+  - Address search through the backend Nominatim proxy (sa / ar, User-Agent, 24 h cache, ≤1 req/s).
+  - Pickers (create activity, venue, academy) also accept pasted coordinates or a Google Maps link, including short links resolved on the server.
+  - «الاتجاهات» (Google / Apple Maps) on activity, venue and academy pages.
+  - «X كم منك» on cards, «الأقرب» sort, and radius chips 5/10/25/50/all. The origin is GPS, or the selected city/region center when location is denied.
+- **Share** (`ShareCard.tsx`): «مشاركة» on activity and venue pages.
+  - Premium image in ستوري 1080×1920 or مربع 1080×1080: logo, game photo, title, time, place, gender badge, «باقي N لاعبين», «نلقى بعض ونلعب».
+  - Uses react-native-view-shot with the native share sheet; «مشاركة الرابط» shares the title and an app link; web downloads the image.
+- **Academy announcement featuring**:
+  - The academy buys 1–4 weeks from لوحة الأكاديمية (Stripe); the period starts now or extends the current one.
+  - Price per week is owner-editable (default 30 SAR) in admin «المميز».
+  - Featured announcements show on Explore with a gold «مميز» tag, for the matching gender and the user's selected city/region, or within 100 km of their GPS location.
+  - Purchases count as revenue source «تمييز إعلانات الأكاديميات».
+
 ## Next tasks (immediate)
 **G) Ads (إعلانات)**
 - Owner creates ads: image, title, link; placement (home banner / between activity cards / store); targeting by city, gender, game; start/end dates; price info.
 - Track impressions and clicks per ad; advertiser report; ad revenue feeds dashboard F.
 
-**After ads**: P6 (see table) → P7 English + web → backlog.
+**Remaining P6 (6b)**: organizer edit/cancel activity, unlimited participants, security (lockout, strong password, email OTP), player level per game & age range, ads (G above), fee credit bundles. Then **P7**: English + web version → backlog.

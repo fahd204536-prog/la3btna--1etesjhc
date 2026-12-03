@@ -5,11 +5,12 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { fileUrl, Venue } from "@/src/api";
 import { AUDIENCE_LABEL, sar } from "@/src/cart";
+import { kmLabel } from "@/src/geo";
 import { useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Badge, Icon, ROW, Txt } from "@/src/ui";
 
-export function VenueCard({ v }: { v: Venue }) {
+export function VenueCard({ v, km }: { v: Venue; km?: number | null }) {
   const { colors } = useTheme();
   const s = useStyles();
   const { data: games } = useGames();
@@ -43,6 +44,7 @@ export function VenueCard({ v }: { v: Venue }) {
             <Txt size={12} color={colors.onSurfaceSecondary} numberOfLines={1}>
               {v.city}
               {v.district ? ` - ${v.district}` : ""}
+              {km != null ? ` • ${kmLabel(km)}` : ""}
             </Txt>
           </View>
         </View>

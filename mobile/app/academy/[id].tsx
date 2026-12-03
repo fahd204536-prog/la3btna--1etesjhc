@@ -8,6 +8,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Academy, AcademyRegistration, Announcement, api, fileUrl, Program } from "@/src/api";
+import { DirectionsButtons } from "@/src/components/MapTools";
 import { useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
@@ -83,10 +84,8 @@ export default function AcademyDetail() {
           </HScroll>
           <View style={{ flexDirection: ROW, gap: 8 }}>
             {a.phone ? <Button testID="academy-call" title="اتصال" small icon="phone-outline" variant="secondary" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${a.phone}`)} /> : null}
-            {a.lat != null && a.lng != null ? (
-              <Button testID="academy-map" title="الموقع" small icon="map-marker-outline" variant="secondary" style={{ flex: 1 }} onPress={() => Linking.openURL(`https://maps.google.com/?q=${a.lat},${a.lng}`)} />
-            ) : null}
           </View>
+          {a.lat != null && a.lng != null && <DirectionsButtons lat={a.lat} lng={a.lng} testID="academy-directions" />}
           {!a.can_register && (
             <View style={s.note} testID="academy-gender-note">
               <Icon name="information-outline" size={18} color={colors.warning} />

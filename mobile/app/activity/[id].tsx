@@ -12,7 +12,10 @@ import { useAuth } from "@/src/auth";
 import { AudienceBadge } from "@/src/components/ActivityCard";
 import { ActivityTop, PlayersList } from "@/src/components/ActivityExtras";
 import { syncMatchReminder } from "@/src/reminders";
+import * as Linking from "expo-linking";
 import LeafletMap from "@/src/components/LeafletMap";
+import { DirectionsButtons } from "@/src/components/MapTools";
+import { ShareButton } from "@/src/components/ShareCard";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
@@ -176,6 +179,22 @@ export default function ActivityScreen() {
               pins={[{ id: a.id, lat: a.lat, lng: a.lng, label: a.title }]}
             />
           )}
+          {!remote && a.lat != null && a.lng != null && <DirectionsButtons lat={a.lat} lng={a.lng} testID="activity-directions" />}
+          <ShareButton
+            testID="activity-share"
+            info={{
+              image: game?.image,
+              title: a.title,
+              badge: { men: "رجال", women: "نساء", open: "مفتوح" }[a.audience],
+              lines: [
+                { icon: (game?.icon ?? "trophy-outline") as IconName, text: game?.name ?? "" },
+                { icon: "calendar-clock", text: formatWhen(a.starts_at) },
+                { icon: remote ? "monitor" : "map-marker-outline", text: remote ? a.platform || "أونلاين" : [a.district, a.city].filter(Boolean).join("، ") },
+              ],
+              highlight: a.is_full ? "اكتمل العدد" : `باقي ${a.max_participants - a.participants_count} ${a.max_participants - a.participants_count <= 2 ? "لاعب" : "لاعبين"}`,
+              text: `${a.title} — ${formatWhen(a.starts_at)} على لعبتنا. انضم الآن: ${Linking.createURL(`activity/${a.id}`)}`,
+            }}
+          />
 
           <ActivityTop a={a} />
 

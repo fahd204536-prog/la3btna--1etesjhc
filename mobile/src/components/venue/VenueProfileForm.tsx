@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Linking, Pressable, Switch, View } from "react-native";
 
 import { api, DayHours, fileUrl, Venue } from "@/src/api";
-import LeafletMap from "@/src/components/LeafletMap";
+import { PinPaste, SmartMap } from "@/src/components/MapTools";
 import { SelectField } from "@/src/components/SelectField";
 import { RIYADH, useGames, useRegions } from "@/src/hooks";
 import { usePickImage } from "@/src/pickImage";
@@ -118,7 +118,8 @@ export function VenueProfileForm({ venue, defaults, onSaved }: { venue: Venue | 
       <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
         {f.pin ? "تم تحديد الموقع — اضغط لتغييره" : "اضغط على الخريطة لتحديد موقع الملعب"}
       </Txt>
-      <LeafletMap testID="venue-form-map" style={s.map} center={center} zoom={f.pin ? 14 : city ? 12 : 10} picker picked={f.pin} onPick={(p) => set("pin", p)} />
+      <SmartMap testID="venue-form-map" style={s.map} center={center} zoom={f.pin ? 14 : city ? 12 : 10} picker picked={f.pin} onPick={(p) => set("pin", p)} />
+      <PinPaste testID="venue-pin-paste" onPin={(p) => set("pin", p)} />
 
       <Txt weight="semi" size={13} color={colors.onSurfaceSecondary}>
         المرافق
@@ -199,6 +200,6 @@ const useStyles = makeStyles((c) => ({
   thumb: { width: 84, height: 84, borderRadius: 12, overflow: "hidden", borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceTertiary },
   add: { alignItems: "center", justifyContent: "center", borderStyle: "dashed", borderColor: c.borderStrong },
   remove: { position: "absolute", top: 4, left: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" },
-  map: { height: 200, borderRadius: 14, borderWidth: 1, borderColor: c.border },
+  map: { height: 260, borderRadius: 14, borderWidth: 1, borderColor: c.border },
   dayRow: { flexDirection: ROW, alignItems: "center", gap: 8 },
 }));

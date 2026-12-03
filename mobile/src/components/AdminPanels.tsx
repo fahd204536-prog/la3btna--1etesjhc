@@ -934,6 +934,8 @@ export function FeaturedPanel() {
   const [fee, setFee] = useState("");
   const [pk, setPk] = useState<Record<string, string> | null>(null);
   const anns = useQuery({ queryKey: ["admin-announcements"], queryFn: () => api<Announcement[]>("/admin/announcements") });
+  const wp = useQuery({ queryKey: ["admin-ann-week-price"], queryFn: () => api<{ price: number }>("/admin/ann-week-price") });
+  const [week, setWeek] = useState("");
   const run = async (path: string, method: "PUT" | "POST", body?: object, msg = "تم الحفظ") => {
     try {
       await api(path, { method, body });
@@ -1030,6 +1032,12 @@ export function FeaturedPanel() {
       <Txt weight="bold" size={16} color={colors.brand}>
         إعلانات الأكاديميات المميزة
       </Txt>
+      <View style={{ flexDirection: ROW, gap: 8, alignItems: "flex-end" }}>
+        <View style={{ flex: 1 }}>
+          <Input testID="ann-week-price-input" label={`سعر تمييز الإعلان للأسبوع (حالياً ${sar(wp.data?.price ?? 30)})`} keyboardType="decimal-pad" value={week} onChangeText={setWeek} />
+        </View>
+        <Button testID="ann-week-price-save" title="حفظ" small style={{ height: 50 }} disabled={!(Number(week) > 0)} onPress={() => run("/admin/ann-week-price", "PUT", { price: Number(week) }).then(() => { setWeek(""); wp.refetch(); })} />
+      </View>
       {anns.data?.length === 0 && <Txt color={colors.muted}>لا توجد إعلانات</Txt>}
       {anns.data?.map((a) => (
         <View key={a.id} style={[s.card, { flexDirection: ROW, alignItems: "center" }]} testID={`featured-ann-${a.id}`}>
@@ -1039,6 +1047,7 @@ export function FeaturedPanel() {
             </Txt>
             <Txt size={11} color={colors.muted}>
               {a.kind_label} • {a.academy_name} • {a.gender_label}
+              {a.featured_until && a.featured_until > new Date().toISOString() ? ` • مدفوع حتى ${a.featured_until.slice(0, 10)}` : ""}
             </Txt>
           </View>
           <Switch

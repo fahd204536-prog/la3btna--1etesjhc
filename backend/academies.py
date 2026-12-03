@@ -2,7 +2,11 @@
 from datetime import date
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, HTTPException
+import math
+from datetime import datetime, timedelta, timezone
+
+from bson import ObjectId
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, IndexModel
 
@@ -90,7 +94,8 @@ class Announcement(BaseDocument):
     title: str
     body: str = ""
     image: str = ""
-    featured: bool = False
+    featured: bool = False  # owner's manual flag
+    featured_until: Optional[str] = None  # paid weekly featuring
     created_at: str = Field(default_factory=now_iso)
 
 
@@ -131,7 +136,14 @@ def academy_out(a: Academy, programs: int = 0) -> dict:
 
 
 def ann_out(x: Announcement) -> dict:
-    return {**x.model_dump(), "kind_label": KIND_AR[x.kind], "gender_label": GENDER_AR.get(x.academy_gender, "")}
+    paid = bool(x.featured_until and x.featured_until > now_iso())
+    return {**x.model_dump(), "kind_label": KIND_AR[x.kind], "gender_label": GENDER_AR.get(x.academy_gender, ""), "is_featured": x.featured or paid}
+
+
+def km(a_lat: float, a_lng: float, b_lat: float, b_lng: float) -> float:
+    p1, p2 = math.radians(a_lat), math.radians(b_lat)
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(b_lng - a_lng) / 2) ** 2
+    return 12742 * math.asin(math.sqrt(h))
 
 
 def check_ages(lo: int, hi: int):
@@ -222,11 +234,26 @@ async def my_registrations(user: CurrentUser):
 
 
 @router.get("/featured/announcements")
-async def featured_announcements(user: CurrentUser):
-    q: dict = {"featured": True}
-    if user.gender in GENDER_FOR:  # show the user's own section only
+async def featured_announcements(user: CurrentUser, region: str = "", city: str = "", lat: Optional[float] = None, lng: Optional[float] = None):
+    """Featured (manual or paid) announcements for the user's gender section and area (selected city/region, else within 100 km, else all)."""
+    q: dict = {"$or": [{"featured": True}, {"featured_until": {"$gt": now_iso()}}]}
+    if user.gender in GENDER_FOR:
         q["academy_gender"] = GENDER_FOR[user.gender]
-    return [ann_out(Announcement.from_mongo(x)) async for x in db.academy_announcements.find(q).sort("created_at", -1).limit(10)]
+    docs = await db.academy_announcements.find(q).sort("created_at", -1).to_list(50)
+    acads = {str(a["_id"]): a async for a in db.academies.find({"_id": {"$in": [ObjectId(d["academy_id"]) for d in docs]}})}
+    out = []
+    for d in docs:
+        a = acads.get(d["academy_id"])
+        if not a:
+            continue
+        if city and a.get("city") != city:
+            continue
+        if region and not city and a.get("region") != region:
+            continue
+        if not (region or city) and lat is not None and lng is not None and a.get("lat") is not None and km(lat, lng, a["lat"], a["lng"]) > 100:
+            continue
+        out.append(ann_out(Announcement.from_mongo(d)))
+    return out[:10]
 
 
 # ---------- Academy dashboard ----------
@@ -237,7 +264,7 @@ async def manage_academy(user: CurrentUser):
     if not doc:
         return {"academy": None, "partner": {"company_name": p.company_name, "city": p.city, "phone": p.phone}}
     aid = str(doc["_id"])
-    return {"academy": academy_out(Academy.from_mongo(doc)), "partner": {"company_name": p.company_name, "city": p.city, "phone": p.phone},
+    return {"week_price": await week_price(), "academy": academy_out(Academy.from_mongo(doc)), "partner": {"company_name": p.company_name, "city": p.city, "phone": p.phone},
             "programs": [Program.from_mongo(x).model_dump() async for x in db.academy_programs.find({"academy_id": aid}).sort("created_at", 1)],
             "announcements": [ann_out(Announcement.from_mongo(x)) async for x in db.academy_announcements.find({"academy_id": aid}).sort("created_at", -1)]}
 
@@ -334,6 +361,70 @@ async def decide_registration(rid: str, body: DecideIn, user: CurrentUser):
     msg = f"قبلت {a.name} تسجيل {r['player_name']}" if body.accept else f"اعتذرت {a.name} عن تسجيل {r['player_name']}"
     await notify(r["user_id"], "academy_registration", "تم قبول التسجيل" if body.accept else "لم يتم قبول التسجيل", msg + (f" — {body.note}" if body.note else ""), a.id)
     return {"ok": True}
+
+
+# ---------- Weekly paid featuring of an announcement (Stripe) ----------
+async def week_price() -> float:
+    return float((await app_settings()).get("ann_week_price", 30))
+
+
+class FeatureIn(BaseModel):
+    weeks: int = Field(ge=1, le=4)
+    return_url: Optional[str] = None
+
+
+@router.post("/manage/academy/announcements/{xid}/feature")
+async def buy_feature(xid: str, body: FeatureIn, request: Request, user: CurrentUser):
+    a = await my_academy(user)
+    doc = await own(db.academy_announcements, xid, a.id)
+    price = round(await week_price() * body.weeks, 2)
+    res = await db.ann_feature_purchases.insert_one({"announcement_id": str(doc["_id"]), "academy_id": a.id, "user_id": user.id, "weeks": body.weeks,
+                                                     "price": price, "status": "pending", "created_at": now_iso()})
+    pid = str(res.inserted_id)
+    session = await store.start_checkout(request, price, body.return_url, "ann_feature", pid, user.id)
+    await db.ann_feature_purchases.update_one({"_id": res.inserted_id}, {"$set": {"session_id": session.session_id}})
+    await store.record_tx(session.session_id, "ann_feature", pid, user.id, price)
+    return {"purchase": {"id": pid, "price": price}, "checkout_url": session.url, "session_id": session.session_id}
+
+
+async def on_feature_paid(tx: dict):
+    p = await db.ann_feature_purchases.find_one_and_update({"_id": ObjectId(tx["ref_id"]), "status": "pending"}, {"$set": {"status": "paid", "paid_at": now_iso()}})
+    if not p:
+        return
+    x = await db.academy_announcements.find_one({"_id": ObjectId(p["announcement_id"])})
+    if not x:
+        return
+    now = datetime.now(timezone.utc)
+    cur = x.get("featured_until")
+    base = datetime.fromisoformat(cur) if cur and cur > now.isoformat() else now  # extend, else start now
+    until = (base + timedelta(weeks=p["weeks"])).isoformat()
+    await db.academy_announcements.update_one({"_id": x["_id"]}, {"$set": {"featured_until": until}})
+    await notify(p["user_id"], "academy", "تم تمييز الإعلان", f"«{x['title']}» مميز حتى {until[:10]}", None)
+
+
+async def on_feature_expired(tx: dict):
+    await db.ann_feature_purchases.update_one({"_id": ObjectId(tx["ref_id"]), "status": "pending"}, {"$set": {"status": "expired"}})
+
+
+store.PAID_HANDLERS["ann_feature"] = on_feature_paid
+store.EXPIRE_HANDLERS["ann_feature"] = on_feature_expired
+
+
+class PriceIn(BaseModel):
+    price: float = Field(gt=0, le=100000)
+
+
+@router.put("/admin/ann-week-price")
+async def set_week_price(body: PriceIn, user: CurrentUser):
+    store.require_owner(user)
+    await db.settings.update_one({"key": "app"}, {"$set": {"ann_week_price": body.price}}, upsert=True)
+    return {"ok": True}
+
+
+@router.get("/admin/ann-week-price")
+async def get_week_price(user: CurrentUser):
+    store.require_owner(user)
+    return {"price": await week_price()}
 
 
 # ---------- Owner ----------

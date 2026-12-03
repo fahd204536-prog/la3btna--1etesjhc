@@ -7,6 +7,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { Academy, Announcement, api, fileUrl } from "@/src/api";
 import { useAuth } from "@/src/auth";
+import { kmLabel, LatLng } from "@/src/geo";
 import { useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Badge, HScroll, Icon, ROW, Txt } from "@/src/ui";
@@ -69,11 +70,12 @@ export function HomeBanners() {
 }
 
 // Owner-featured academy announcements (user's own gender section only — server filtered).
-export function FeaturedAnnouncements() {
+export function FeaturedAnnouncements({ region, city, loc }: { region: string; city: string; loc: LatLng | null }) {
   const { colors } = useTheme();
   const s = useStyles();
   const { user } = useAuth();
-  const q = useQuery({ queryKey: ["featured-announcements"], queryFn: () => api<Announcement[]>("/featured/announcements"), enabled: !!user });
+  const params = new URLSearchParams({ ...(region && { region }), ...(city && { city }), ...(!region && !city && loc && { lat: String(loc.lat), lng: String(loc.lng) }) }).toString();
+  const q = useQuery({ queryKey: ["featured-announcements", params], queryFn: () => api<Announcement[]>(`/featured/announcements?${params}`), enabled: !!user });
   if (!q.data?.length) return null;
   return (
     <View style={{ gap: 10 }} testID="featured-announcements">
@@ -87,6 +89,10 @@ export function FeaturedAnnouncements() {
         {q.data.map((a) => (
           <Pressable key={a.id} testID={`featured-ann-card-${a.id}`} onPress={() => router.push(`/academy/${a.academy_id}`)} style={s.ann}>
             <View style={{ flexDirection: ROW, gap: 6 }}>
+              <View style={s.goldTag} testID={`featured-ann-tag-${a.id}`}>
+                <Icon name="crown" size={11} color={colors.onBrand} />
+                <Txt weight="bold" size={11} color={colors.onBrand}>مميز</Txt>
+              </View>
               <Badge label={a.kind_label} color={colors.brand} />
               <Badge label={a.gender_label} color={colors.onSurfaceSecondary} />
             </View>
@@ -106,7 +112,7 @@ export function FeaturedAnnouncements() {
   );
 }
 
-export function AcademyCard({ a }: { a: Academy }) {
+export function AcademyCard({ a, km }: { a: Academy; km?: number | null }) {
   const { colors } = useTheme();
   const s = useStyles();
   const { data: games } = useGames();
@@ -128,6 +134,7 @@ export function AcademyCard({ a }: { a: Academy }) {
             <Txt size={12} color={colors.onSurfaceSecondary}>
               {a.city}
               {a.district ? ` - ${a.district}` : ""}
+              {km != null ? ` • ${kmLabel(km)}` : ""}
             </Txt>
           </View>
         </View>
@@ -145,6 +152,7 @@ export function AcademyCard({ a }: { a: Academy }) {
 
 const useStyles = makeStyles((c) => ({
   hero: { height: 190, borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: c.borderStrong },
+  goldTag: { flexDirection: ROW, alignItems: "center", gap: 3, height: 24, paddingHorizontal: 8, borderRadius: 999, backgroundColor: c.brand },
   dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 8 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.border },
   ann: { width: 250, gap: 6, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.brandTertiary },

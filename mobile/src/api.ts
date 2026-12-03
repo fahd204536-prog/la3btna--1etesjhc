@@ -351,6 +351,8 @@ export type Announcement = {
   body: string;
   image: string;
   featured: boolean;
+  featured_until: string | null;
+  is_featured: boolean;
   created_at: string;
 };
 export type AcademyRegistration = {

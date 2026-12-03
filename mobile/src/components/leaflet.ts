@@ -14,6 +14,7 @@ export type LeafletMapProps = {
   picker?: boolean;
   picked?: LatLng | null;
   interactive?: boolean;
+  satellite?: boolean;
   onPick?: (p: LatLng) => void;
   onPinPress?: (id: string) => void;
   style?: StyleProp<ViewStyle>;
@@ -27,7 +28,7 @@ function buildHtml(cfg: object) {
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 html,body,#map{margin:0;padding:0;height:100%;width:100%;background:#1a1617}
-.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
 .leaflet-control-attribution{font-size:8px;background:rgba(0,0,0,.55)!important;color:#888}
 .leaflet-control-attribution a{color:#aaa}
 .pin{width:18px;height:18px;border-radius:50%;background:${colors.brandPrimary};border:3px solid ${colors.brand};box-shadow:0 0 0 4px rgba(217,180,108,.3),0 0 14px rgba(125,26,53,.9)}
@@ -39,7 +40,8 @@ var cfg=${JSON.stringify(cfg)};
 function post(m){var s=JSON.stringify(m);if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(s)}else{window.parent.postMessage(s,'*')}}
 var it=cfg.interactive!==false;
 var map=L.map('map',{zoomControl:false,attributionControl:true,dragging:it,touchZoom:it,scrollWheelZoom:it,doubleClickZoom:it,boxZoom:it,keyboard:it,tap:it}).setView([cfg.center.lat,cfg.center.lng],cfg.zoom||12);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap',maxZoom:19}).addTo(map);
+if(cfg.satellite){L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19}).addTo(map)}
+else{document.getElementById('map').className='dark';L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap',maxZoom:19}).addTo(map)}
 function icon(sel){return L.divIcon({className:'',html:'<div class="pin'+(sel?' sel':'')+'"></div>',iconSize:[24,24],iconAnchor:[12,12]})}
 (cfg.pins||[]).forEach(function(p){var m=L.marker([p.lat,p.lng],{icon:icon(false)}).addTo(map);if(p.label){m.bindTooltip(p.label,{direction:'top',offset:[0,-12]})}m.on('click',function(){post({type:'pin',id:p.id})})});
 if(cfg.userLoc){L.circleMarker([cfg.userLoc.lat,cfg.userLoc.lng],{radius:8,color:'#fff',weight:3,fillColor:'${colors.info}',fillOpacity:1}).addTo(map)}
@@ -65,9 +67,10 @@ export function useLeaflet(p: LeafletMapProps) {
         picker: p.picker,
         picked: pickedRef.current,
         interactive: p.interactive,
+        satellite: p.satellite,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [p.center.lat, p.center.lng, p.zoom, pinsKey, p.userLoc?.lat, p.userLoc?.lng, p.picker, p.interactive],
+    [p.center.lat, p.center.lng, p.zoom, pinsKey, p.userLoc?.lat, p.userLoc?.lng, p.picker, p.interactive, p.satellite],
   );
   const handle = (raw: string) => {
     try {

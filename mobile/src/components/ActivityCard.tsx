@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 
 import { Activity } from "@/src/api";
 import { AUDIENCE_AR } from "@/src/components/ProfileFields";
+import { kmLabel } from "@/src/geo";
 import { formatWhen, useGames } from "@/src/hooks";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Badge, Icon, ROW, Txt } from "@/src/ui";
@@ -22,7 +23,7 @@ export function AudienceBadge({ audience, testID }: { audience: Activity["audien
   );
 }
 
-export function ActivityCard({ a, testID }: { a: Activity; testID?: string }) {
+export function ActivityCard({ a, testID, km }: { a: Activity; testID?: string; km?: number | null }) {
   const { colors } = useTheme();
   const s = useStyles();
   const { data: games } = useGames();
@@ -49,6 +50,11 @@ export function ActivityCard({ a, testID }: { a: Activity; testID?: string }) {
           <Txt size={12} color={colors.onSurfaceSecondary} numberOfLines={1} style={{ flex: 1 }}>
             {remote ? a.platform || "أونلاين" : [a.district, a.city].filter(Boolean).join("، ")}
           </Txt>
+          {km != null && !remote && (
+            <Txt weight="semi" size={11} color={colors.brand} testID={`${testID ?? `activity-card-${a.id}`}-distance`}>
+              {kmLabel(km)}
+            </Txt>
+          )}
         </View>
         <View style={s.meta}>
           <Icon name="calendar-month" size={15} color={colors.brand} />
