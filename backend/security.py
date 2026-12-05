@@ -23,6 +23,10 @@ from server import JWT_SECRET, CurrentUser, User, check_status, create_token, db
 router = APIRouter(prefix="/api")
 log = logging.getLogger(__name__)
 RESEND_URL = "https://api.resend.com/emails"
+# TESTING ONLY: skip the email code on signup/login (no verified sending domain yet). Never enable in production.
+EMAIL_VERIFICATION_DISABLED = os.environ.get("EMAIL_VERIFICATION_DISABLED", "").strip().lower() == "true"
+if EMAIL_VERIFICATION_DISABLED:
+    log.warning("EMAIL_VERIFICATION_DISABLED=true — signups and logins skip the email code (testing only)")
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 EMAIL_FROM = os.environ.get("EMAIL_FROM", "")  # an address on a domain verified in Resend, e.g. no-reply@yourdomain.com
 EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Leabatna")
@@ -217,7 +221,7 @@ async def login(body: LoginIn, request: Request):
         raise HTTPException(401, f"البريد الإلكتروني أو كلمة المرور غير صحيحة — تبقّى {MAX_FAILS - n} محاولات")
     check_status(doc)
     await db.login_attempts.delete_one({"email": email})
-    if doc.get("otp_exempt"):
+    if doc.get("otp_exempt") or EMAIL_VERIFICATION_DISABLED:
         if doc.get("email_verified") is False:  # exempt (test) accounts count as verified
             await db.users.update_one({"_id": doc["_id"]}, {"$set": {"email_verified": True}})
             await p6c.reward_referral(doc)

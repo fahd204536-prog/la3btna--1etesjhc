@@ -48,7 +48,7 @@ A Saudi sports & games community app. Players discover, create and join activiti
 
 ## Environment variables (names only)
 - **Backend (`backend/.env` locally, platform dashboard in production):**
-  - Core: `MONGO_URL`, `DB_NAME`, `CORS_ORIGINS`, `JWT_SECRET`, `PUBLIC_BASE_URL`, `SEED_DEMO` (default false), `SUBSCRIPTIONS_ENABLED`, `OWNER_EMAIL`, `OWNER_PASSWORD` (optional `OWNER_NAME`).
+  - Core: `MONGO_URL`, `DB_NAME`, `CORS_ORIGINS`, `JWT_SECRET`, `PUBLIC_BASE_URL`, `SEED_DEMO` (default false), `SUBSCRIPTIONS_ENABLED`, `OWNER_EMAIL`, `OWNER_PASSWORD` (optional `OWNER_NAME`), `EMAIL_VERIFICATION_DISABLED` (default false; **testing only**: `true` skips the email code on signup/login while there is no verified sending domain — must be removed before launch).
   - Payments (Stripe SDK): `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET` (`whsec_...`; webhooks are rejected without it).
   - Email (Resend): `RESEND_API_KEY`, `EMAIL_FROM` (address on a verified domain), `EMAIL_FROM_NAME`.
   - Uploads (S3-compatible, e.g. Cloudflare R2): `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL` (empty for AWS S3), `S3_REGION` (`auto` for R2).

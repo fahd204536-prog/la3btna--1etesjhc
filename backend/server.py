@@ -374,6 +374,11 @@ async def register(body: RegisterIn):
                 dob=body.dob.isoformat(), gender=body.gender, pledge_version=cfg["pledge_version"], pledge_accepted_at=now_iso())
     res = await db.users.insert_one(user.to_mongo())
     import security  # noqa: PLC0415
+    if security.EMAIL_VERIFICATION_DISABLED:  # testing only: no email code, signed in at once
+        await db.users.update_one({"_id": res.inserted_id}, {"$set": {"email_verified": True}})
+        doc = await db.users.find_one({"_id": res.inserted_id})
+        await security.p6c.reward_referral(doc)
+        return await security.issue(doc)
     try:  # email must be verified before the first token
         return await security.start_otp({"_id": res.inserted_id, "email": email, "name": user.name, "lang": body.lang}, "signup")
     except HTTPException:

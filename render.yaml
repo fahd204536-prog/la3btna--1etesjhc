@@ -26,6 +26,7 @@ services:
         sync: false
       - key: OWNER_PASSWORD
         sync: false
+      # Testing only: EMAIL_VERIFICATION_DISABLED=true (set in the dashboard) skips the email code. Remove before launch.
       - key: SEED_DEMO
         value: "false"
       - key: SUBSCRIPTIONS_ENABLED
