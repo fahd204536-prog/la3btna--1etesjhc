@@ -98,7 +98,7 @@ async def delete_account(body: DeleteIn, user: CurrentUser):
     await db.activities.update_many({"organizer_id": user.id}, {"$set": {"organizer_name": DELETED_NAME}})
     await db.bookings.update_many({"user_id": user.id}, {"$set": {"user_name": DELETED_NAME}})
     await db.join_requests.update_many({"user_id": user.id}, {"$set": {"user_name": DELETED_NAME}})
-    for coll, field in (("trusted_devices", "user_id"), ("notifications", "user_id"), ("chat_reads", "user_id"),
+    for coll, field in (("trusted_devices", "user_id"), ("notifications", "user_id"), ("chat_reads", "user_id"), ("push_tokens", "user_id"),
                         ("blocks", "blocker_id"), ("blocks", "blocked_id")):
         await db[coll].delete_many({field: user.id})
     for coll in ("otps", "login_attempts"):
