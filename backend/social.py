@@ -167,7 +167,9 @@ async def get_messages(aid: str, user: CurrentUser, after: str = ""):
     if after:
         q["created_at"] = {"$gt": after}
     docs = await db.messages.find(q).sort("created_at", 1).to_list(500)
-    msgs = [Message.from_mongo(d).model_dump() for d in docs]
+    import account  # noqa: PLC0415
+    hidden = await account.blocked_ids(user.id)  # messages from users this viewer blocked are not shown
+    msgs = [Message.from_mongo(d).model_dump() for d in docs if d.get("user_id") not in hidden]
     ppl = await people(user, list({m["user_id"] for m in msgs}))
     for m in msgs:
         m["photo"] = ppl.get(m["user_id"], {}).get("photo", "")
@@ -335,7 +337,8 @@ async def user_profile(uid: str, user: CurrentUser):
     p = (await people(user, [uid]))[uid]
     played = await db.activities.count_documents({"participants": uid, "starts_at": {"$lt": (datetime.now(timezone.utc) - ENDED_AFTER).isoformat()}})
     recent = await db.ratings.find({"ratee_id": uid}).sort("created_at", -1).to_list(10)
-    return {**p, "played": played, "gender": doc.get("gender"),
+    blocked = bool(await db.blocks.find_one({"blocker_id": user.id, "blocked_id": uid}, {"_id": 1}))
+    return {**p, "played": played, "gender": doc.get("gender"), "blocked": blocked, "deleted": doc.get("status") == "deleted",
             "comments": [{"stars": r["stars"], "comment": r["comment"], "rater_name": r["rater_name"], "activity_title": r["activity_title"],
                           "created_at": r["created_at"]} for r in recent if r.get("comment")][:5]}
 

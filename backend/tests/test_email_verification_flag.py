@@ -16,6 +16,7 @@ from bson import ObjectId  # noqa: E402
 
 import server  # noqa: E402
 import security  # noqa: E402
+import account  # noqa: E402
 
 
 class FakeColl:
@@ -45,6 +46,11 @@ class FakeColl:
     async def delete_one(self, q):
         self.docs = [d for d in self.docs if not self._match(d, q)]
 
+    async def find_one_and_delete(self, q):
+        d = await self.find_one(q)
+        await self.delete_one(q)
+        return d
+
 
 class FakeDB:
     def __init__(self):
@@ -59,6 +65,7 @@ def env(monkeypatch):
     db = FakeDB()
     monkeypatch.setattr(server, "db", db)
     monkeypatch.setattr(security, "db", db)
+    monkeypatch.setattr(account, "db", db)
     issued, rewarded, otps = [], [], []
 
     async def fake_issue(doc, remember=False):

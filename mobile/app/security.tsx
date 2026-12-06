@@ -1,17 +1,20 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, User } from "@/src/api";
 import { useAuth } from "@/src/auth";
+import { Avatar } from "@/src/components/Avatar";
+import { tr } from "@/src/i18n";
 import { CodeInput, PasswordChecklist, strongPassword } from "@/src/components/auth/AuthBits";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Button, Icon, Input, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
+import { Button, Icon, IconName, Input, ScreenBackground, ScreenHeader, Txt, L } from "@/src/ui";
 
-function Card({ title, icon, children, testID }: { title: string; icon: "lock-reset" | "email-edit-outline"; children: React.ReactNode; testID: string }) {
+function Card({ title, icon, children, testID }: { title: string; icon: IconName; children: React.ReactNode; testID: string }) {
   const { colors } = useTheme();
   const s = useStyles();
   return (
@@ -30,7 +33,29 @@ export default function Security() {
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { user, setUser } = useAuth();
+  const { user, setUser, logout } = useAuth();
+  const qc = useQueryClient();
+  const blocks = useQuery({ queryKey: ["blocks"], queryFn: () => api<{ id: string; name: string; photo: string }[]>("/me/blocks") });
+  const [del, setDel] = useState({ password: "", sure: false, busy: false, err: "" });
+  const unblock = async (id: string) => {
+    try {
+      await api(`/users/${id}/block`, { method: "DELETE" });
+      qc.invalidateQueries({ queryKey: ["blocks"] });
+      qc.invalidateQueries({ queryKey: ["user-profile", id] });
+    } catch (e: any) {
+      toast(e.message, "error");
+    }
+  };
+  const deleteAccount = async () => {
+    setDel((d) => ({ ...d, busy: true, err: "" }));
+    try {
+      await api("/me/delete", { method: "POST", body: { password: del.password } });
+      toast(tr("تم حذف حسابك", "Your account was deleted"));
+      await logout();
+    } catch (e: any) {
+      setDel((d) => ({ ...d, busy: false, err: e.message }));
+    }
+  };
   const [pw, setPw] = useState({ current: "", next: "" });
   const [em, setEm] = useState({ email: "", password: "", code: "", sent: false });
   const [busy, setBusy] = useState<"" | "pw" | "em">("");
@@ -106,6 +131,36 @@ export default function Security() {
               <Button testID="change-email-resend" title="إعادة الإرسال" variant="ghost" small onPress={sendEmailCode} />
             </>
           )}
+        </Card>
+
+        <Card title={tr("المستخدمون المحظورون", "Blocked users")} icon="account-cancel-outline" testID="blocked-users-card">
+          {!blocks.data?.length ? (
+            <Txt size={13} color={colors.onSurfaceSecondary}>{tr("ما حظرت أحد. تقدر تحظر أي مستخدم من صفحة ملفه.", "You haven't blocked anyone. Block a user from their profile.")}</Txt>
+          ) : (
+            blocks.data.map((b) => (
+              <View key={b.id} style={{ flexDirection: L.ROW, alignItems: "center", gap: 10 }} testID={`blocked-${b.id}`}>
+                <Avatar name={b.name} photo={b.photo} size={36} />
+                <Txt weight="semi" style={{ flex: 1 }}>{b.name}</Txt>
+                <Button testID={`unblock-${b.id}`} title={tr("إلغاء الحظر", "Unblock")} variant="ghost" small onPress={() => unblock(b.id)} />
+              </View>
+            ))
+          )}
+        </Card>
+
+        <Card title={tr("حذف الحساب", "Delete account")} icon="delete-forever-outline" testID="delete-account-card">
+          <Txt size={13} color={colors.onSurfaceSecondary}>
+            {tr(
+              "يُحذف اسمك وبريدك وصورتك وبياناتك الشخصية نهائياً، وتُلغى أنشطتك القادمة وتخرج من الأنشطة اللي انضممت لها. رصيدك يضيع، ورسوم الجدية غير المسددة تبقى مرتبطة ببريدك إذا سجلت فيه مرة ثانية. لا يمكن التراجع عن الحذف.",
+              "Your name, email, photo and personal data are permanently removed, your upcoming activities are cancelled and you leave the ones you joined. Your credit is lost, and unpaid confirmation fees stay linked to your email if you sign up with it again. This cannot be undone.",
+            )}
+          </Txt>
+          <Input testID="delete-password-input" label={tr("كلمة المرور الحالية", "Current password")} secureTextEntry value={del.password} onChangeText={(v) => setDel({ ...del, password: v })} />
+          <Pressable testID="delete-confirm-toggle" onPress={() => setDel({ ...del, sure: !del.sure })} style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
+            <Icon name={del.sure ? "checkbox-marked" : "checkbox-blank-outline"} size={22} color={del.sure ? colors.error : colors.muted} />
+            <Txt size={14} style={{ flex: 1 }}>{tr("أفهم أن حذف الحساب نهائي", "I understand deletion is permanent")}</Txt>
+          </Pressable>
+          {del.err ? <Txt testID="delete-account-error" size={13} color={colors.error}>{del.err}</Txt> : null}
+          <Button testID="delete-account-submit" title={tr("حذف حسابي نهائياً", "Delete my account")} icon="delete-forever-outline" variant="danger" loading={del.busy} disabled={!del.password || !del.sure} onPress={deleteAccount} />
         </Card>
       </KeyboardAwareScrollView>
     </View>

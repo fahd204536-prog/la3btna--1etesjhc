@@ -120,7 +120,7 @@ class User(BaseDocument):
     gender: Optional[Gender] = None
     photo: str = ""
     photo_visibility: Literal["all", "shared", "none"] = "all"
-    status: Literal["active", "suspended", "banned"] = "active"
+    status: Literal["active", "suspended", "banned", "deleted"] = "active"
     suspended_until: Optional[str] = None
     pledge_version: int = 0
     pledge_accepted_at: Optional[str] = None
@@ -286,6 +286,8 @@ async def app_settings() -> dict:
 def check_status(doc: dict):
     """Banned / suspended accounts are blocked at login and on every authenticated request."""
     st = doc.get("status", "active")
+    if st == "deleted":
+        raise HTTPException(401, "الحساب محذوف")
     if st == "banned":
         raise HTTPException(403, "تم شطب حسابك نهائياً بسبب مخالفات متكررة")
     if st == "suspended" and (doc.get("suspended_until") or "") > now_iso():
@@ -375,15 +377,18 @@ async def register(body: RegisterIn):
     res = await db.users.insert_one(user.to_mongo())
     import security  # noqa: PLC0415
     if security.EMAIL_VERIFICATION_DISABLED:  # testing only: no email code, signed in at once
+        await account.carry_over_dues(res.inserted_id, email)
         await db.users.update_one({"_id": res.inserted_id}, {"$set": {"email_verified": True}})
         doc = await db.users.find_one({"_id": res.inserted_id})
         await security.p6c.reward_referral(doc)
         return await security.issue(doc)
     try:  # email must be verified before the first token
-        return await security.start_otp({"_id": res.inserted_id, "email": email, "name": user.name, "lang": body.lang}, "signup")
+        out = await security.start_otp({"_id": res.inserted_id, "email": email, "name": user.name, "lang": body.lang}, "signup")
     except HTTPException:
         await db.users.delete_one({"_id": res.inserted_id})  # let the user retry signup
         raise
+    await account.carry_over_dues(res.inserted_id, email)  # dues left by a deleted account with this email
+    return out
 
 
 async def me_out(user: User) -> dict:
@@ -553,6 +558,8 @@ async def request_join(activity_id: str, user: CurrentUser):
         raise HTTPException(400, "أُلغيت هذه الفعالية")
     if act.organizer_id == user.id or user.id in act.participants:
         raise HTTPException(400, "أنت مشارك في هذه الفعالية")
+    if await account.either_blocked(act.organizer_id, user.id):
+        raise HTTPException(403, "لا يمكنك الانضمام لهذه الفعالية")
     if not act.unlimited and len(act.participants) >= act.max_participants:
         raise HTTPException(400, "الفعالية مكتملة")
     if act.audience != "open":
@@ -704,6 +711,8 @@ import security  # noqa: E402
 import organizer  # noqa: E402
 import p6c  # noqa: E402
 import p7  # noqa: E402
+import account  # noqa: E402
+import legal  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
@@ -719,6 +728,8 @@ app.include_router(security.router)
 app.include_router(organizer.router)
 app.include_router(p6c.router)
 app.include_router(p7.router)
+app.include_router(account.router)
+app.include_router(legal.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,

@@ -68,7 +68,7 @@ export type User = {
   ref_code?: string;
 };
 export type Person = { id: string; name: string; photo: string; rating: { avg: number | null; count: number } };
-export type PublicProfile = Person & { played: number; gender: string | null; comments: { stars: number; comment: string; rater_name: string; activity_title: string; created_at: string }[] };
+export type PublicProfile = Person & { played: number; gender: string | null; blocked?: boolean; deleted?: boolean; comments: { stars: number; comment: string; rater_name: string; activity_title: string; created_at: string }[] };
 export type Extras = {
   people: Record<string, Person>;
   is_member: boolean;
