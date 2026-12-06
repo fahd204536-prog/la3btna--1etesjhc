@@ -37,8 +37,8 @@ services:
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
-        # Resend's shared test sender: only delivers to the Resend account's own email. Replace once a domain is verified.
-        value: onboarding@resend.dev
+        # le3batna.com is verified in Resend (region eu-west-1).
+        value: no-reply@le3batna.com
       - key: EMAIL_FROM_NAME
         value: لعبتنا
       - key: S3_ENDPOINT_URL
