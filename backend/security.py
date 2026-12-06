@@ -1,4 +1,5 @@
 """Phase 6b — security: strong passwords, login lockout, email OTP (Resend), trusted devices, password reset."""
+import asyncio
 import hashlib
 import ipaddress
 import logging
@@ -16,9 +17,12 @@ from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+from pymongo import ASCENDING, IndexModel
+
 import p6c
 import store
-from server import JWT_SECRET, CurrentUser, User, check_status, create_token, db, hash_password, me_out, now_iso, oid, verify_password
+
+from server import INDEXES, JWT_SECRET, CurrentUser, User, check_status, create_token, db, hash_password, me_out, now_iso, oid, verify_password
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger(__name__)
@@ -185,8 +189,32 @@ async def check_otp(email: str, purpose: str, code: str):
     await db.otps.delete_one({"_id": o["_id"]})
 
 
+# ---------- Rate limits (Mongo-backed, so they survive restarts) ----------
+RATE_LIMITS = {  # bucket: (max requests, window seconds)
+    "register": (5, 3600),       # per IP
+    "forgot_ip": (10, 3600),     # per IP
+    "forgot_email": (3, 3600),   # per email (on top of the 60 s resend gap)
+    "resend_ip": (15, 3600),     # per IP
+}
+INDEXES.update({"rate_hits": [IndexModel([("at", ASCENDING)], name="ttl", expireAfterSeconds=86400),
+                              IndexModel([("bucket", ASCENDING), ("key", ASCENDING), ("at", ASCENDING)], name="bucket_key_at")]})
+
+
+def client_ip(request: Request) -> str:
+    # last X-Forwarded-For hop is appended by our ingress (the left-most entries are client-controlled)
+    return (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[-1].strip()
+
+
+async def rate_limit(bucket: str, key: str):
+    limit, window = RATE_LIMITS[bucket]
+    now = datetime.now(timezone.utc)
+    if await db.rate_hits.count_documents({"bucket": bucket, "key": key, "at": {"$gte": now - timedelta(seconds=window)}}) >= limit:
+        raise HTTPException(429, "محاولات كثيرة — حاول مرة أخرى بعد ساعة")
+    await db.rate_hits.insert_one({"bucket": bucket, "key": key, "at": now})
+
+
 async def issue(doc: dict, remember: bool = False) -> dict:
-    out = {"token": create_token(str(doc["_id"])), "user": await me_out(User.from_mongo(doc))}
+    out = {"token": create_token(str(doc["_id"]), doc.get("token_version", 0)), "user": await me_out(User.from_mongo(doc))}
     if remember:
         dt = secrets.token_urlsafe(32)
         await db.trusted_devices.insert_one({"user_id": str(doc["_id"]), "token_hash": h(dt),
@@ -261,7 +289,8 @@ class ResendIn(BaseModel):
 
 
 @router.post("/auth/otp/resend")
-async def resend(body: ResendIn):
+async def resend(body: ResendIn, request: Request):
+    await rate_limit("resend_ip", client_ip(request))
     doc = await db.users.find_one({"email": body.email.lower()})
     if not doc or not await db.otps.find_one({"email": doc["email"], "purpose": body.purpose}):
         raise HTTPException(400, "لا يوجد طلب رمز نشط — ابدأ من جديد")
@@ -274,7 +303,9 @@ class ForgotIn(BaseModel):
 
 
 @router.post("/auth/forgot")
-async def forgot(body: ForgotIn):
+async def forgot(body: ForgotIn, request: Request):
+    await rate_limit("forgot_ip", client_ip(request))
+    await rate_limit("forgot_email", h(body.email.lower()))  # same limit whether or not the account exists
     doc = await db.users.find_one({"email": body.email.lower()})
     if doc:  # same answer either way (no account enumeration)
         await start_otp(doc, "reset", force=True)
@@ -296,7 +327,8 @@ async def reset(body: ResetIn):
     if not doc:
         raise HTTPException(400, "الرمز غير صحيح")
     await check_otp(email, "reset", body.code)
-    await db.users.update_one({"_id": doc["_id"]}, {"$set": {"password_hash": hash_password(body.new_password), "email_verified": True}})
+    await db.users.update_one({"_id": doc["_id"]}, {"$set": {"password_hash": hash_password(body.new_password), "email_verified": True},
+                                                    "$inc": {"token_version": 1}})  # signs out every device
     await db.login_attempts.delete_one({"email": email})
     await db.trusted_devices.delete_many({"user_id": str(doc["_id"])})
     return {"ok": True}
@@ -314,9 +346,10 @@ async def change_password(body: ChangeIn, user: CurrentUser):
     doc = await db.users.find_one({"_id": ObjectId(user.id)})
     if not verify_password(body.current_password, doc["password_hash"]):
         raise HTTPException(400, "كلمة المرور الحالية غير صحيحة")
-    await db.users.update_one({"_id": doc["_id"]}, {"$set": {"password_hash": hash_password(body.new_password)}})
+    tv = doc.get("token_version", 0) + 1
+    await db.users.update_one({"_id": doc["_id"]}, {"$set": {"password_hash": hash_password(body.new_password), "token_version": tv}})
     await db.trusted_devices.delete_many({"user_id": user.id})  # sign out remembered devices
-    return {"ok": True}
+    return {"ok": True, "token": create_token(user.id, tv)}  # other devices are signed out; this one keeps a fresh token
 
 
 # ---------- Change email (OTP to the new address, notice to the old one) ----------
@@ -423,3 +456,30 @@ async def lock_info(email: str) -> Optional[str]:
 
 async def seed_exempt():
     await db.users.update_many({"email": {"$in": SEED_EMAILS}}, {"$set": {"otp_exempt": True}})
+
+
+# ---------- Maintenance: drop signups that never verified their email ----------
+UNVERIFIED_TTL = timedelta(hours=48)
+
+
+async def cleanup_unverified() -> int:
+    cutoff = (datetime.now(timezone.utc) - UNVERIFIED_TTL).isoformat()
+    n = 0
+    async for d in db.users.find({"email_verified": False, "role": "user", "created_at": {"$lt": cutoff}}, {"email": 1, "dues": 1}):
+        if (await db.users.delete_one({"_id": d["_id"], "email_verified": False})).deleted_count:
+            n += 1
+            await db.otps.delete_many({"email": d["email"]})
+            if (d.get("dues") or 0) > 0:  # dues carried over from a deleted account stay with the email
+                await db.deleted_dues.update_one({"email": d["email"]}, {"$inc": {"dues": d["dues"]}, "$set": {"at": now_iso()}}, upsert=True)
+    if n:
+        log.info("removed %d unverified signups", n)
+    return n
+
+
+async def maintenance_loop():
+    while True:
+        try:
+            await cleanup_unverified()
+        except Exception as exc:  # keep the loop alive
+            log.error("maintenance loop: %s", exc)
+        await asyncio.sleep(3600)

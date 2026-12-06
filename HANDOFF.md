@@ -121,6 +121,13 @@ Deployment steps (Render/Railway + MongoDB Atlas + R2 + Resend + Stripe) are in 
 - **App identity**: scheme `leabatna`, Android package / iOS bundle id `com.le3batna.app` (final, never change after release), Arabic permission strings (`app.json` + `locales/ar.json`, `locales/en.json`), RECORD_AUDIO blocked. The backend still accepts `mobile://` return URLs for old test builds.
 - Tests: `pytest tests/test_phase0_account.py -n 0` (offline, mongomock-motor).
 
+## Security hardening
+- **Rate limits** (`security.RATE_LIMITS`, Mongo collection `rate_hits` with a 24 h TTL): register 5/IP/hour, forgot-password 10/IP/hour and 3/email/hour (same answer whether or not the account exists), OTP resend 15/IP/hour. Client IP = last `X-Forwarded-For` hop (uvicorn runs with `--proxy-headers --forwarded-allow-ips='*'`).
+- **Session invalidation**: `users.token_version` is embedded in the JWT (`tv`). Changing the password bumps it and returns a fresh token for the current device (the app stores it), so other devices are signed out. Password reset bumps it too (signs out everywhere). Tokens without `tv` count as version 0.
+- **Unverified signups**: `security.maintenance_loop` (hourly) deletes `role=user` accounts still unverified after 48 h; carried-over dues go back to `deleted_dues`.
+- **Chat pagination**: `GET /activities/{id}/messages` returns the newest 200 (`CHAT_PAGE`), `?before=<created_at>` for older pages ("Show older messages" in the app). Previously it returned the oldest 500, which hid new messages in busy chats.
+- **CI**: `.github/workflows/ci.yml` runs the offline suites, `py_compile`, `tsc` and `expo-doctor` on every PR.
+
 ## Feature flags
 - `SUBSCRIPTIONS_ENABLED=false` (backend) and `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED=false` (mobile) hide venue subscriptions, plans and negotiation. The code is kept.
 

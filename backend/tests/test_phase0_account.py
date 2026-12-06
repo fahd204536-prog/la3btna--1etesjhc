@@ -163,7 +163,7 @@ def test_dues_follow_the_email_to_a_new_signup(db, monkeypatch):
         monkeypatch.setattr(security, "start_otp", fake_otp)
         monkeypatch.setattr(security, "EMAIL_VERIFICATION_DISABLED", False)
         body = server.RegisterIn(name="New", email="u@x.com", password=PW, dob="1999-01-01", gender="male", pledge_accepted=True)
-        assert (await server.register(body))["otp_required"]
+        assert (await server.register(body, SimpleNamespace(headers={}, client=SimpleNamespace(host="127.0.0.1"))))["otp_required"]
         assert (await db.users.find_one({"email": "u@x.com"}))["dues"] == 3
         assert await db.deleted_dues.count_documents({}) == 0
     run(go())

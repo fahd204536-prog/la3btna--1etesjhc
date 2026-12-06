@@ -130,6 +130,7 @@ class User(BaseDocument):
     referred_by: Optional[str] = None
     email_verified: bool = True  # new signups start False until the email code is entered
     otp_exempt: bool = False
+    token_version: int = 0  # bumped on password change/reset: older tokens stop working
     created_at: str = Field(default_factory=now_iso)
 
 
@@ -304,8 +305,8 @@ def verify_password(p: str, h: str) -> bool:
     return bcrypt.checkpw(p.encode(), h.encode())
 
 
-def create_token(user_id: str) -> str:
-    payload = {"sub": user_id, "type": "access", "exp": datetime.now(timezone.utc) + timedelta(days=30)}
+def create_token(user_id: str, token_version: int = 0) -> str:
+    payload = {"sub": user_id, "type": "access", "tv": token_version, "exp": datetime.now(timezone.utc) + timedelta(days=30)}
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 
@@ -320,6 +321,8 @@ async def get_current_user(request: Request) -> User:
     doc = await db.users.find_one({"_id": ObjectId(payload["sub"])})
     if not doc:
         raise HTTPException(401, "المستخدم غير موجود")
+    if payload.get("tv", 0) != doc.get("token_version", 0):  # password changed since this token was issued
+        raise HTTPException(401, "انتهت الجلسة — سجّل دخولك من جديد")
     check_status(doc)
     return User.from_mongo(doc)
 
@@ -361,7 +364,9 @@ async def root():
 
 
 @api.post("/auth/register")
-async def register(body: RegisterIn):
+async def register(body: RegisterIn, request: Request):
+    import security  # noqa: PLC0415
+    await security.rate_limit("register", security.client_ip(request))
     email = body.email.lower()
     if not body.pledge_accepted:
         raise HTTPException(400, "يجب الموافقة على التعهد لإنشاء الحساب")
@@ -375,7 +380,6 @@ async def register(body: RegisterIn):
                 referred_by=str(ref["_id"]) if ref else None, lang=body.lang,
                 dob=body.dob.isoformat(), gender=body.gender, pledge_version=cfg["pledge_version"], pledge_accepted_at=now_iso())
     res = await db.users.insert_one(user.to_mongo())
-    import security  # noqa: PLC0415
     if security.EMAIL_VERIFICATION_DISABLED:  # testing only: no email code, signed in at once
         await account.carry_over_dues(res.inserted_id, email)
         await db.users.update_one({"_id": res.inserted_id}, {"$set": {"email_verified": True}})
@@ -810,6 +814,7 @@ async def startup():
         await academies.seed_demo_academy()
         await security.seed_exempt()
     app.state.reminder_task = asyncio.create_task(featured.reminder_loop())
+    app.state.maintenance_task = asyncio.create_task(security.maintenance_loop())
     try:
         store.init_storage()
     except Exception as exc:
