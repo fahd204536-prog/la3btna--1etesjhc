@@ -1,6 +1,11 @@
 {
-  "CFBundleDisplayName": "Leabatna",
-  "NSLocationWhenInUseUsageDescription": "Leabatna uses your location while you use the app to show activities and venues near you",
-  "NSPhotoLibraryUsageDescription": "Leabatna needs access to your photos to add your profile, store or venue pictures",
-  "NSCameraUsageDescription": "Leabatna uses the camera to take a photo for your profile or player card"
+  "ios": {
+    "CFBundleDisplayName": "Leabatna",
+    "NSLocationWhenInUseUsageDescription": "Leabatna uses your location while you use the app to show activities and venues near you",
+    "NSPhotoLibraryUsageDescription": "Leabatna needs access to your photos to add your profile, store or venue pictures",
+    "NSCameraUsageDescription": "Leabatna uses the camera to take a photo for your profile or player card"
+  },
+  "android": {
+    "app_name": "Leabatna"
+  }
 }

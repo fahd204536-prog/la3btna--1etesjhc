@@ -1,6 +1,11 @@
 {
-  "CFBundleDisplayName": "لعبتنا",
-  "NSLocationWhenInUseUsageDescription": "لعبتنا تستخدم موقعك أثناء استخدام التطبيق لعرض الأنشطة والملاعب القريبة منك",
-  "NSPhotoLibraryUsageDescription": "لعبتنا تحتاج الوصول لصورك لإضافة صورة ملفك أو صور متجرك أو ملعبك",
-  "NSCameraUsageDescription": "لعبتنا تستخدم الكاميرا لالتقاط صورة لملفك أو لبطاقة اللاعب"
+  "ios": {
+    "CFBundleDisplayName": "لعبتنا",
+    "NSLocationWhenInUseUsageDescription": "لعبتنا تستخدم موقعك أثناء استخدام التطبيق لعرض الأنشطة والملاعب القريبة منك",
+    "NSPhotoLibraryUsageDescription": "لعبتنا تحتاج الوصول لصورك لإضافة صورة ملفك أو صور متجرك أو ملعبك",
+    "NSCameraUsageDescription": "لعبتنا تستخدم الكاميرا لالتقاط صورة لملفك أو لبطاقة اللاعب"
+  },
+  "android": {
+    "app_name": "لعبتنا"
+  }
 }
