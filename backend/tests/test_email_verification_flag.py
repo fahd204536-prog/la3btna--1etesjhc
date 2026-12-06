@@ -82,12 +82,17 @@ def env(monkeypatch):
     monkeypatch.setattr(security, "issue", fake_issue)
     monkeypatch.setattr(security, "start_otp", fake_otp)
     monkeypatch.setattr(security.p6c, "reward_referral", fake_reward)
+
+    async def no_limit(*a, **kw):
+        return None
+
+    monkeypatch.setattr(security, "rate_limit", no_limit)
     return SimpleNamespace(db=db, issued=issued, rewarded=rewarded, otps=otps)
 
 
 def _register(email="new@example.com"):
     body = server.RegisterIn(name="Tester", email=email, password="Str0ng!Pass", dob="1999-01-01", gender="male", pledge_accepted=True)
-    return asyncio.run(server.register(body))
+    return asyncio.run(server.register(body, SimpleNamespace(headers={}, client=SimpleNamespace(host="127.0.0.1"))))
 
 
 def _login(email, password="Str0ng!Pass"):

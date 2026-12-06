@@ -33,7 +33,7 @@ export default function Security() {
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { user, setUser, logout } = useAuth();
+  const { user, setUser, logout, replaceToken } = useAuth();
   const qc = useQueryClient();
   const blocks = useQuery({ queryKey: ["blocks"], queryFn: () => api<{ id: string; name: string; photo: string }[]>("/me/blocks") });
   const [del, setDel] = useState({ password: "", sure: false, busy: false, err: "" });
@@ -65,8 +65,9 @@ export default function Security() {
     setBusy("pw");
     setErr((e) => ({ ...e, pw: "" }));
     try {
-      await api("/auth/change-password", { method: "POST", body: { current_password: pw.current, new_password: pw.next } });
-      toast("تم تغيير كلمة المرور");
+      const r = await api<{ ok: boolean; token?: string }>("/auth/change-password", { method: "POST", body: { current_password: pw.current, new_password: pw.next } });
+      if (r.token) await replaceToken(r.token); // other devices are signed out; this one stays signed in
+      toast(tr("تم تغيير كلمة المرور — سُجّل خروج أجهزتك الأخرى", "Password changed — your other devices were signed out"));
       setPw({ current: "", next: "" });
     } catch (e: any) {
       setErr((x) => ({ ...x, pw: e.message }));

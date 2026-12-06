@@ -24,6 +24,7 @@ type AuthState = {
   setUser: (u: User) => void;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
+  replaceToken: (token: string) => Promise<void>; // after a password change the server issues a new session token
 };
 
 const AuthContext = createContext<AuthState>(null as unknown as AuthState);
@@ -65,6 +66,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(res.user);
   };
 
+  const replaceToken = async (token: string) => {
+    setAuthToken(token);
+    await storage.secureSet(TOKEN_KEY, token);
+  };
+
   const refresh = async () => {
     try {
       setUser(await api<User>("/auth/me"));
@@ -90,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (purpose === "signup") storage.removeItem(REF_KEY);
     });
 
-  return <AuthContext.Provider value={{ user, login, register, verifyOtp, setUser, logout, refresh }}>{user === null ? <Loader /> : children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, login, register, verifyOtp, setUser, logout, refresh, replaceToken }}>{user === null ? <Loader /> : children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);

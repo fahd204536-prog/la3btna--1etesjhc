@@ -158,15 +158,20 @@ async def activity_extras(aid: str, user: CurrentUser):
 
 
 # ---------- Chat ----------
+CHAT_PAGE = 200  # newest messages per request; older pages via ?before=<created_at>
+
+
 @router.get("/activities/{aid}/messages")
-async def get_messages(aid: str, user: CurrentUser, after: str = ""):
+async def get_messages(aid: str, user: CurrentUser, after: str = "", before: str = ""):
     a = await load_activity(aid)
     if not is_member(a, user.id):
         raise HTTPException(403, "انضم لتشارك في الدردشة")
     q: dict[str, Any] = {"activity_id": a.id}
     if after:
         q["created_at"] = {"$gt": after}
-    docs = await db.messages.find(q).sort("created_at", 1).to_list(500)
+    elif before:
+        q["created_at"] = {"$lt": before}
+    docs = (await db.messages.find(q).sort("created_at", -1).limit(CHAT_PAGE).to_list(CHAT_PAGE))[::-1]  # newest page, oldest first
     import account  # noqa: PLC0415
     hidden = await account.blocked_ids(user.id)  # messages from users this viewer blocked are not shown
     msgs = [Message.from_mongo(d).model_dump() for d in docs if d.get("user_id") not in hidden]
@@ -174,6 +179,8 @@ async def get_messages(aid: str, user: CurrentUser, after: str = ""):
     for m in msgs:
         m["photo"] = ppl.get(m["user_id"], {}).get("photo", "")
         m["is_organizer"] = m["user_id"] == a.organizer_id
+    if before:  # loading history: don't touch read markers
+        return msgs
     await db.chat_reads.update_one({"activity_id": a.id, "user_id": user.id}, {"$set": {"at": now_iso()}}, upsert=True)
     await db.notifications.update_many({"user_id": user.id, "type": "chat", "activity_id": a.id, "read": False}, {"$set": {"read": True}})
     return msgs

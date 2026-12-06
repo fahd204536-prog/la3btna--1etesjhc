@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { trAuto } from "@/src/i18n";
+import { tr, trAuto } from "@/src/i18n";
 import dayjs from "dayjs";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +30,25 @@ export default function Chat() {
   // polling every 3s keeps the chat live
   const q = useQuery({ queryKey: ["chat", id], queryFn: () => api<ChatMessage[]>(`/activities/${id}/messages`), refetchInterval: 3000, retry: false });
   const count = q.data?.length ?? 0;
+  const PAGE = 200; // must match CHAT_PAGE on the backend
+  const [older, setOlder] = useState<ChatMessage[]>([]);
+  const [olderDone, setOlderDone] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const loadOlder = async () => {
+    const first = older[0] ?? q.data?.[0];
+    if (!first || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const page = await api<ChatMessage[]>(`/activities/${id}/messages?before=${encodeURIComponent(first.created_at)}`);
+      setOlder((o) => [...page, ...o]);
+      if (page.length < PAGE) setOlderDone(true);
+    } catch (e: any) {
+      toast(e.message, "error");
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+  const messages = older.length ? [...older, ...(q.data ?? []).filter((m) => !older.some((o) => o.id === m.id))] : q.data;
   useEffect(() => {
     if (count) setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
     qc.invalidateQueries({ queryKey: ["activity-extras", id] });
@@ -63,8 +82,15 @@ export default function Chat() {
           <FlatList
             ref={list}
             testID="chat-list"
-            data={q.data}
+            data={messages}
             keyExtractor={(m) => m.id}
+            ListHeaderComponent={
+              count >= PAGE && !olderDone ? (
+                <Pressable testID="chat-load-older" onPress={loadOlder} style={{ alignSelf: "center", paddingVertical: 6 }}>
+                  <Txt size={13} weight="semi" color={colors.brand}>{loadingOlder ? tr("جارٍ التحميل...", "Loading...") : tr("عرض الرسائل الأقدم", "Show older messages")}</Txt>
+                </Pressable>
+              ) : undefined
+            }
             contentContainerStyle={{ padding: 16, gap: 10, flexGrow: 1 }}
             ListEmptyComponent={<EmptyState testID="chat-empty" icon="chat-outline" title="ابدأ المحادثة" subtitle="اتفقوا على التفاصيل والتكلفة هنا" />}
             renderItem={({ item: m }) => {
