@@ -13,6 +13,7 @@ import { RatingSummary, UserComments } from "@/src/components/RatingSummary";
 import { GENDER_AR } from "@/src/components/ProfileFields";
 import { formatAgo, useGames } from "@/src/hooks";
 import { LEVEL_AR } from "@/src/levels";
+import { openLegal } from "@/src/legal";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Button, EmptyState, Icon, IconName, Loader, ScreenBackground, ScreenHeader, Segmented, Txt, L } from "@/src/ui";
 
@@ -99,7 +100,7 @@ export default function Profile() {
             { id: "profile-levels-link", icon: "medal-outline" as IconName, label: tr("مستوياتي", "My levels"), href: "/levels" as const },
             { id: "profile-invite-link", icon: "gift-outline" as IconName, label: tr("ادعُ أصدقاءك واربح", "Invite friends & earn"), href: "/invite" as const },
             { id: "profile-advertise-link", icon: "bullhorn-outline" as IconName, label: tr("أعلن معنا", "Advertise with us"), href: "/advertise" as const },
-            { id: "profile-security-link", icon: "shield-lock-outline" as IconName, label: tr("الأمان: كلمة المرور والبريد", "Security: password & email"), href: "/security" as const },
+            { id: "profile-security-link", icon: "shield-lock-outline" as IconName, label: tr("الأمان والحساب: كلمة المرور، البريد، الحظر، الحذف", "Security & account: password, email, blocks, deletion"), href: "/security" as const },
             ...(SUBSCRIPTIONS_ENABLED ? [{ id: "profile-subscriptions-link", icon: "card-account-details-star-outline" as IconName, label: tr("اشتراكاتي ومفاوضاتي", "Subscriptions"), href: "/subscriptions" as const }] : []),
             user.role === "owner"
               ? { id: "profile-admin-link", icon: "shield-crown-outline" as IconName, label: tr("إدارة المتجر", "Owner admin"), href: "/admin" as const }
@@ -195,6 +196,10 @@ export default function Profile() {
           />
         )}
 
+        <View style={{ flexDirection: L.ROW, justifyContent: "center", gap: 16 }}>
+          <Button testID="privacy-link" title={tr("سياسة الخصوصية", "Privacy policy")} variant="ghost" small onPress={() => openLegal("privacy")} />
+          <Button testID="terms-link" title={tr("شروط الاستخدام", "Terms of use")} variant="ghost" small onPress={() => openLegal("terms")} />
+        </View>
         <Button testID="logout-button" title={tr("تسجيل الخروج", "Sign out")} icon="logout" variant="danger" onPress={logout} style={{ marginTop: 8 }} />
       </ScrollView>
     </View>

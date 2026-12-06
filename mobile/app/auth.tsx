@@ -11,6 +11,7 @@ import { api } from "@/src/api";
 import { OtpChallenge, REF_KEY, useAuth } from "@/src/auth";
 import { CodeInput, OtpHeader, PasswordChecklist, RememberDevice, ResendCode, strongPassword } from "@/src/components/auth/AuthBits";
 import { PledgeCheckbox } from "@/src/components/Pledge";
+import { openLegal } from "@/src/legal";
 import { ageFromIso, DobField, dobToIso, GenderField } from "@/src/components/ProfileFields";
 import { makeStyles, useTheme } from "@/src/theme";
 import { Button, FONT, Icon, IconName, ScreenBackground, Segmented, Txt, L } from "@/src/ui";
@@ -235,6 +236,12 @@ export default function AuthScreen() {
               <GenderField testID="auth-gender" value={gender} onChange={setGender} />
               <Field icon="gift-outline" testID="auth-ref-input" placeholder={tr("كود الدعوة (اختياري)", "Invite code (optional)")} value={refCode} onChangeText={setRefCode} autoCapitalize="characters" />
               <PledgeCheckbox checked={pledge} onChange={setPledge} />
+              <Txt size={12} color={colors.muted} style={{ textAlign: "center" }}>
+                {tr("بإنشاء الحساب توافق على ", "By creating an account you agree to the ")}
+                <Txt testID="auth-terms-link" size={12} weight="semi" color={colors.brand} onPress={() => openLegal("terms")}>{tr("شروط الاستخدام", "Terms of use")}</Txt>
+                {tr(" و", " and ")}
+                <Txt testID="auth-privacy-link" size={12} weight="semi" color={colors.brand} onPress={() => openLegal("privacy")}>{tr("سياسة الخصوصية", "Privacy policy")}</Txt>
+              </Txt>
             </>
           )}
           {error ? (

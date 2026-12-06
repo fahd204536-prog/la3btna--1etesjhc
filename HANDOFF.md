@@ -114,6 +114,13 @@ Deployment steps (Render/Railway + MongoDB Atlas + R2 + Resend + Stripe) are in 
   - *Seed:* none.
 - **Other:** web version, «لعبتنا برو» organizer subscription, SMS OTP, remote push notifications (only local reminders exist).
 
+## Store requirements (Phase 0)
+- **Account deletion**: `POST /api/me/delete {password}` (`backend/account.py`), app: Profile → Security & account → Delete account. Anonymises the user (name «مستخدم محذوف», email `deleted-<id>@deleted.invalid`, status `deleted` → old tokens get 401), cancels their upcoming organised activities (fees refunded), leaves joined ones, deletes devices/notifications/blocks/OTPs. Refused for the owner, partners (contact support), and users with upcoming venue bookings. Unpaid dues go to `deleted_dues` and are added back if the same email signs up again (owner decision: deleting must not erase debt).
+- **Blocking**: `POST/DELETE /api/users/{id}/block`, `GET /api/me/blocks`. A block hides the blocked user's chat messages from the blocker and stops joining activities in either direction. Reporting already existed (`/complaints`, `report.tsx`).
+- **Legal pages**: `GET /api/legal/privacy|terms?lang=ar|en` (`backend/legal.py`, DRAFT text, contact `support@le3batna.com`). Public URLs for the store listings: `https://leabatna-api.onrender.com/api/legal/privacy` and `/terms`. The app opens them in an in-app browser (profile tab, signup screen).
+- **App identity**: scheme `leabatna`, Android package / iOS bundle id `com.le3batna.app` (final, never change after release), Arabic permission strings (`app.json` + `locales/ar.json`, `locales/en.json`), RECORD_AUDIO blocked. The backend still accepts `mobile://` return URLs for old test builds.
+- Tests: `pytest tests/test_phase0_account.py -n 0` (offline, mongomock-motor).
+
 ## Feature flags
 - `SUBSCRIPTIONS_ENABLED=false` (backend) and `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED=false` (mobile) hide venue subscriptions, plans and negotiation. The code is kept.
 

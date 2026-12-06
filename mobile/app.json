@@ -5,15 +5,15 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "scheme": "leabatna",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergent.labtna.tr5bd9",
+      "bundleIdentifier": "com.le3batna.app",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Show sports activities happening near you",
-        "NSPhotoLibraryUsageDescription": "Add photos for your profile, store and venue",
-        "NSCameraUsageDescription": "Take a profile photo for your player card"
+        "NSLocationWhenInUseUsageDescription": "لعبتنا تستخدم موقعك أثناء استخدام التطبيق لعرض الأنشطة والملاعب القريبة منك",
+        "NSPhotoLibraryUsageDescription": "لعبتنا تحتاج الوصول لصورك لإضافة صورة ملفك أو صور متجرك أو ملعبك",
+        "NSCameraUsageDescription": "لعبتنا تستخدم الكاميرا لالتقاط صورة لملفك أو لبطاقة اللاعب"
       }
     },
     "android": {
@@ -21,11 +21,14 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#22292F"
       },
-      "package": "com.emergent.labtna.tr5bd9",
+      "package": "com.le3batna.app",
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -53,14 +56,15 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Show sports activities happening near you"
+          "locationWhenInUsePermission": "لعبتنا تستخدم موقعك أثناء استخدام التطبيق لعرض الأنشطة والملاعب القريبة منك"
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Add photos for your profile, store and venue",
-          "cameraPermission": "Take a profile photo for your player card"
+          "photosPermission": "لعبتنا تحتاج الوصول لصورك لإضافة صورة ملفك أو صور متجرك أو ملعبك",
+          "cameraPermission": "لعبتنا تستخدم الكاميرا لالتقاط صورة لملفك أو لبطاقة اللاعب",
+          "microphonePermission": false
         }
       ],
       "expo-notifications",
@@ -74,6 +78,10 @@
       "eas": {
         "projectId": "5571a285-6604-4593-8306-cca825151146"
       }
+    },
+    "locales": {
+      "ar": "./locales/ar.json",
+      "en": "./locales/en.json"
     }
   }
 }
