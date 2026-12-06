@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (offline tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Compile
+        run: python -m py_compile *.py
+      # Offline suites only (no live server, no network, no real keys). The other test_*.py files need a running server + SEED_DEMO.
+      - name: Tests
+        run: python -m pytest -n 0 -q tests/test_off_emergent.py tests/test_email_verification_flag.py tests/test_phase0_account.py
+
+  mobile:
+    name: Mobile (types + Expo doctor)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: yarn
+          cache-dependency-path: mobile/yarn.lock
+      - run: yarn install --frozen-lockfile --non-interactive
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Expo doctor
+        run: npx expo-doctor
