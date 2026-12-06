@@ -128,6 +128,11 @@ Deployment steps (Render/Railway + MongoDB Atlas + R2 + Resend + Stripe) are in 
 - **Chat pagination**: `GET /activities/{id}/messages` returns the newest 200 (`CHAT_PAGE`), `?before=<created_at>` for older pages ("Show older messages" in the app). Previously it returned the oldest 500, which hid new messages in busy chats.
 - **CI**: `.github/workflows/ci.yml` runs the offline suites, `py_compile`, `tsc` and `expo-doctor` on every PR.
 
+## Push notifications (Expo push service)
+- Backend `push.py`: `POST /api/me/push-token {token, platform}` / `POST /api/me/push-token/remove`; collection `push_tokens` (unique token → last signed-in user). `server.notify()` saves the in-app notification **and** pushes it (fire-and-forget; `DeviceNotRegistered` tokens are deleted). Type `reminder` is not pushed: the device schedules its own local reminder (`mobile/src/reminders.ts`), which also works while the free server sleeps. Optional env `EXPO_ACCESS_TOKEN` (only if "enhanced push security" is turned on at expo.dev).
+- App `src/push.ts`: registers after sign-in, unregisters on sign-out, routes taps with `src/notifRoute.ts` (same routing as the notifications list).
+- **Android needs Firebase (FCM) before push works**: create a Firebase project → add Android app `com.le3batna.app` → download `google-services.json` (set `android.googleServicesFile`) → upload the FCM V1 service-account key with `eas credentials`. Until then token registration fails silently and users keep in-app notifications. **iOS** needs the Apple Developer account (EAS creates the APNs key).
+
 ## Feature flags
 - `SUBSCRIPTIONS_ENABLED=false` (backend) and `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED=false` (mobile) hide venue subscriptions, plans and negotiation. The code is kept.
 

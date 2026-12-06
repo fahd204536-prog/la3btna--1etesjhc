@@ -9,6 +9,7 @@ import { useAuth } from "@/src/auth";
 import { GENDER_AR } from "@/src/components/ProfileFields";
 import { LEVEL_AR } from "@/src/levels";
 import { formatAgo, useUnread } from "@/src/hooks";
+import { openNotification } from "@/src/notifRoute";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
 import { Button, EmptyState, Icon, IconName, Loader, ScreenBackground, ScreenHeader, Segmented, Txt, L } from "@/src/ui";
@@ -142,27 +143,7 @@ export default function Notifications() {
           renderItem={({ item }) => (
             <Pressable
               testID={`notification-${item.id}`}
-              onPress={() => {
-                if (item.type === "join_request") setTab("requests");
-                else if (item.type === "order_status") router.push("/orders");
-                else if (item.type === "partner_order") router.push("/partner/dashboard");
-                else if (item.type === "admin_order") router.push("/admin");
-                else if (item.type === "booking") router.push("/bookings");
-                else if (item.type === "subscription") router.push("/subscriptions");
-                else if (item.type === "negotiation" && item.activity_id) router.push(`/negotiation/${item.activity_id}`);
-                else if (item.type === "venue_booking" || item.type === "venue_subscription") router.push("/venue/manage");
-                else if (item.type === "partner_contract") router.push("/partner/dashboard");
-                else if (item.type === "academy") router.push("/academy/manage");
-                else if (item.type === "ad_request") router.push("/admin");
-                else if (item.type === "academy_registration" && item.activity_id) router.push(`/academy/${item.activity_id}`);
-                else if (item.type === "chat" && item.activity_id) router.push(`/chat/${item.activity_id}`);
-                else if (item.type === "complaint_alert") router.push("/admin?tab=complaints");
-                else if (item.type === "share_paid" && item.activity_id) router.push(`/activity/${item.activity_id}`);
-                else if (item.type === "partner_application") router.push("/admin");
-                else if (item.type === "partner_approved") refresh().then(() => router.push("/partner/dashboard"));
-                else if (item.type === "partner_rejected") router.push("/partner/apply");
-                else if (item.activity_id) router.push(`/activity/${item.activity_id}`);
-              }}
+              onPress={() => openNotification(item.type, item.activity_id, { onRequests: () => setTab("requests"), refresh })}
               style={({ pressed }) => [s.notif, !item.read && { borderColor: colors.brandSecondary }, pressed && { opacity: 0.8 }]}
             >
               <View style={[s.notifIcon, item.type === "request_rejected" && { backgroundColor: colors.surfaceTertiary }]}>

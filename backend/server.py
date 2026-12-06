@@ -344,6 +344,8 @@ async def notify(user_id: str, type_: str, title: str, body: str, activity_id: s
     await db.notifications.insert_one(
         Notification(user_id=user_id, type=type_, title=title, body=body, activity_id=activity_id).to_mongo()
     )
+    import push  # noqa: PLC0415
+    push.push_later(user_id, type_, title, body, activity_id)  # best-effort remote push to the user's devices
 
 
 def activity_out(a: Activity) -> dict:
@@ -717,6 +719,7 @@ import p6c  # noqa: E402
 import p7  # noqa: E402
 import account  # noqa: E402
 import legal  # noqa: E402
+import push  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
@@ -734,6 +737,7 @@ app.include_router(p6c.router)
 app.include_router(p7.router)
 app.include_router(account.router)
 app.include_router(legal.router)
+app.include_router(push.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,

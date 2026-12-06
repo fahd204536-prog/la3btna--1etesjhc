@@ -2,6 +2,7 @@ import * as Linking from "expo-linking";
 import { getLang } from "@/src/i18n";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
+import { listenPushTaps, registerPush, unregisterPush } from "@/src/push";
 import { api, loadToken, setAuthToken, setUnauthorizedHandler, TOKEN_KEY, User } from "@/src/api";
 import { queryClient } from "@/src/query-client";
 import { Loader } from "@/src/ui";
@@ -33,11 +34,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | false>(null);
 
   const logout = useCallback(async () => {
+    await unregisterPush(); // while the token is still valid
     setAuthToken(null);
     await storage.secureRemove(TOKEN_KEY);
     queryClient.clear();
     setUser(false);
   }, []);
+
+  // Remote push: register this device for the signed-in user, and route push taps.
+  const uid = user ? user.id : "";
+  useEffect(() => {
+    if (uid) registerPush();
+  }, [uid]);
+  useEffect(() => listenPushTaps(), []);
 
   useEffect(() => {
     Linking.getInitialURL().then(keepRef).catch(() => {});
