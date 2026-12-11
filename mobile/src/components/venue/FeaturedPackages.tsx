@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 
 import { api } from "@/src/api";
 import { sar } from "@/src/cart";
+import { DIGITAL_PURCHASES_ENABLED } from "@/src/flags";
 import { payByCard } from "@/src/payments";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
@@ -16,10 +17,10 @@ export function FeaturedPackages() {
   const { colors } = useTheme();
   const s = useStyles();
   const toast = useToast();
-  const q = useQuery({ queryKey: ["venue-packages"], queryFn: () => api<Data>("/manage/venue/featured-packages") });
+  const q = useQuery({ queryKey: ["venue-packages"], queryFn: () => api<Data>("/manage/venue/featured-packages"), enabled: DIGITAL_PURCHASES_ENABLED });
   const [days, setDays] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!q.data) return null;
+  if (!DIGITAL_PURCHASES_ENABLED || !q.data) return null;
   const buy = async () => {
     if (!days) return;
     setBusy(true);

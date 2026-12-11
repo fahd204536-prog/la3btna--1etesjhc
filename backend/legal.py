@@ -73,6 +73,29 @@ DOCS = {
             ("Contact", f"Questions: {CONTACT}"),
         ]),
     },
+    # Public account-deletion page (Google Play requires a web link for deletion requests).
+    "delete-account": {
+        "ar": ("حذف حساب لعبتنا", [
+            ("الحذف من داخل التطبيق", "افتح «لعبتنا» ← ملفي ← الأمان والحساب ← حذف الحساب، ثم أدخل كلمة المرور وأكّد. يتم الحذف فوراً.\n"
+                                     "قبل الحذف: ألغِ حجوزات الملاعب القادمة من «حجوزاتي». حسابات الشركاء (الملاعب والمتاجر) تُغلق عبر التواصل معنا."),
+            ("الطلب عبر البريد", f"إذا لم تستطع الدخول للتطبيق، أرسل من بريدك المسجّل رسالة إلى {CONTACT} بعنوان «طلب حذف حساب». "
+                                 "نتحقق أن الطلب من صاحب الحساب ثم نحذفه خلال 30 يوماً، ونرد عليك بالتأكيد."),
+            ("ما يُحذف", "الاسم، والبريد، وكلمة المرور، وتاريخ الميلاد، والجنس، والصورة، ومستويات اللعب، ورمز الإحالة، والإشعارات، وأجهزتك الموثوقة، ورموز الإشعارات، وقوائم الحظر، "
+                         "وتُلغى الأنشطة القادمة التي تنظمها وتنسحب من الأنشطة التي انضممت لها."),
+            ("ما يبقى دون اسمك", "رسائلك في دردشات الأنشطة، والتقييمات التي كتبتها، وسجلات الحجوزات تبقى باسم «مستخدم محذوف» حتى لا تتلف سجلات المستخدمين الآخرين، والسجلات المالية بالقدر الذي يلزمه النظام."),
+            ("رسوم الجدية غير المسددة", "إن كان عليك مستحقات غير مسددة نحتفظ بالمبلغ مربوطاً ببريدك فقط، وتعود للحساب إذا سجّلت من جديد بنفس البريد."),
+        ]),
+        "en": ("Delete your Leabatna account", [
+            ("In the app", "Open Leabatna → Profile → Security & account → Delete account, enter your password and confirm. Deletion is immediate.\n"
+                           "Before deleting, cancel upcoming venue bookings from My bookings. Partner accounts (venues and stores) are closed by contacting us."),
+            ("By email", f"If you cannot sign in, email {CONTACT} from your registered address with the subject “Account deletion request”. "
+                         "We verify the request comes from the account owner, delete the account within 30 days and confirm by email."),
+            ("What is deleted", "Your name, email, password, date of birth, gender, photo, skill levels, referral code, notifications, trusted devices, push tokens and block lists. "
+                                "Upcoming activities you organize are cancelled and you leave activities you joined."),
+            ("What stays, without your name", "Your messages in activity chats, ratings you wrote and booking records remain under “Deleted user” so other users' records stay intact, and financial records are kept as the law requires."),
+            ("Unpaid confirmation fees", "If you have unpaid dues, only the amount is kept, linked to your email, and it returns if you sign up again with the same email."),
+        ]),
+    },
 }
 
 

@@ -8,12 +8,15 @@
     "scheme": "leabatna",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.le3batna.app",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "لعبتنا تستخدم موقعك أثناء استخدام التطبيق لعرض الأنشطة والملاعب القريبة منك",
         "NSPhotoLibraryUsageDescription": "لعبتنا تحتاج الوصول لصورك لإضافة صورة ملفك أو صور متجرك أو ملعبك",
         "NSCameraUsageDescription": "لعبتنا تستخدم الكاميرا لالتقاط صورة لملفك أو لبطاقة اللاعب"
+      },
+      "config": {
+        "usesNonExemptEncryption": false
       }
     },
     "android": {

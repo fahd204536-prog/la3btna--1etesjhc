@@ -173,7 +173,7 @@ def test_dues_follow_the_email_to_a_new_signup(db, monkeypatch):
 def test_legal_pages_served_in_both_languages():
     from fastapi.testclient import TestClient
     c = TestClient(server.app)
-    for kind in ("privacy", "terms"):
+    for kind in ("privacy", "terms", "delete-account"):
         ar, en = c.get(f"/api/legal/{kind}"), c.get(f"/api/legal/{kind}?lang=en")
         assert ar.status_code == en.status_code == 200 and ar.headers["content-type"].startswith("text/html")
         assert 'dir="rtl"' in ar.text and 'dir="ltr"' in en.text

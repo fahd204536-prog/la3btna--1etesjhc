@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException
 from server import CurrentUser
 
 router = APIRouter(prefix="/api")
-UA = "Leabatna/1.0 (sports activities app; contact: support@leabatna.com)"
+UA = "Leabatna/1.0 (sports activities app; contact: support@le3batna.com)"
 _cache: dict = {}
 _lock = asyncio.Lock()
 _last = [0.0]

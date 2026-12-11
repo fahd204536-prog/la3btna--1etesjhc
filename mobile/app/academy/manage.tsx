@@ -12,6 +12,7 @@ import { useAuth } from "@/src/auth";
 import { AdminTabs } from "@/src/components/AdminPanels";
 import { PinPaste, SmartMap } from "@/src/components/MapTools";
 import { SelectField } from "@/src/components/SelectField";
+import { DIGITAL_PURCHASES_ENABLED } from "@/src/flags";
 import { formatAgo, RIYADH, useGames, useRegions } from "@/src/hooks";
 import { payByCard } from "@/src/payments";
 import { usePickImage } from "@/src/pickImage";
@@ -198,6 +199,13 @@ function FeatureAnnouncement({ x, price }: { x: Announcement; price: number }) {
       setBusy(false);
     }
   };
+  if (!DIGITAL_PURCHASES_ENABLED) {
+    return paidUntil ? (
+      <Txt size={12} color={colors.success} testID={`ann-feature-${x.id}`}>
+        {`مميز حتى ${paidUntil}`}
+      </Txt>
+    ) : null;
+  }
   return (
     <View style={{ gap: 8 }} testID={`ann-feature-${x.id}`}>
       <Txt size={12} color={paidUntil ? colors.success : colors.muted}>
