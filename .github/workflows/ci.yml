@@ -28,7 +28,7 @@ jobs:
         run: python -m py_compile *.py
       # Offline suites only (no live server, no network, no real keys). The other test_*.py files need a running server + SEED_DEMO.
       - name: Tests
-        run: python -m pytest -n 0 -q tests/test_off_emergent.py tests/test_email_verification_flag.py tests/test_phase0_account.py tests/test_security_hardening.py tests/test_push.py tests/test_support.py tests/test_places.py
+        run: python -m pytest -n 0 -q tests/test_off_emergent.py tests/test_email_verification_flag.py tests/test_phase0_account.py tests/test_security_hardening.py tests/test_push.py tests/test_support.py tests/test_places.py tests/test_appconfig.py
 
   mobile:
     name: Mobile (types + Expo doctor)

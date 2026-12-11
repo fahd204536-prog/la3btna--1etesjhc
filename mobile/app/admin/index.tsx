@@ -13,6 +13,7 @@ import { OrdersManager, ProductsManager } from "@/src/components/StoreManagers";
 import { ActivitiesPanel, BannersManager, GamesManager, UsersPanel } from "@/src/components/AdminControl";
 import { StatsPanel } from "@/src/components/StatsPanel";
 import { SupportPanel } from "@/src/components/SupportPanel";
+import { LaunchPanel } from "@/src/components/LaunchPanel";
 import { AdsManager, ReferralSetting } from "@/src/components/AdsManager";
 import { VENUE_TYPES } from "@/src/cart";
 import { formatAgo } from "@/src/hooks";
@@ -125,7 +126,7 @@ export default function Admin() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { tab: initialTab } = useLocalSearchParams<{ tab?: string }>();
-  type T = "ads" | "stats" | "applications" | "partners" | "products" | "orders" | "categories" | "games" | "banners" | "users" | "activities" | "venues" | "complaints" | "settings" | "fees" | "featured" | "support";
+  type T = "ads" | "stats" | "applications" | "partners" | "products" | "orders" | "categories" | "games" | "banners" | "users" | "activities" | "venues" | "complaints" | "settings" | "fees" | "featured" | "support" | "launch";
   const [tab, setTab] = useState<T>(initialTab === "complaints" || initialTab === "support" ? initialTab : "stats");
   if (!user) return <Redirect href="/auth" />;
   if (user.role !== "owner") return <Redirect href="/(tabs)/store" />;
@@ -154,6 +155,7 @@ export default function Admin() {
           { key: "complaints", label: "الشكاوى", icon: "flag-outline" },
           { key: "games", label: "الألعاب", icon: "gamepad-variant-outline" },
           { key: "settings", label: "الإعدادات", icon: "cog-outline" },
+          { key: "launch", label: "التشغيل والأعطال", icon: "rocket-launch-outline" },
         ]}
       />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 24 }}>
@@ -175,6 +177,7 @@ export default function Admin() {
         {tab === "fees" && <FeesPanel />}
         {tab === "featured" && <FeaturedPanel />}
         {tab === "settings" && <SettingsPanel />}
+        {tab === "launch" && <LaunchPanel />}
       </KeyboardAwareScrollView>
     </View>
   );

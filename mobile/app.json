@@ -85,6 +85,14 @@
     "locales": {
       "ar": "./locales/ar.json",
       "en": "./locales/en.json"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5571a285-6604-4593-8306-cca825151146",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

@@ -4,6 +4,14 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
+import os as _os  # noqa: E402
+
+if _os.environ.get("SENTRY_DSN"):  # optional server error tracking; nothing is sent without a DSN
+    import sentry_sdk  # noqa: E402
+
+    sentry_sdk.init(dsn=_os.environ["SENTRY_DSN"], environment=_os.environ.get("SENTRY_ENV", "production"),
+                    traces_sample_rate=0.0, send_default_pii=False)
+
 import asyncio
 import logging
 import os
@@ -463,6 +471,17 @@ from fastapi.responses import JSONResponse as _JSONResponse  # noqa: E402
 from starlette.exceptions import HTTPException as _SHTTPException  # noqa: E402
 
 
+@app.exception_handler(Exception)
+async def _unexpected_error(request: Request, exc: Exception):
+    """Unhandled errors: logged with the path, and a JSON message the app can show (never the traceback)."""
+    logging.getLogger("server").exception("Unhandled error on %s %s", request.method, request.url.path)
+    import i18n  # noqa: PLC0415
+    msg = "حدث خطأ غير متوقع، حاول مرة أخرى"
+    if request.headers.get("accept-language", "").lower().startswith("en"):
+        msg = i18n.en(msg)
+    return _JSONResponse({"detail": msg}, status_code=500)
+
+
 @app.exception_handler(_SHTTPException)
 async def _localized_http_error(request: Request, exc: _SHTTPException):
     """Error messages in the caller's language (Accept-Language: en → English)."""
@@ -722,6 +741,7 @@ import legal  # noqa: E402
 import push  # noqa: E402
 import support  # noqa: E402
 import places  # noqa: E402
+import appconfig  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
@@ -742,6 +762,7 @@ app.include_router(legal.router)
 app.include_router(push.router)
 app.include_router(support.router)
 app.include_router(places.router)
+app.include_router(appconfig.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,
