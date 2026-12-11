@@ -4,9 +4,9 @@ import { isEn, tr, trAuto } from "@/src/i18n";
 import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { api } from "@/src/api";
-import LeafletMap from "@/src/components/LeafletMap";
+import AppMap from "@/src/components/AppMap";
 import { LatLng, LeafletMapProps } from "@/src/components/leaflet";
-import { openDirections, useUserLocation } from "@/src/geo";
+import { kmLabel, openDirections, useUserLocation } from "@/src/geo";
 import { makeStyles, useTheme } from "@/src/theme";
 import { useToast } from "@/src/toast";
 import { Button, FONT, Icon, IconName, Txt, L } from "@/src/ui";
@@ -119,7 +119,7 @@ export function SmartMap({ search = true, children, onPlace, ...p }: LeafletMapP
   const tid = p.testID ?? "map";
   return (
     <View style={[{ overflow: "hidden" }, p.style]}>
-      <LeafletMap {...p} style={StyleSheet.absoluteFill} center={view?.center ?? p.center} zoom={view?.zoom ?? p.zoom} satellite={sat} userLoc={p.userLoc ?? loc} />
+      <AppMap {...p} style={StyleSheet.absoluteFill} center={view?.center ?? p.center} zoom={view?.zoom ?? p.zoom} satellite={sat} userLoc={p.userLoc ?? loc} />
       {/* screen overlays go below the search box so its results stay on top */}
       {children}
       {search && (
@@ -224,6 +224,46 @@ export function PinPaste({ onPin, testID }: { onPin: (p: LatLng) => void; testID
         style={[s.pasteInput, { flex: 1 }]}
       />
       <Button testID={`${testID}-apply`} title="تثبيت" small icon="map-marker-check-outline" loading={busy} disabled={text.trim().length < 5} onPress={apply} />
+    </View>
+  );
+}
+
+// A place's map with a "route from my location" button: the driving route from Google (server key) or, without
+// one, a straight line with the distance as the crow flies.
+type RouteInfo = { provider: "google" | "line"; points: LatLng[]; distance_m: number; duration_s: number | null };
+export function PlaceMap({ lat, lng, label, id, style, testID }: { lat: number; lng: number; label: string; id: string; style?: LeafletMapProps["style"]; testID: string }) {
+  const { colors } = useTheme();
+  const toast = useToast();
+  const { loc, locate } = useUserLocation();
+  const [route, setRoute] = useState<RouteInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const showRoute = async () => {
+    if (route) return setRoute(null);
+    setBusy(true);
+    try {
+      const from = loc ?? (await locate()).loc;
+      if (!from) return toast("نحتاج إذن الموقع لعرض المسار", "error");
+      setRoute(await api<RouteInfo>(`/places/route?from_lat=${from.lat}&from_lng=${from.lng}&to_lat=${lat}&to_lng=${lng}`));
+    } catch (e: any) {
+      toast(e.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const mins = route?.duration_s != null ? Math.max(1, Math.round(route.duration_s / 60)) : null;
+  return (
+    <View style={{ gap: 8 }}>
+      <AppMap testID={testID} style={style} center={{ lat, lng }} zoom={14} pins={[{ id, lat, lng, label }]} userLoc={route ? loc : null} route={route?.points ?? null} />
+      <View style={{ flexDirection: L.ROW, alignItems: "center", gap: 8 }}>
+        <Button testID={`${testID}-route`} small variant="secondary" icon={route ? "close" : "routes"} title={route ? tr("إخفاء المسار", "Hide route") : tr("المسار من موقعي", "Route from me")} loading={busy} onPress={showRoute} />
+        {route && (
+          <Txt size={12} color={colors.onSurfaceSecondary} style={{ flex: 1 }} testID={`${testID}-route-info`}>
+            {route.provider === "google"
+              ? `${(route.distance_m / 1000).toFixed(1)} ${tr("كم", "km")}${mins ? ` · ${mins} ${tr("دقيقة بالسيارة", "min by car")}` : ""}`
+              : `${kmLabel(route.distance_m / 1000)} · ${tr("خط مستقيم تقريبي", "straight line")}`}
+          </Txt>
+        )}
+      </View>
     </View>
   );
 }

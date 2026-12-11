@@ -14,8 +14,7 @@ import { AudienceBadge } from "@/src/components/ActivityCard";
 import { ActivityTop, PlayersList } from "@/src/components/ActivityExtras";
 import { syncMatchReminder } from "@/src/reminders";
 import * as Linking from "expo-linking";
-import LeafletMap from "@/src/components/LeafletMap";
-import { DirectionsButtons } from "@/src/components/MapTools";
+import { DirectionsButtons, PlaceMap } from "@/src/components/MapTools";
 import { fitBadge, fitWarnings } from "@/src/levels";
 import { ShareButton } from "@/src/components/ShareCard";
 import { formatWhen, useGames } from "@/src/hooks";
@@ -188,13 +187,7 @@ export default function ActivityScreen() {
           </View>
 
           {!remote && a.lat != null && a.lng != null && (
-            <LeafletMap
-              testID="activity-map"
-              style={s.map}
-              center={{ lat: a.lat, lng: a.lng }}
-              zoom={14}
-              pins={[{ id: a.id, lat: a.lat, lng: a.lng, label: a.title }]}
-            />
+            <PlaceMap testID="activity-map" style={s.map} id={a.id} lat={a.lat} lng={a.lng} label={a.title} />
           )}
           {!remote && a.lat != null && a.lng != null && <DirectionsButtons lat={a.lat} lng={a.lng} testID="activity-directions" />}
           <ShareButton

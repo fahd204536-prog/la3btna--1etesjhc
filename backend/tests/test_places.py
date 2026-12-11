@@ -97,3 +97,44 @@ def test_details_needs_key_and_valid_id(db, monkeypatch):
     with pytest.raises(HTTPException) as e:
         run(places.details("../../etc", USER))
     assert e.value.status_code == 400
+
+
+def test_decode_polyline_google_example():
+    # Example from Google's encoded polyline documentation.
+    pts = places.decode_polyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@")
+    assert pts == [{"lat": 38.5, "lng": -120.2}, {"lat": 40.7, "lng": -120.95}, {"lat": 43.252, "lng": -126.453}]
+
+
+def test_route_without_key_is_a_straight_line(db):
+    r = run(places.route(24.7, 46.6, 24.8, 46.7, USER))
+    assert r["provider"] == "line" and len(r["points"]) == 2 and 14000 < r["distance_m"] < 16000
+    with pytest.raises(HTTPException):
+        run(places.route(124.7, 46.6, 24.8, 46.7, USER))
+
+
+def test_route_with_google(db, monkeypatch):
+    class Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"routes": [{"distanceMeters": 16100, "duration": "1260s", "polyline": {"encodedPolyline": "_p~iF~ps|U_ulLnnqC"}}]}
+
+    class Client:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, json, headers):
+            assert "computeRoutes" in url and headers["X-Goog-Api-Key"] == "test"
+            return Resp()
+
+    monkeypatch.setattr(places, "GOOGLE_KEY", "test")
+    monkeypatch.setattr(places.httpx, "AsyncClient", Client)
+    r = run(places.route(24.71, 46.61, 24.81, 46.71, USER))
+    assert r["provider"] == "google" and r["duration_s"] == 1260 and r["distance_m"] == 16100 and len(r["points"]) == 2

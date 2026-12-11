@@ -12,8 +12,7 @@ import { useAuth } from "@/src/auth";
 import { AUDIENCE_LABEL, durationLabel, sar } from "@/src/cart";
 import { FeePrompt, FeeResult } from "@/src/components/FeePrompt";
 import * as Linking from "expo-linking";
-import LeafletMap from "@/src/components/LeafletMap";
-import { DirectionsButtons } from "@/src/components/MapTools";
+import { DirectionsButtons, PlaceMap } from "@/src/components/MapTools";
 import { ShareButton } from "@/src/components/ShareCard";
 import { SUBSCRIPTIONS_ENABLED } from "@/src/flags";
 import { useGames } from "@/src/hooks";
@@ -218,13 +217,7 @@ export default function VenueDetail() {
               <Badge key={a} label={a} color={colors.onSurfaceSecondary} />
             ))}
           </View>
-          <LeafletMap
-            testID="venue-map"
-            style={s.map}
-            center={{ lat: v.lat, lng: v.lng }}
-            zoom={14}
-            pins={[{ id: v.id, lat: v.lat, lng: v.lng, label: v.name }]}
-          />
+          <PlaceMap testID="venue-map" style={s.map} id={v.id} lat={v.lat} lng={v.lng} label={v.name} />
           <DirectionsButtons lat={v.lat} lng={v.lng} testID="venue-directions" />
           <ShareButton
             testID="venue-share"

@@ -18,6 +18,8 @@ export type LeafletMapProps = {
   picked?: LatLng | null;
   interactive?: boolean;
   satellite?: boolean;
+  // Route line drawn between points (e.g. from the user to a venue).
+  route?: LatLng[] | null;
   onPick?: (p: LatLng) => void;
   onPinPress?: (id: string) => void;
   style?: StyleProp<ViewStyle>;
@@ -51,6 +53,7 @@ if(cfg.satellite){L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/servi
 else{document.getElementById('map').className='dark';L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap',maxZoom:19}).on('tileerror',tileFail).addTo(map)}
 function icon(sel){return L.divIcon({className:'',html:'<div class="pin'+(sel?' sel':'')+'"></div>',iconSize:[24,24],iconAnchor:[12,12]})}
 (cfg.pins||[]).forEach(function(p){var m=L.marker([p.lat,p.lng],{icon:icon(false)}).addTo(map);if(p.label){m.bindTooltip(p.label,{direction:'top',offset:[0,-12]})}m.on('click',function(){post({type:'pin',id:p.id})})});
+if(cfg.route&&cfg.route.length>1){var rl=L.polyline(cfg.route.map(function(p){return[p.lat,p.lng]}),{color:'${colors.brand}',weight:5,opacity:.9}).addTo(map);map.fitBounds(rl.getBounds(),{padding:[30,30]})}
 if(cfg.userLoc){L.circleMarker([cfg.userLoc.lat,cfg.userLoc.lng],{radius:8,color:'#fff',weight:3,fillColor:'${colors.info}',fillOpacity:1}).addTo(map)}
 if(cfg.picker){var pm=null;if(cfg.picked){pm=L.marker([cfg.picked.lat,cfg.picked.lng],{icon:icon(true)}).addTo(map)}
 map.on('click',function(e){if(pm){pm.setLatLng(e.latlng)}else{pm=L.marker(e.latlng,{icon:icon(true)}).addTo(map)}post({type:'pick',lat:e.latlng.lat,lng:e.latlng.lng})})}
@@ -64,6 +67,7 @@ export function useLeaflet(p: LeafletMapProps) {
   const propsRef = useRef(p);
   propsRef.current = p;
   const pinsKey = JSON.stringify(p.pins ?? []);
+  const routeKey = JSON.stringify(p.route ?? null);
   const html = useMemo(
     () =>
       buildHtml({
@@ -75,9 +79,10 @@ export function useLeaflet(p: LeafletMapProps) {
         picked: pickedRef.current,
         interactive: p.interactive,
         satellite: p.satellite,
+        route: JSON.parse(routeKey),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [p.center.lat, p.center.lng, p.zoom, pinsKey, p.userLoc?.lat, p.userLoc?.lng, p.picker, p.interactive, p.satellite],
+    [p.center.lat, p.center.lng, p.zoom, pinsKey, p.userLoc?.lat, p.userLoc?.lng, p.picker, p.interactive, p.satellite, routeKey],
   );
   const handle = (raw: string) => {
     try {

@@ -142,3 +142,60 @@ async def details(place_id: str, user: CurrentUser, session: str = "", lang: str
         raise HTTPException(502, "تعذر جلب الموقع حالياً، حاول بعد قليل")
     return {"name": (d.get("displayName") or {}).get("text", ""), "address": d.get("formattedAddress", ""),
             "lat": loc["latitude"], "lng": loc["longitude"]}
+
+
+def decode_polyline(encoded: str) -> list:
+    """Google encoded polyline → [{lat, lng}] (precision 5)."""
+    points, idx, lat, lng = [], 0, 0, 0
+    while idx < len(encoded):
+        for which in (0, 1):
+            shift = result = 0
+            while True:
+                b = ord(encoded[idx]) - 63
+                idx += 1
+                result |= (b & 0x1F) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            delta = ~(result >> 1) if result & 1 else result >> 1
+            if which == 0:
+                lat += delta
+            else:
+                lng += delta
+        points.append({"lat": lat / 1e5, "lng": lng / 1e5})
+    return points
+
+
+def _valid(lat: float, lng: float) -> bool:
+    return -90 <= lat <= 90 and -180 <= lng <= 180
+
+
+@router.get("/places/route")
+async def route(from_lat: float, from_lng: float, to_lat: float, to_lng: float, user: CurrentUser):
+    """Driving route between two points (Google Routes API). Without GOOGLE_MAPS_API_KEY, or if Google fails,
+    the straight line and the distance as the crow flies are returned with provider "line"."""
+    if not (_valid(from_lat, from_lng) and _valid(to_lat, to_lng)):
+        raise HTTPException(400, "إحداثيات غير صالحة")
+    line = {"provider": "line", "points": [{"lat": from_lat, "lng": from_lng}, {"lat": to_lat, "lng": to_lng}],
+            "distance_m": round(km(from_lat, from_lng, to_lat, to_lng) * 1000), "duration_s": None}
+    if not GOOGLE_KEY:
+        return line
+    key = ("route", round(from_lat, 3), round(from_lng, 3), round(to_lat, 3), round(to_lng, 3))
+    hit = _cache.get(key)
+    if hit and hit[0] > time.time() - 600:
+        return hit[1]
+    body = {"origin": {"location": {"latLng": {"latitude": from_lat, "longitude": from_lng}}},
+            "destination": {"location": {"latLng": {"latitude": to_lat, "longitude": to_lng}}},
+            "travelMode": "DRIVE", "routingPreference": "TRAFFIC_AWARE", "languageCode": "ar", "units": "METRIC"}
+    try:
+        async with httpx.AsyncClient(timeout=8) as c:
+            r = await c.post("https://routes.googleapis.com/directions/v2:computeRoutes", json=body,
+                             headers={"X-Goog-Api-Key": GOOGLE_KEY, "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline"})
+        r.raise_for_status()
+        best = r.json()["routes"][0]
+        out = {"provider": "google", "points": decode_polyline(best["polyline"]["encodedPolyline"]),
+               "distance_m": best.get("distanceMeters"), "duration_s": int(str(best.get("duration", "0s")).rstrip("s") or 0)}
+    except Exception:
+        return line  # best-effort: the app still shows the straight line and the distance
+    _cache[key] = (time.time(), out)
+    return out
