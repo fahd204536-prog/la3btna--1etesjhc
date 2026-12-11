@@ -112,7 +112,7 @@ Deployment steps (Render/Railway + MongoDB Atlas + R2 + Resend + Stripe) are in 
     - Profile gets an optional «مدينتي» (region → governorate) and a toggle «أظهرني في اكتشاف المواهب» (default ON, with explanation). Hidden players never match.
     - Invitations appear in notifications with the two response buttons.
   - *Seed:* none.
-- **Other:** web version, «لعبتنا برو» organizer subscription, SMS OTP, remote push notifications (only local reminders exist).
+- **Other:** web version, «لعبتنا برو» organizer subscription, SMS OTP.
 
 ## Store requirements (Phase 0)
 - **Account deletion**: `POST /api/me/delete {password}` (`backend/account.py`), app: Profile → Security & account → Delete account. Anonymises the user (name «مستخدم محذوف», email `deleted-<id>@deleted.invalid`, status `deleted` → old tokens get 401), cancels their upcoming organised activities (fees refunded), leaves joined ones, deletes devices/notifications/blocks/OTPs. Refused for the owner, partners (contact support), and users with upcoming venue bookings. Unpaid dues go to `deleted_dues` and are added back if the same email signs up again (owner decision: deleting must not erase debt).
@@ -131,7 +131,7 @@ Deployment steps (Render/Railway + MongoDB Atlas + R2 + Resend + Stripe) are in 
 ## Push notifications (Expo push service)
 - Backend `push.py`: `POST /api/me/push-token {token, platform}` / `POST /api/me/push-token/remove`; collection `push_tokens` (unique token → last signed-in user). `server.notify()` saves the in-app notification **and** pushes it (fire-and-forget; `DeviceNotRegistered` tokens are deleted). Type `reminder` is not pushed: the device schedules its own local reminder (`mobile/src/reminders.ts`), which also works while the free server sleeps. Optional env `EXPO_ACCESS_TOKEN` (only if "enhanced push security" is turned on at expo.dev).
 - App `src/push.ts`: registers after sign-in, unregisters on sign-out, routes taps with `src/notifRoute.ts` (same routing as the notifications list).
-- **Android needs Firebase (FCM) before push works**: create a Firebase project → add Android app `com.le3batna.app` → download `google-services.json` (set `android.googleServicesFile`) → upload the FCM V1 service-account key with `eas credentials`. Until then token registration fails silently and users keep in-app notifications. **iOS** needs the Apple Developer account (EAS creates the APNs key).
+- **Android needs Firebase (FCM, free) before push works**: create a Firebase project → add Android app `com.le3batna.app` → download `google-services.json` → upload it to EAS as a **file** environment variable `GOOGLE_SERVICES_JSON` (preview + production; `mobile/app.config.js` sets `android.googleServicesFile` from it, and the file is git-ignored) → upload the FCM V1 service-account key with `eas credentials` (Android → Push Notifications). Then build again. Builds without it skip push registration on Android (`extra.fcm`); registration errors go to the crash list as "Push: ...". Devices without Google Play services (some Huawei/Honor) never get remote push; they keep in-app notifications and local reminders. **iOS** needs the Apple Developer account (EAS creates the APNs key).
 
 ## Customer support (`backend/support.py`)
 - Users: Profile → "Help & support" (`/support`): FAQ (Arabic/English, `GET /api/support/faq`) and tickets (`POST /api/support/tickets`, thread at `/support/[id]`). Max 3 open tickets per user, 5 new tickets and 30 replies per hour.

@@ -3,6 +3,7 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
 import { api } from "@/src/api";
+import { reportError } from "@/src/crash";
 import { openNotification } from "@/src/notifRoute";
 import { storage } from "@/src/utils/storage";
 
@@ -19,13 +20,16 @@ export async function registerPush(): Promise<string | null> {
     if (!perm.granted && perm.canAskAgain) perm = await Notifications.requestPermissionsAsync();
     if (!perm.granted) return null;
     const projectId = Constants.expoConfig?.extra?.eas?.projectId;
-    // Android needs Firebase (FCM) credentials in the build; until then this throws and we keep in-app notifications only.
+    // Android needs Firebase (FCM) in the build; without it there is no push token, only in-app notifications.
+    if (Platform.OS === "android" && !Constants.expoConfig?.extra?.fcm) return null;
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
     await api("/me/push-token", { method: "POST", body: { token, platform: Platform.OS } });
     await storage.setItem(PUSH_KEY, token);
     return token;
   } catch (e) {
     console.warn("push registration skipped:", e);
+    // e.g. a device without Google Play services, or Firebase/FCM credentials missing on EAS
+    reportError(e instanceof Error ? new Error(`Push: ${e.message}`) : new Error("Push: registration failed"), { screen: "push" });
     return null;
   }
 }
