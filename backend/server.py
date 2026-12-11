@@ -721,6 +721,7 @@ import account  # noqa: E402
 import legal  # noqa: E402
 import push  # noqa: E402
 import support  # noqa: E402
+import places  # noqa: E402
 
 app.include_router(api)
 app.include_router(store.router)
@@ -740,6 +741,7 @@ app.include_router(account.router)
 app.include_router(legal.router)
 app.include_router(push.router)
 app.include_router(support.router)
+app.include_router(places.router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,

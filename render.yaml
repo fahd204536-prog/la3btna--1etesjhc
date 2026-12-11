@@ -26,6 +26,9 @@ services:
         sync: false
       - key: OWNER_PASSWORD
         sync: false
+      # Optional: Google Places key (Places API (New)) for as-you-type place suggestions; restrict it to that API.
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
       # Testing only: EMAIL_VERIFICATION_DISABLED=true (set in the dashboard) skips the email code. Remove before launch.
       - key: SEED_DEMO
         value: "false"

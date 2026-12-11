@@ -137,6 +137,10 @@ Deployment steps (Render/Railway + MongoDB Atlas + R2 + Resend + Stripe) are in 
 - Users: Profile → "Help & support" (`/support`): FAQ (Arabic/English, `GET /api/support/faq`) and tickets (`POST /api/support/tickets`, thread at `/support/[id]`). Max 3 open tickets per user, 5 new tickets and 30 replies per hour.
 - Owner: admin panel tab "خدمة العملاء" lists tickets (unread first); replying from the same thread screen marks the ticket answered and notifies the user (`support` notification); new tickets and replies notify every owner (`support_admin`).
 - Account deletion removes the user's tickets.
+## Place search (`backend/places.py`)
+- The map search box (`SmartMap` in `mobile/src/components/MapTools.tsx`) suggests while typing (`GET /api/places/suggest`): our active venues (by name or district) and academies, matched regardless of أ/إ/آ/ا, ة/ه, ى/ي and diacritics, names starting with the query first, then nearest to the user.
+- `GOOGLE_MAPS_API_KEY` (optional, backend): adds Google Places (New) autocomplete for any place in Saudi Arabia; coordinates come from `GET /api/places/details` on pick, with a session token so Google bills one session per search. Without the key, the free OSM search (`/api/geo/search`) runs only when the user presses search (Nominatim forbids as-you-type use).
+- Picking a venue/academy on the explore map opens its page; in picker mode (create activity, venue/academy profile) it drops the pin.
 
 ## Feature flags
 - `SUBSCRIPTIONS_ENABLED=false` (backend) and `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED=false` (mobile) hide venue subscriptions, plans and negotiation. The code is kept.
