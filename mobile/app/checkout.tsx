@@ -79,7 +79,7 @@ export default function Checkout() {
   };
 
   const methods: { key: "stripe" | "cod"; title: string; sub: string; icon: IconName }[] = [
-    { key: "stripe", title: "بطاقة ائتمانية", sub: "دفع آمن عبر Stripe", icon: "credit-card-outline" },
+    { key: "stripe", title: "بطاقة ائتمانية", sub: "مدى، فيزا، ماستركارد — دفع آمن", icon: "credit-card-outline" },
     { key: "cod", title: "الدفع عند الاستلام", sub: "ادفع نقداً عند وصول الطلب", icon: "cash" },
   ];
 

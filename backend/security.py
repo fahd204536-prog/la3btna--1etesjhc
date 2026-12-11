@@ -482,4 +482,9 @@ async def maintenance_loop():
             await cleanup_unverified()
         except Exception as exc:  # keep the loop alive
             log.error("maintenance loop: %s", exc)
+        try:
+            import store  # late import: store imports server, which imports this module
+            await store.sweep_moyasar()
+        except Exception as exc:
+            log.error("moyasar sweep: %s", exc)
         await asyncio.sleep(3600)

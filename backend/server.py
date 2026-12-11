@@ -40,6 +40,8 @@ JWT_ALGORITHM = "HS256"
 INDEXES: dict[str, list[IndexModel]] = {
     "users": [IndexModel([("email", ASCENDING)], name="email", unique=True)],
     "games": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
+    "payment_refs": [IndexModel([("session_id", ASCENDING)], name="session_id", unique=True),
+                     IndexModel([("provider", ASCENDING), ("provider_id", ASCENDING)], name="provider_id")],
     "activities": [
         IndexModel([("starts_at", ASCENDING)], name="starts_at"),
         IndexModel([("game_key", ASCENDING), ("city", ASCENDING)], name="game_city"),

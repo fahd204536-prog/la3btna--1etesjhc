@@ -37,9 +37,10 @@ services:
         value: "false"
       - key: SUBSCRIPTIONS_ENABLED
         value: "false"
-      # Card payments are postponed (Stripe does not onboard Saudi businesses; Moyasar/Tap planned).
-      # Without STRIPE_API_KEY checkout returns a friendly 400 and webhooks are rejected.
-      # To enable later, add STRIPE_API_KEY and STRIPE_WEBHOOK_SECRET in the dashboard.
+      # Card payments: Moyasar (Stripe does not onboard Saudi businesses). Without MOYASAR_SECRET_KEY
+      # (and without STRIPE_API_KEY) checkout returns a friendly 400. Use sk_test_ first, sk_live_ after activation.
+      - key: MOYASAR_SECRET_KEY
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM

@@ -12,7 +12,7 @@ import { Button, Icon, Txt, L } from "@/src/ui";
 
 type Data = { packages: { days: number; price: number }[]; is_featured: boolean; featured_until: string | null; history: { days: number; price: number; paid_at: string }[] };
 
-// «باقات التمييز» — the venue buys featured placement itself (Stripe).
+// «باقات التمييز» — the venue buys featured placement itself (card checkout).
 export function FeaturedPackages() {
   const { colors } = useTheme();
   const s = useStyles();

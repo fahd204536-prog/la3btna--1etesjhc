@@ -6,12 +6,13 @@ import os
 import uuid
 from dataclasses import dataclass
 from html import escape
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, List, Literal, Optional
 from urllib.parse import quote
 
 import boto3
 import certifi
+import httpx
 import stripe
 from botocore.config import Config as BotoConfig
 from botocore.exceptions import ClientError
@@ -652,6 +653,89 @@ def _retrieve_stripe_session(session_id: str):
     return stripe.checkout.Session.retrieve(session_id, api_key=stripe_key())
 
 
+# ---------- Payment provider ----------
+# PAYMENT_PROVIDER = "moyasar" (Saudi: mada, Visa, Mastercard; hosted invoice page) or "stripe".
+# Default: moyasar when MOYASAR_SECRET_KEY is set, otherwise stripe. Both feed the same
+# mark_paid / mark_expired → PAID_HANDLERS / EXPIRE_HANDLERS, so features don't know which one ran.
+MOYASAR_API = "https://api.moyasar.com/v1"
+MOYASAR_TTL_MIN = 60  # an unpaid invoice expires after this; its expiry handler then frees the booking/stock
+
+
+def payment_provider() -> str:
+    p = (os.environ.get("PAYMENT_PROVIDER") or "").strip().lower()
+    if p in ("moyasar", "stripe"):
+        return p
+    return "moyasar" if os.environ.get("MOYASAR_SECRET_KEY") else "stripe"
+
+
+def _moyasar_auth():
+    return (os.environ["MOYASAR_SECRET_KEY"], "")  # HTTP basic auth: secret key as user, empty password
+
+
+async def _moyasar_invoice(invoice_id: str) -> dict:
+    async with httpx.AsyncClient(timeout=15) as c:
+        r = await c.get(f"{MOYASAR_API}/invoices/{quote(invoice_id, safe='')}", auth=_moyasar_auth())
+    r.raise_for_status()
+    return r.json()
+
+
+async def _create_moyasar_invoice(request: Request, amount: float, success: str, back: str, metadata: dict) -> CheckoutSession:
+    # Our own session id goes into the return URLs (Moyasar has no id placeholder); the invoice id is kept beside it.
+    session_id = "mys_" + uuid.uuid4().hex
+    success, back = (u.replace("{CHECKOUT_SESSION_ID}", session_id) for u in (success, back))
+    expires = datetime.now(timezone.utc) + timedelta(minutes=MOYASAR_TTL_MIN)
+    body = {"amount": sar_to_halalas(amount), "currency": "SAR", "description": "لعبتنا — Leabatna",
+            "success_url": success, "back_url": back,
+            "callback_url": f"{public_base(request)}/api/webhook/moyasar",
+            "expired_at": expires.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "metadata": {k: str(v) for k, v in {**metadata, "session_id": session_id}.items()}}
+    async with httpx.AsyncClient(timeout=15) as c:
+        r = await c.post(f"{MOYASAR_API}/invoices", json=body, auth=_moyasar_auth())
+    r.raise_for_status()
+    inv = r.json()
+    await db.payment_refs.insert_one({"session_id": session_id, "provider": "moyasar", "provider_id": inv["id"],
+                                      "expires_at": expires.isoformat(), "created_at": now_iso()})
+    return CheckoutSession(session_id=session_id, url=inv["url"])
+
+
+async def sync_moyasar(session_id: str) -> None:
+    """Ask Moyasar for the invoice's real state (never trust a callback body) and apply it once."""
+    ref = await db.payment_refs.find_one({"session_id": session_id, "provider": "moyasar"})
+    if not ref:
+        return
+    inv = await _moyasar_invoice(ref["provider_id"])
+    if (inv.get("metadata") or {}).get("session_id") not in (None, session_id):
+        log.error("moyasar invoice %s does not belong to %s", ref["provider_id"], session_id)
+        return
+    status = inv.get("status")
+    tx = await db.payment_transactions.find_one({"session_id": session_id}) or {}
+    if status == "paid" and tx.get("payment_status") == "expired":
+        # Paid after we already released the booking/stock: never re-apply it, flag a refund for the owner once.
+        r = await db.payment_transactions.update_one({"session_id": session_id, "refund_required": {"$ne": True}},
+                                                     {"$set": {"refund_required": True, "updated_at": now_iso()}})
+        if r.modified_count:
+            await notify_owners("admin_order", "دفعة بعد انتهاء المهلة",
+                                f"دفعة {tx.get('amount', 0):g} ر.س وصلت بعد إلغاء الحجز/الطلب ({tx.get('kind')}) — يلزم استردادها من لوحة ميسّر", None)
+    elif status == "paid":
+        await mark_paid(session_id)
+    elif status in ("expired", "canceled", "voided") or (
+            status in ("initiated", "failed") and ref.get("expires_at", "9") < (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()):
+        await mark_expired(session_id)
+
+
+async def sweep_moyasar() -> int:
+    """Settle Moyasar checkouts whose callback never came: paid ones are applied, overdue ones expire."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+    n = 0
+    async for tx in db.payment_transactions.find({"session_id": {"$regex": "^mys_"}, "payment_status": "pending", "created_at": {"$lt": cutoff}}).limit(200):
+        try:
+            await sync_moyasar(tx["session_id"])
+            n += 1
+        except Exception as exc:
+            log.error("moyasar sweep %s: %s", tx["session_id"], exc)
+    return n
+
+
 @router.post("/orders")
 async def create_order(body: OrderIn, request: Request, user: CurrentUser):
     commissions: dict[str, float] = {}
@@ -714,11 +798,13 @@ async def start_checkout(request: Request, amount: float, return_url: Optional[s
         base = public_base(request)
         success = f"{base}/api/payments/return?session_id={{CHECKOUT_SESSION_ID}}&kind={kind}&ref={ref}&to={quote(ret, safe='')}"
         cancel = f"{base}/api/payments/return?cancelled=1&kind={kind}&ref={ref}&to={quote(ret, safe='')}"
+    meta = {"kind": kind, "ref_id": ref, "user_id": user_id}
     try:
-        return await asyncio.to_thread(_create_stripe_session, amount, success, cancel,
-                                       {"kind": kind, "ref_id": ref, "user_id": user_id})
+        if payment_provider() == "moyasar":
+            return await _create_moyasar_invoice(request, amount, success, cancel, meta)
+        return await asyncio.to_thread(_create_stripe_session, amount, success, cancel, meta)
     except Exception as exc:
-        log.error("stripe checkout failed: %s", exc)
+        log.error("%s checkout failed: %s", payment_provider(), exc)
         raise HTTPException(400, "تعذر بدء الدفع الإلكتروني، حاول مرة أخرى أو اختر طريقة دفع أخرى")
 
 
@@ -811,7 +897,14 @@ async def payment_status(session_id: str, request: Request, user: CurrentUser):
     tx = await db.payment_transactions.find_one({"session_id": session_id})
     if not tx or (tx["user_id"] != user.id and user.role != "owner"):
         raise HTTPException(404, "العملية غير موجودة")
-    if tx["payment_status"] not in ("paid", "expired"):
+    if tx["payment_status"] not in ("paid", "expired") and session_id.startswith("mys_"):
+        try:
+            await sync_moyasar(session_id)
+        except Exception as exc:
+            log.error("moyasar invoice lookup failed: %s", exc)
+            raise HTTPException(503, "تعذر التحقق من حالة الدفع حالياً، حاول بعد قليل")
+        tx = await db.payment_transactions.find_one({"session_id": session_id})
+    elif tx["payment_status"] not in ("paid", "expired"):
         try:
             st = await asyncio.to_thread(_retrieve_stripe_session, session_id)
         except Exception as exc:
@@ -866,6 +959,29 @@ async def stripe_webhook(request: Request):
             await mark_paid(obj.id)
     elif ev.type == "checkout.session.expired":
         await mark_expired(obj.id)
+    return {"status": "ok"}
+
+
+@router.post("/webhook/moyasar")
+async def moyasar_callback(request: Request):
+    """Moyasar → us (invoice callback_url) when an invoice is paid. The body is only a hint: we look the
+    invoice up with our secret key and apply what Moyasar's API says, so a forged call changes nothing."""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(400, "Invalid callback")
+    data = body.get("data") if isinstance(body.get("data"), dict) else body
+    invoice_id = str(data.get("invoice_id") or data.get("id") or "")
+    if not invoice_id or not os.environ.get("MOYASAR_SECRET_KEY"):
+        raise HTTPException(400, "Invalid callback")
+    ref = await db.payment_refs.find_one({"provider": "moyasar", "provider_id": invoice_id})
+    if not ref:
+        return {"status": "ignored"}
+    try:
+        await sync_moyasar(ref["session_id"])
+    except Exception as exc:
+        log.error("moyasar callback lookup failed: %s", exc)
+        raise HTTPException(503, "Try again")  # Moyasar retries; the hourly sweep is the backstop
     return {"status": "ok"}
 
 
