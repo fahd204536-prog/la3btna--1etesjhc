@@ -100,6 +100,7 @@ export default function Profile() {
             { id: "profile-levels-link", icon: "medal-outline" as IconName, label: tr("مستوياتي", "My levels"), href: "/levels" as const },
             { id: "profile-invite-link", icon: "gift-outline" as IconName, label: tr("ادعُ أصدقاءك واربح", "Invite friends & earn"), href: "/invite" as const },
             { id: "profile-advertise-link", icon: "bullhorn-outline" as IconName, label: tr("أعلن معنا", "Advertise with us"), href: "/advertise" as const },
+            { id: "profile-support-link", icon: "lifebuoy" as IconName, label: tr("خدمة العملاء والمساعدة", "Help & support"), href: "/support" as const },
             { id: "profile-security-link", icon: "shield-lock-outline" as IconName, label: tr("الأمان والحساب: كلمة المرور، البريد، الحظر، الحذف", "Security & account: password, email, blocks, deletion"), href: "/security" as const },
             ...(SUBSCRIPTIONS_ENABLED ? [{ id: "profile-subscriptions-link", icon: "card-account-details-star-outline" as IconName, label: tr("اشتراكاتي ومفاوضاتي", "Subscriptions"), href: "/subscriptions" as const }] : []),
             user.role === "owner"

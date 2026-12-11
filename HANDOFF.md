@@ -53,7 +53,7 @@ A Saudi sports & games community app. Players discover, create and join activiti
   - Email (Resend): `RESEND_API_KEY`, `EMAIL_FROM` (address on a verified domain), `EMAIL_FROM_NAME`.
   - Uploads (S3-compatible, e.g. Cloudflare R2): `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL` (empty for AWS S3), `S3_REGION` (`auto` for R2).
   - Removed: `EMERGENT_EMAIL_KEY`, `EMERGENT_LLM_KEY` (runtime), `INTEGRATION_PROXY_URL`, `TIGRIS_*`.
-- **Mobile (`mobile/.env`):** `EXPO_PUBLIC_BACKEND_URL`, `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED`. The `EXPO_PACKAGER_*`, `EXPO_TUNNEL_SUBDOMAIN`, `EXPO_USE_FAST_RESOLVER` and `METRO_CACHE_ROOT` variables are specific to the Emergent preview and can be dropped elsewhere.
+- **Mobile (`mobile/.env`):** `EXPO_PUBLIC_BACKEND_URL`, `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED`, `EXPO_PUBLIC_DIGITAL_PURCHASES_ENABLED` (default false: hides card purchases of digital items, i.e. venue featured packages and academy announcement featuring, because Apple and Google require their own billing for those). The `EXPO_PACKAGER_*`, `EXPO_TUNNEL_SUBDOMAIN`, `EXPO_USE_FAST_RESOLVER` and `METRO_CACHE_ROOT` variables are specific to the Emergent preview and can be dropped elsewhere.
 
 ## Self-hosted integrations (Emergent removed from the backend)
 Deployment steps (Render/Railway + MongoDB Atlas + R2 + Resend + Stripe) are in `DEPLOY.md`; the image is `backend/Dockerfile`.
@@ -133,8 +133,25 @@ Deployment steps (Render/Railway + MongoDB Atlas + R2 + Resend + Stripe) are in 
 - App `src/push.ts`: registers after sign-in, unregisters on sign-out, routes taps with `src/notifRoute.ts` (same routing as the notifications list).
 - **Android needs Firebase (FCM) before push works**: create a Firebase project → add Android app `com.le3batna.app` → download `google-services.json` (set `android.googleServicesFile`) → upload the FCM V1 service-account key with `eas credentials`. Until then token registration fails silently and users keep in-app notifications. **iOS** needs the Apple Developer account (EAS creates the APNs key).
 
+## Customer support (`backend/support.py`)
+- Users: Profile → "Help & support" (`/support`): FAQ (Arabic/English, `GET /api/support/faq`) and tickets (`POST /api/support/tickets`, thread at `/support/[id]`). Max 3 open tickets per user, 5 new tickets and 30 replies per hour.
+- Owner: admin panel tab "خدمة العملاء" lists tickets (unread first); replying from the same thread screen marks the ticket answered and notifies the user (`support` notification); new tickets and replies notify every owner (`support_admin`).
+- Account deletion removes the user's tickets.
+## Place search (`backend/places.py`)
+- The map search box (`SmartMap` in `mobile/src/components/MapTools.tsx`) suggests while typing (`GET /api/places/suggest`): our active venues (by name or district) and academies, matched regardless of أ/إ/آ/ا, ة/ه, ى/ي and diacritics, names starting with the query first, then nearest to the user.
+- `GOOGLE_MAPS_API_KEY` (optional, backend): adds Google Places (New) autocomplete for any place in Saudi Arabia; coordinates come from `GET /api/places/details` on pick, with a session token so Google bills one session per search. Without the key, the free OSM search (`/api/geo/search`) runs only when the user presses search (Nominatim forbids as-you-type use).
+- Picking a venue/academy on the explore map opens its page; in picker mode (create activity, venue/academy profile) it drops the pin.
+## Launch safety
+- **Over-the-air updates (`expo-updates`):** `runtimeVersion` follows the app version and each EAS profile has a channel (`preview`, `production`). JavaScript-only fixes ship with `eas update --channel production --message "..."` and reach users on their next launch, without store review. Changing native code, permissions or the app version needs a new store build.
+- **Forced update and maintenance (`backend/appconfig.py`):** the app reads `GET /api/app/config` on start and when it returns to the foreground. Owner admin → "التشغيل والأعطال": minimum version (older apps must update from the store), latest version, store links, and a maintenance switch with Arabic/English message (everyone except the owner sees the maintenance screen). If the call fails the app runs normally.
+- **Crash reports:** release builds send uncaught JS errors and render crashes to `POST /api/client-errors` (rate limited per IP, max 20 per app session, kept 14 days); the owner sees them grouped with counts, versions and platforms in the same admin tab. No third-party service needed.
+- **Server errors:** unhandled exceptions return a JSON message (never the traceback) and are logged. Optional `SENTRY_DSN` sends them to Sentry.
+- **API client:** 30 s timeout with a clear message (covers the server waking up), errors carry the HTTP status, and queries retry only on no-response or 5xx (not on 4xx).
+
 ## Feature flags
 - `SUBSCRIPTIONS_ENABLED=false` (backend) and `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED=false` (mobile) hide venue subscriptions, plans and negotiation. The code is kept.
+- `EXPO_PUBLIC_DIGITAL_PURCHASES_ENABLED=false` (both EAS profiles) hides the in-app purchase of featuring. Partners already featured still see their status; featuring is arranged outside the app until store billing (IAP / Play Billing) is added.
+- Store builds: `eas build -p android --profile production` (AAB) and `eas build -p ios --profile production`. Listing texts, privacy-form answers and the pre-submission checklist are in `docs/store-listing.md`. The public account-deletion page Google Play asks for is `/api/legal/delete-account`.
 
 ## Known issues
 - **Translation:** English is generated by machine.

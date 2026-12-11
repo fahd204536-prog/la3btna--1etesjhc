@@ -101,6 +101,7 @@ async def delete_account(body: DeleteIn, user: CurrentUser):
     for coll, field in (("trusted_devices", "user_id"), ("notifications", "user_id"), ("chat_reads", "user_id"), ("push_tokens", "user_id"),
                         ("blocks", "blocker_id"), ("blocks", "blocked_id")):
         await db[coll].delete_many({field: user.id})
+    await db.support_tickets.delete_many({"user_id": user.id})
     for coll in ("otps", "login_attempts"):
         await db[coll].delete_many({"email": doc["email"]})
     return {"ok": True}

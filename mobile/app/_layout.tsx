@@ -13,12 +13,15 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { AuthProvider } from "@/src/auth";
 import { CartProvider } from "@/src/cart";
+import { AppGate } from "@/src/components/AppGate";
 import { ErrorBoundary } from "@/src/components/error-boundary";
+import { installGlobalErrorHandler } from "@/src/crash";
 import { queryClient } from "@/src/query-client";
 import { colors } from "@/src/theme";
 import { ToastProvider } from "@/src/toast";
 
 LogBox.ignoreAllLogs(true);
+installGlobalErrorHandler();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -51,8 +54,10 @@ export default function RootLayout() {
               <CartProvider>
                 <ToastProvider>
                   <StatusBar style="light" />
-                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }} />
-                  <PledgeGate />
+                  <AppGate>
+                    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }} />
+                    <PledgeGate />
+                  </AppGate>
                 </ToastProvider>
               </CartProvider>
             </AuthProvider>

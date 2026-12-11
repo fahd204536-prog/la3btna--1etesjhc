@@ -8,12 +8,15 @@
     "scheme": "leabatna",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.le3batna.app",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "لعبتنا تستخدم موقعك أثناء استخدام التطبيق لعرض الأنشطة والملاعب القريبة منك",
         "NSPhotoLibraryUsageDescription": "لعبتنا تحتاج الوصول لصورك لإضافة صورة ملفك أو صور متجرك أو ملعبك",
         "NSCameraUsageDescription": "لعبتنا تستخدم الكاميرا لالتقاط صورة لملفك أو لبطاقة اللاعب"
+      },
+      "config": {
+        "usesNonExemptEncryption": false
       }
     },
     "android": {
@@ -82,6 +85,14 @@
     "locales": {
       "ar": "./locales/ar.json",
       "en": "./locales/en.json"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5571a285-6604-4593-8306-cca825151146",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

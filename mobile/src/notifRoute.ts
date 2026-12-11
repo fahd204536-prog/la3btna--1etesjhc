@@ -14,6 +14,7 @@ export function openNotification(type: string, activityId?: string | null, opts:
   if (type === "academy") return router.push("/academy/manage");
   if (type === "academy_registration" && id) return router.push(`/academy/${id}`);
   if (type === "chat" && id) return router.push(`/chat/${id}`);
+  if ((type === "support" || type === "support_admin") && id) return router.push(`/support/${id}`);
   if (type === "complaint_alert") return router.push("/admin?tab=complaints");
   if (type === "partner_approved") return (opts.refresh ?? (async () => {}))().then(() => router.push("/partner/dashboard"));
   if (type === "partner_rejected") return router.push("/partner/apply");

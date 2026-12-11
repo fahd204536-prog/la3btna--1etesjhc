@@ -16,6 +16,8 @@ import { Button, EmptyState, Icon, IconName, Loader, ScreenBackground, ScreenHea
 
 const NOTIF_ICON: Record<string, IconName> = {
   join_request: "account-plus",
+  support: "lifebuoy",
+  support_admin: "lifebuoy",
   request_accepted: "check-decagram",
   request_rejected: "close-octagon",
   partner_application: "handshake-outline",

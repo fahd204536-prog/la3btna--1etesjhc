@@ -20,8 +20,19 @@ export async function loadToken() {
   return token;
 }
 
-function formatDetail(detail: unknown): string {
-  if (detail == null) return "حدث خطأ، حاول مرة أخرى";
+// Errors from api() carry the HTTP status (0 = no response: offline or timed out), used by the retry policy.
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+// The free/starter server can take ~25 s to wake up; past this the request is abandoned with a clear message.
+const TIMEOUT_MS = 30000;
+
+function formatDetail(detail: unknown, status = 0): string {
+  if (detail == null) return status >= 500 ? "الخادم يواجه مشكلة مؤقتة، حاول بعد قليل" : "حدث خطأ، حاول مرة أخرى";
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) return "تحقق من البيانات المدخلة";
   return String(detail);
@@ -29,8 +40,11 @@ function formatDetail(detail: unknown): string {
 
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
   let res: Response;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     res = await fetch(`${BASE}${path}`, {
+      signal: ctrl.signal,
       method: opts.method ?? "GET",
       headers: {
         "Content-Type": "application/json",
@@ -40,12 +54,14 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
-    throw new Error("تعذر الاتصال بالخادم، تحقق من الإنترنت");
+    clearTimeout(timer);
+    throw new ApiError(ctrl.signal.aborted ? "الخادم تأخر في الرد، حاول مرة أخرى" : "تعذر الاتصال بالخادم، تحقق من الإنترنت", 0);
   }
   const data = await res.json().catch(() => null);
+  clearTimeout(timer);
   if (!res.ok) {
     if (res.status === 401 && token) onUnauthorized?.();
-    throw new Error(formatDetail(data?.detail));
+    throw new ApiError(formatDetail(data?.detail, res.status), res.status);
   }
   return data as T;
 }
