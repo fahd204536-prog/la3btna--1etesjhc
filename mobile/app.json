@@ -2,7 +2,7 @@
   "expo": {
     "name": "لعبتنا",
     "slug": "mobile",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "leabatna",
@@ -55,6 +55,7 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-status-bar",
+      "@maplibre/maplibre-react-native",
       "@react-native-vector-icons/material-design-icons",
       [
         "expo-location",

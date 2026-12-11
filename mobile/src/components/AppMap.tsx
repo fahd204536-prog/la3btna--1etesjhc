@@ -1,22 +1,38 @@
-// The app's one map component (Android/iOS). Google Maps (react-native-maps, PROVIDER_GOOGLE) when a key was
-// built in, otherwise the free Leaflet map. If Google Maps cannot start (e.g. a device without Google Play
-// services) it falls back to Leaflet by itself and reports why. Web: AppMap.web.tsx.
+// The app's one map component (Android/iOS). Engines, each falling back to the next if it cannot start
+// (the reason is sent to the owner's crash list):
+//   1. Google Maps (react-native-maps) when a key was built in;
+//   2. the free native map (MapLibre + OpenFreeMap): no WebView, no Google Play services, no key;
+//   3. the Leaflet map in a WebView, as a last resort.
+// Web: AppMap.web.tsx.
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import MapView, { MapPressEvent, Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 
 import { reportError } from "@/src/crash";
 import { LatLng, LeafletMapProps } from "@/src/components/leaflet";
+import FreeNativeMap from "@/src/components/FreeNativeMap";
 import LeafletMap from "@/src/components/LeafletMap";
 import { clampZoom, DARK_MAP_STYLE, googleMapsEnabled } from "@/src/components/mapConfig";
 import { colors } from "@/src/theme";
 
 const START_TIMEOUT_MS = 12000;
 
+type Engine = "google" | "free" | "leaflet";
+
 export default function AppMap(props: LeafletMapProps) {
-  const [failed, setFailed] = useState(false);
-  if (!googleMapsEnabled() || failed) return <LeafletMap {...props} />;
-  return <GoogleNativeMap {...props} onFail={() => setFailed(true)} />;
+  const [engine, setEngine] = useState<Engine>(googleMapsEnabled() ? "google" : "free");
+  if (engine === "google") return <GoogleNativeMap {...props} onFail={() => setEngine("free")} />;
+  if (engine === "free")
+    return (
+      <FreeNativeMap
+        {...props}
+        onFail={(why) => {
+          reportError(new Error(`Map: ${why}`), { screen: "map" });
+          setEngine("leaflet");
+        }}
+      />
+    );
+  return <LeafletMap {...props} />;
 }
 
 function GoogleNativeMap({ onFail, ...p }: LeafletMapProps & { onFail: () => void }) {
@@ -32,7 +48,7 @@ function GoogleNativeMap({ onFail, ...p }: LeafletMapProps & { onFail: () => voi
   useEffect(() => {
     if (ready) return;
     const t = setTimeout(() => {
-      reportError(new Error("Google Maps did not start (Play services missing or key rejected)"), { screen: "map" });
+      reportError(new Error("Map: Google Maps did not start (Play services missing or key rejected)"), { screen: "map" });
       failRef.current();
     }, START_TIMEOUT_MS);
     return () => clearTimeout(t);
