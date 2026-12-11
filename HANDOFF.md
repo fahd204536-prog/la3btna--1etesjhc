@@ -133,6 +133,11 @@ Deployment steps (Render/Railway + MongoDB Atlas + R2 + Resend + Stripe) are in 
 - App `src/push.ts`: registers after sign-in, unregisters on sign-out, routes taps with `src/notifRoute.ts` (same routing as the notifications list).
 - **Android needs Firebase (FCM) before push works**: create a Firebase project → add Android app `com.le3batna.app` → download `google-services.json` (set `android.googleServicesFile`) → upload the FCM V1 service-account key with `eas credentials`. Until then token registration fails silently and users keep in-app notifications. **iOS** needs the Apple Developer account (EAS creates the APNs key).
 
+## Customer support (`backend/support.py`)
+- Users: Profile → "Help & support" (`/support`): FAQ (Arabic/English, `GET /api/support/faq`) and tickets (`POST /api/support/tickets`, thread at `/support/[id]`). Max 3 open tickets per user, 5 new tickets and 30 replies per hour.
+- Owner: admin panel tab "خدمة العملاء" lists tickets (unread first); replying from the same thread screen marks the ticket answered and notifies the user (`support` notification); new tickets and replies notify every owner (`support_admin`).
+- Account deletion removes the user's tickets.
+
 ## Feature flags
 - `SUBSCRIPTIONS_ENABLED=false` (backend) and `EXPO_PUBLIC_SUBSCRIPTIONS_ENABLED=false` (mobile) hide venue subscriptions, plans and negotiation. The code is kept.
 - `EXPO_PUBLIC_DIGITAL_PURCHASES_ENABLED=false` (both EAS profiles) hides the in-app purchase of featuring. Partners already featured still see their status; featuring is arranged outside the app until store billing (IAP / Play Billing) is added.
